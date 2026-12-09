@@ -3,6 +3,7 @@ package com.urbanmove.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -50,14 +51,20 @@ class SecurityTest {
                 {"email": "existe@test.local", "password": "password123"}
                 """).andExpect(status().isCreated());
 
-        String wrongPassword = postJson("/auth/login", null, """
+        var wrongPassword = json.readTree(postJson("/auth/login", null, """
                 {"email": "existe@test.local", "password": "incorrecta"}
-                """).andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
-        String unknownEmail = postJson("/auth/login", null, """
+                """).andExpect(status().isUnauthorized()).andExpect(header().string("WWW-Authenticate", "Bearer"))
+                .andReturn().getResponse().getContentAsString());
+        var unknownEmail = json.readTree(postJson("/auth/login", null, """
                 {"email": "no-existe@test.local", "password": "incorrecta"}
-                """).andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
+                """).andExpect(status().isUnauthorized()).andExpect(header().string("WWW-Authenticate", "Bearer"))
+                .andReturn().getResponse().getContentAsString());
 
+        // Todo igual salvo el correlationId, que es distinto en cada petición.
+        ((com.fasterxml.jackson.databind.node.ObjectNode) wrongPassword).remove("correlationId");
+        ((com.fasterxml.jackson.databind.node.ObjectNode) unknownEmail).remove("correlationId");
         assertThat(unknownEmail).isEqualTo(wrongPassword);
+        assertThat(unknownEmail.get("detail").asText()).isEqualTo("Credenciales inválidas");
     }
 
     @Test
@@ -85,6 +92,27 @@ class SecurityTest {
 
         assertThat(jwtManager.validate(login("tecnico@test.local", "password123")).role())
                 .isEqualTo(Role.MAINTENANCE);
+    }
+
+    @Test
+    void permissionIsCheckedBeforeBodyValidation() throws Exception {
+        String invalidBody = """
+                {"email": "no-es-email", "password": "x", "role": "SUPERMAN"}
+                """;
+        postJson("/auth/register", null, """
+                {"email": "curioso@test.local", "password": "password123"}
+                """).andExpect(status().isCreated());
+
+        // Un USER no recibe detalles de validación: 403 directamente.
+        postJson("/admin/users", login("curioso@test.local", "password123"), invalidBody)
+                .andExpect(status().isForbidden());
+
+        // El ADMIN sí recibe el 400 con los errores; un rol inexistente también es 400.
+        String adminToken = login("admin@test.local", "test-only-admin-password");
+        postJson("/admin/users", adminToken, invalidBody).andExpect(status().isBadRequest());
+        postJson("/admin/users", adminToken, """
+                {"email": "rol@test.local", "password": "password123", "role": "SUPERMAN"}
+                """).andExpect(status().isBadRequest());
     }
 
     @Test

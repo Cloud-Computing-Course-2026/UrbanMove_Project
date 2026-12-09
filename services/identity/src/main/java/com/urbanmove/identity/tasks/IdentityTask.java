@@ -3,12 +3,17 @@ package com.urbanmove.identity.tasks;
 import com.urbanmove.identity.io.UserRepository;
 import com.urbanmove.identity.io.EventPublisher;
 import com.urbanmove.identity.model.AuthenticatedUser;
+import com.urbanmove.identity.model.AuthenticationFailedException;
+import com.urbanmove.identity.model.ForbiddenException;
+import com.urbanmove.identity.model.InvalidRequestException;
 import com.urbanmove.identity.model.UserAlreadyExistsException;
 import com.urbanmove.identity.model.UserCredential;
 import com.urbanmove.identity.model.Role;
+import com.urbanmove.identity.observability.IdentityMetrics;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Locale;
 import java.util.Optional;
@@ -17,6 +22,9 @@ import java.util.Optional;
 public class IdentityTask {
     /** Mismo mensaje exista o no el email: así el login no revela qué cuentas existen. */
     public static final String INVALID_CREDENTIALS = "Credenciales inválidas";
+    public static final String INVALID_TOKEN = "Token manipulado o expirado";
+    /** BCrypt solo tiene en cuenta los primeros 72 bytes (y Spring Security rechaza contraseñas más largas). */
+    static final int BCRYPT_MAX_BYTES = 72;
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -24,34 +32,37 @@ public class IdentityTask {
     private final EventPublisher eventPublisher;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private final IdentityMetrics metrics;
     /** Hash con el que se compara cuando el email no existe, para que ambos casos tarden lo mismo (BCrypt es lento a propósito). */
     private final String dummyHash;
 
     public IdentityTask(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtManager jwtManager,
-                        EventPublisher eventPublisher, TransactionTemplate transactions, Clock clock) {
+                        EventPublisher eventPublisher, TransactionTemplate transactions, Clock clock,
+                        IdentityMetrics metrics) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtManager = jwtManager;
         this.eventPublisher = eventPublisher;
         this.transactions = transactions;
         this.clock = clock;
+        this.metrics = metrics;
         this.dummyHash = passwordEncoder.encode("urbanmove-timing-equalizer");
     }
 
     /** Registro público: el rol no lo elige el cliente, siempre es USER. */
-    public void register(String email, String password) {
-        save(email, password, Role.USER);
+    public UserCredential register(String email, String password) {
+        return save(email, password, Role.USER);
     }
 
     /** Alta con rol explícito. Solo debe invocarse desde operaciones de administrador. */
-    public void createUser(String email, String password, String roleStr) {
+    public UserCredential createUser(String email, String password, String roleStr) {
         Role role;
         try {
             role = Role.valueOf(roleStr);
         } catch (IllegalArgumentException | NullPointerException e) {
-            throw new IllegalArgumentException("El rol no existe. Los roles permitidos son: USER, MAINTENANCE, ADMIN");
+            throw new InvalidRequestException("El rol no existe. Los roles permitidos son: USER, MAINTENANCE, ADMIN");
         }
-        save(email, password, role);
+        return save(email, password, role);
     }
 
     /**
@@ -78,18 +89,33 @@ public class IdentityTask {
      * Si el INSERT del usuario falla (duplicado), no queda ningún evento huérfano.
      * @throws UserAlreadyExistsException si el email ya está registrado (la API responde 409)
      */
-    private void save(String email, String password, Role role) {
+    private UserCredential save(String email, String password, Role role) {
+        if (exceedsBcryptLimit(password)) {
+            throw new InvalidRequestException("La contraseña no puede superar " + BCRYPT_MAX_BYTES + " bytes");
+        }
         String normalizedEmail = normalizeEmail(email);
         String hash = passwordEncoder.encode(password); // BCrypt fuera de la transacción: es lento y no toca la BD
         UserCredential user = UserCredential.newUser(normalizedEmail, hash, role);
 
-        transactions.executeWithoutResult(status -> {
-            userRepository.save(user);
-            eventPublisher.publishUserRegistered(user.getId(), role, clock.instant());
-        });
+        try {
+            transactions.executeWithoutResult(status -> {
+                userRepository.save(user);
+                eventPublisher.publishUserRegistered(user.getId(), role, clock.instant());
+            });
+        } catch (UserAlreadyExistsException e) {
+            metrics.registration("duplicate");
+            throw e;
+        }
+        metrics.registration("created");
+        return user;
     }
 
     public String login(String email, String password) {
+        if (exceedsBcryptLimit(password)) {
+            // Ninguna contraseña guardada puede ser así de larga: son credenciales inválidas, no un error interno.
+            metrics.login("failure");
+            throw new AuthenticationFailedException(INVALID_CREDENTIALS);
+        }
         Optional<UserCredential> optUser = userRepository.findByEmail(normalizeEmail(email));
 
         // Siempre se ejecuta BCrypt, exista o no el usuario.
@@ -97,18 +123,39 @@ public class IdentityTask {
         boolean passwordMatches = passwordEncoder.matches(password, hash);
 
         if (optUser.isEmpty() || !passwordMatches) {
-            throw new SecurityException(INVALID_CREDENTIALS);
+            metrics.login("failure");
+            throw new AuthenticationFailedException(INVALID_CREDENTIALS);
         }
 
+        metrics.login("success");
         return jwtManager.generateToken(optUser.get());
     }
 
+    /** @throws AuthenticationFailedException si el token está manipulado, caducado o mal formado (401) */
     public AuthenticatedUser verify(String token) {
-        return jwtManager.validate(token);
+        try {
+            return jwtManager.validate(token);
+        } catch (RuntimeException e) {
+            // JwtException (firma, caducidad, formato) o IllegalArgumentException (sub no UUID, rol desconocido).
+            throw new AuthenticationFailedException(INVALID_TOKEN);
+        }
+    }
+
+    /** @throws ForbiddenException si el usuario del token no tiene el rol exigido (403) */
+    public AuthenticatedUser requireRole(String token, Role role) {
+        AuthenticatedUser user = verify(token);
+        if (user.role() != role) {
+            throw new ForbiddenException("Operación reservada al rol " + role);
+        }
+        return user;
     }
 
     /** "  Ana@Example.com " y "ana@example.com" son la misma cuenta. */
     static String normalizeEmail(String email) {
         return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean exceedsBcryptLimit(String password) {
+        return password != null && password.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES;
     }
 }

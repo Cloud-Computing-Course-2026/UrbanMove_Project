@@ -7,6 +7,23 @@ Base de datos aislada: `urbanmove_identity` en PostgreSQL (tabla `users_auth`, m
 ### Responsabilidad
 - Autenticación, JWT, roles de usuario, registro y verificación de identidad.
 
+### API
+| Método y ruta | Respuestas |
+| --- | --- |
+| `POST /auth/register` `{email, password}` | 201 `{userId, email, role}` · 400 · 409 email ya registrado |
+| `POST /auth/login` `{email, password}` | 200 `{token}` · 400 · 401 credenciales inválidas (mismo mensaje exista o no el email) |
+| `GET /auth/verify` (`Authorization: Bearer`) | 200 `{userId, email, role}` · 401 |
+| `POST /admin/users` `{email, password, role}` (token de ADMIN) | 201 · 400 · 401 · 403 no es ADMIN · 409 |
+
+Los errores son JSON `application/problem+json` (RFC 9457) con `status`, `detail`, `correlationId` y, si falla la
+validación, `errors[]` con campo y motivo (nunca el valor enviado). Los 401 llevan `WWW-Authenticate: Bearer`.
+
+### Observabilidad
+- `X-Correlation-ID`: se reutiliza si llega (o se genera), se devuelve en la respuesta y va en logs, errores y eventos.
+- Logs en JSON (formato logstash), una línea por petición (`http_request`) sin cuerpos ni cabeceras.
+- `/actuator/health` (y `/liveness`, `/readiness`) y `/actuator/prometheus` con `identity_registrations_total`,
+  `identity_logins_total{result}`, `identity_events_total{result}` e `identity_outbox_pending`.
+
 ### Variables de entorno
 | Variable | Uso | Por defecto |
 | --- | --- | --- |

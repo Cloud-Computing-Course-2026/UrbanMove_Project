@@ -1,5 +1,6 @@
 package com.urbanmove.identity.io.events;
 
+import com.urbanmove.identity.observability.IdentityMetrics;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.List;
@@ -27,11 +28,13 @@ public class OutboxPublisher {
     private final JdbcTemplate jdbc;
     private final EventTransport transport;
     private final Clock clock;
+    private final IdentityMetrics metrics;
 
-    public OutboxPublisher(JdbcTemplate jdbc, EventTransport transport, Clock clock) {
+    public OutboxPublisher(JdbcTemplate jdbc, EventTransport transport, Clock clock, IdentityMetrics metrics) {
         this.jdbc = jdbc;
         this.transport = transport;
         this.clock = clock;
+        this.metrics = metrics;
     }
 
     @Scheduled(fixedDelayString = "${identity.events.poll-ms:1000}",
@@ -52,6 +55,7 @@ public class OutboxPublisher {
             transport.publish(event.id(), event.type(), event.payload());
             jdbc.update("UPDATE outbox_events SET published_at = ?, attempts = attempts + 1, last_error = NULL WHERE event_id = ?",
                     Timestamp.from(clock.instant()), event.id());
+            metrics.eventPublication("published");
             LOG.atInfo().addKeyValue("eventId", event.id()).addKeyValue("type", event.type()).log("event_published");
         } catch (Exception ex) {
             if (ex instanceof InterruptedException) {
@@ -63,6 +67,7 @@ public class OutboxPublisher {
                     UPDATE outbox_events SET attempts = attempts + 1, next_attempt_at = ?, last_error = ?
                     WHERE event_id = ?
                     """, Timestamp.from(clock.instant().plusSeconds(delay)), ex.getClass().getSimpleName(), event.id());
+            metrics.eventPublication("failed");
             LOG.atWarn().addKeyValue("eventId", event.id()).addKeyValue("retrySeconds", delay)
                     .addKeyValue("error", ex.getClass().getSimpleName()).log("event_pending_retry");
         }

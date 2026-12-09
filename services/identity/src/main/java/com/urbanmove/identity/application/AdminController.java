@@ -1,10 +1,15 @@
 package com.urbanmove.identity.application;
 
-import com.urbanmove.identity.model.AuthenticatedUser;
-import com.urbanmove.identity.model.UserAlreadyExistsException;
 import com.urbanmove.identity.model.Role;
+import com.urbanmove.identity.model.UserCredential;
 import com.urbanmove.identity.tasks.IdentityTask;
 import com.urbanmove.identity.viewmodel.CreateUserRequest;
+import com.urbanmove.identity.viewmodel.UserResponse;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,37 +19,31 @@ import org.springframework.web.bind.annotation.*;
 public class AdminController {
 
     private final IdentityTask identityTask;
+    private final Validator validator;
 
-    public AdminController(IdentityTask identityTask) {
+    public AdminController(IdentityTask identityTask, Validator validator) {
         this.identityTask = identityTask;
+        this.validator = validator;
     }
 
+    /**
+     * 201 usuario creado · 400 datos o rol inválidos · 401 sin token o token inválido (no sabemos quién es) ·
+     * 403 el token no es de ADMIN (sabemos quién es, pero no tiene permiso) · 409 email ya registrado.
+     * El cuerpo se valida DESPUÉS de comprobar el permiso (por eso no se usa @Valid, que validaría antes):
+     * a quien no es ADMIN no se le explica qué campos están mal.
+     */
     @PostMapping("/users")
-    public ResponseEntity<?> createUser(@RequestHeader(value = "Authorization", required = false) String authHeader,
-                                        @RequestBody CreateUserRequest req) {
-        // 401: no sabemos quién es (sin token o token inválido/expirado).
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            return ResponseEntity.status(401).body("Falta el token Bearer");
-        }
-        AuthenticatedUser caller;
-        try {
-            caller = identityTask.verify(authHeader.substring(7));
-        } catch (Exception e) {
-            return ResponseEntity.status(401).body("Token manipulado o expirado");
-        }
-        // 403: sabemos quién es, pero no tiene permiso.
-        if (caller.role() != Role.ADMIN) {
-            return ResponseEntity.status(403).body("Solo un administrador puede crear usuarios con rol");
+    public ResponseEntity<UserResponse> createUser(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @RequestBody CreateUserRequest req) {
+        identityTask.requireRole(BearerTokens.extract(authHeader), Role.ADMIN);
+
+        Set<ConstraintViolation<CreateUserRequest>> violations = validator.validate(req);
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
         }
 
-        try {
-            identityTask.createUser(req.email(), req.password(), req.role());
-            return ResponseEntity.status(201).body("Usuario creado con rol " + req.role());
-        } catch (UserAlreadyExistsException e) {
-            // 409: la petición es correcta, pero choca con el estado actual (email ya registrado).
-            return ResponseEntity.status(409).body(e.getMessage());
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        UserCredential user = identityTask.createUser(req.email(), req.password(), req.role());
+        return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(user));
     }
 }

@@ -1,15 +1,18 @@
 package com.urbanmove.identity.application;
 
-import com.urbanmove.identity.model.AuthenticatedUser;
-import com.urbanmove.identity.model.UserAlreadyExistsException;
+import com.urbanmove.identity.model.UserCredential;
 import com.urbanmove.identity.tasks.IdentityTask;
-import com.urbanmove.identity.viewmodel.RegisterRequest;
-import com.urbanmove.identity.viewmodel.LoginRequest;
 import com.urbanmove.identity.viewmodel.AuthResponse;
+import com.urbanmove.identity.viewmodel.LoginRequest;
+import com.urbanmove.identity.viewmodel.RegisterRequest;
+import com.urbanmove.identity.viewmodel.UserResponse;
 import com.urbanmove.identity.viewmodel.VerifyResponse;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+/** Los errores no se tratan aquí: las excepciones de dominio las traduce ApiErrors a ProblemDetail. */
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
@@ -20,45 +23,22 @@ public class AuthController {
         this.identityTask = identityTask;
     }
 
+    /** 201 con el usuario creado · 400 datos inválidos · 409 email ya registrado. */
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest req) {
-        try {
-            identityTask.register(req.email(), req.password());
-            return ResponseEntity.status(201).body("Usuario registrado con éxito");
-        } catch (UserAlreadyExistsException e) {
-            // 409: la petición es correcta, pero choca con el estado actual (email ya registrado).
-            return ResponseEntity.status(409).body(e.getMessage());
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest req) {
+        UserCredential user = identityTask.register(req.email(), req.password());
+        return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(user));
     }
 
+    /** 200 con el token · 400 datos inválidos · 401 credenciales inválidas (mismo mensaje exista o no el email). */
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest req) {
-        try {
-            String token = identityTask.login(req.email(), req.password());
-            return ResponseEntity.ok(new AuthResponse(token));
-        } catch (SecurityException e) {
-            return ResponseEntity.status(401).body(e.getMessage());
-        }
+    public AuthResponse login(@Valid @RequestBody LoginRequest req) {
+        return new AuthResponse(identityTask.login(req.email(), req.password()));
     }
 
+    /** 200 con userId, email y rol del portador · 401 sin token o token inválido. */
     @GetMapping("/verify")
-    public ResponseEntity<?> verify(@RequestHeader(value = "Authorization", required = false) String authHeader) {
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            return ResponseEntity.status(401).body("Falta el token Bearer");
-        }
-        String token = authHeader.substring(7);
-        try {
-            AuthenticatedUser user = identityTask.verify(token);
-            return ResponseEntity.ok(VerifyResponse.from(user));
-        } catch (Exception e) {
-            return ResponseEntity.status(401).body("Token manipulado o expirado");
-        }
-    }
-
-    @GetMapping("/health")
-    public ResponseEntity<?> healthCheck() {
-        return ResponseEntity.ok("Identity Service is up and running on port 8100");
+    public VerifyResponse verify(@RequestHeader(value = "Authorization", required = false) String authHeader) {
+        return VerifyResponse.from(identityTask.verify(BearerTokens.extract(authHeader)));
     }
 }

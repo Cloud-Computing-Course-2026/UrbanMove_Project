@@ -35,6 +35,21 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
+        <!-- Validación de peticiones (@Valid, @Email, @NotBlank...) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <!-- Observabilidad: health checks y métricas en formato Prometheus -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+
         <!-- Persistencia: PostgreSQL (urbanmove_identity) con JdbcTemplate y migraciones Flyway -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.urbanmove.identity.io.events.EventTransport;
 import com.urbanmove.identity.io.events.OutboxPublisher;
+import com.urbanmove.identity.observability.IdentityMetrics;
 import com.urbanmove.identity.tasks.IdentityTask;
 import java.time.Clock;
 import java.time.Instant;
@@ -32,6 +33,8 @@ class OutboxPublisherTest {
     private IdentityTask identityTask;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private IdentityMetrics metrics;
 
     @Test
     void brokerOutageKeepsEventPendingAndRetriesWithBackoffUntilPublished() throws Exception {
@@ -71,7 +74,7 @@ class OutboxPublisherTest {
     }
 
     private OutboxPublisher publisher(EventTransport transport, Instant now) {
-        return new OutboxPublisher(jdbc, transport, Clock.fixed(now, ZoneOffset.UTC));
+        return new OutboxPublisher(jdbc, transport, Clock.fixed(now, ZoneOffset.UTC), metrics);
     }
 
     private Map<String, Object> row(UUID eventId) {

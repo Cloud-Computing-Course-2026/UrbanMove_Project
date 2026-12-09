@@ -1,0 +1,37 @@
+package com.urbanmove.identity.observability;
+
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+/**
+ * Métricas de negocio del servicio, expuestas en /actuator/prometheus:
+ * - identity_registrations_total{result=created|duplicate}
+ * - identity_logins_total{result=success|failure}   (un pico de failure puede indicar un ataque de fuerza bruta)
+ * - identity_outbox_pending                          (eventos aún no enviados: si crece, el broker no responde)
+ */
+@Component
+public class IdentityMetrics {
+    private final MeterRegistry registry;
+
+    public IdentityMetrics(MeterRegistry registry, JdbcTemplate jdbc) {
+        this.registry = registry;
+        Gauge.builder("identity.outbox.pending", jdbc,
+                db -> db.queryForObject("SELECT COUNT(*) FROM outbox_events WHERE published_at IS NULL", Long.class))
+                .description("Eventos pendientes de enviar al broker")
+                .register(registry);
+    }
+
+    public void registration(String result) {
+        registry.counter("identity.registrations", "result", result).increment();
+    }
+
+    public void login(String result) {
+        registry.counter("identity.logins", "result", result).increment();
+    }
+
+    public void eventPublication(String result) {
+        registry.counter("identity.events", "result", result).increment();
+    }
+}
