@@ -1,4 +1,4 @@
-POST http://localhost:8080/auth/register
+POST http://localhost:8100/auth/register
 Content-Type: application/json
 
 {
@@ -8,7 +8,7 @@ Content-Type: application/json
 }
 
 ### 1. PRUEBA: Registro de usuario repetido
-POST http://localhost:8080/auth/register
+POST http://localhost:8100/auth/register
 Content-Type: application/json
 
 {
@@ -18,7 +18,7 @@ Content-Type: application/json
 }
 
 ### 2. PRUEBA: Registro con rol que no existe
-POST http://localhost:8080/auth/register
+POST http://localhost:8100/auth/register
 Content-Type: application/json
 
 {
@@ -28,7 +28,7 @@ Content-Type: application/json
 }
 
 ### 3. PRUEBA: Login con contraseña incorrecta
-POST http://localhost:8080/auth/login
+POST http://localhost:8100/auth/login
 Content-Type: application/json
 
 {
@@ -37,7 +37,7 @@ Content-Type: application/json
 }
 
 ### 4. PRUEBA: Login exitoso
-POST http://localhost:8080/auth/login
+POST http://localhost:8100/auth/login
 Content-Type: application/json
 
 {
@@ -46,5 +46,5 @@ Content-Type: application/json
 }
 
 ### 5. PRUEBA: Verificar token
-GET http://localhost:8080/auth/verify
+GET http://localhost:8100/auth/verify
 Authorization: Bearer {{token}}
