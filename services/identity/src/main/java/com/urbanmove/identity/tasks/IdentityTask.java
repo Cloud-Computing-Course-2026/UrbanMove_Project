@@ -63,7 +63,7 @@ public class IdentityTask {
         }
 
         String hash = passwordEncoder.encode(password);
-        UserCredential user = new UserCredential(email, hash, role);
+        UserCredential user = UserCredential.newUser(email, hash, role);
         userRepository.save(user);
 
         eventPublisher.publishUserRegistered(email, role.name());

@@ -5,6 +5,7 @@ import com.urbanmove.identity.tasks.IdentityTask;
 import com.urbanmove.identity.viewmodel.RegisterRequest;
 import com.urbanmove.identity.viewmodel.LoginRequest;
 import com.urbanmove.identity.viewmodel.AuthResponse;
+import com.urbanmove.identity.viewmodel.VerifyResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -46,7 +47,7 @@ public class AuthController {
         String token = authHeader.substring(7);
         try {
             AuthenticatedUser user = identityTask.verify(token);
-            return ResponseEntity.ok("Token validado. Perteneciente a: " + user.email());
+            return ResponseEntity.ok(VerifyResponse.from(user));
         } catch (Exception e) {
             return ResponseEntity.status(401).body("Token manipulado o expirado");
         }

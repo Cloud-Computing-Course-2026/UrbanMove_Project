@@ -23,6 +23,7 @@ public class DynamoDbUserRepository implements UserRepository {
     @Override
     public void save(UserCredential user) {
         Map<String, AttributeValue> item = new HashMap<>();
+        item.put("userId", AttributeValue.builder().s(user.getId().toString()).build());
         item.put("email", AttributeValue.builder().s(user.getEmail()).build());
         item.put("passwordHash", AttributeValue.builder().s(user.getPasswordHash()).build());
         item.put("role", AttributeValue.builder().s(user.getRole().name()).build());
@@ -54,6 +55,7 @@ public class DynamoDbUserRepository implements UserRepository {
 
         Map<String, AttributeValue> item = response.item();
         return Optional.of(new UserCredential(
+                java.util.UUID.fromString(item.get("userId").s()),
                 item.get("email").s(),
                 item.get("passwordHash").s(),
                 Role.valueOf(item.get("role").s())
