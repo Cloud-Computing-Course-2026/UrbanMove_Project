@@ -12,8 +12,14 @@ import org.springframework.stereotype.Component;
 public class ProfilesMetrics {
     private final MeterRegistry registry;
 
+    private static final String[] RESULTS = {"processed", "duplicate", "rejected", "failed"};
+
+    /** Se registran a 0 al arrancar: así aparecen en Prometheus aunque aún no haya llegado ningún evento. */
     public ProfilesMetrics(MeterRegistry registry) {
         this.registry = registry;
+        for (String result : RESULTS) {
+            registry.counter("profiles.events.consumed", "result", result);
+        }
     }
 
     public void eventConsumed(String result) {

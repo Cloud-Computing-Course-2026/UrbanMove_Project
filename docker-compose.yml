@@ -127,6 +127,38 @@ services:
       RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
 
+  # ============================================================================
+  # [US-02] Microservicio de Perfiles (Java 17 + Spring Boot 3.5 - Puerto 8101)
+  # Consume UserRegistered (cola urbanmove.profiles.user-registered, DLQ
+  # urbanmove.profiles.user-registered.dlq). Verifica en local el JWT de identity
+  # con el mismo JWT_SECRET. Actuator escucha en 8181, que NO se publica.
+  # JWT_SECRET no es obligatorio a nivel de compose: si falta, solo profiles no arranca.
+  # ============================================================================
+  profiles-service:
+    build:
+      context: ./services/profiles
+    container_name: urbanmove-profiles
+    restart: on-failure:5
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8101:8101"
+    environment:
+      PORT: 8101
+      MANAGEMENT_PORT: 8181
+      DB_URL: jdbc:postgresql://postgres:5432/${PROFILES_DB_NAME:-urbanmove_profiles}
+      DB_USER: ${POSTGRES_USER:-urbanmove}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-urbanmove_secure_password}
+      JWT_SECRET: ${JWT_SECRET:-}
+      PROFILES_EVENTS_ENABLED: ${PROFILES_EVENTS_ENABLED:-true}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
+
 volumes:
   postgres_data:
     name: urbanmove_postgres_data

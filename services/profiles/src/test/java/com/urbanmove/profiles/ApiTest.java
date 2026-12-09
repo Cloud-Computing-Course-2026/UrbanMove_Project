@@ -1,5 +1,6 @@
 package com.urbanmove.profiles;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -18,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 /** Base transversal copiada de identity: errores ProblemDetail, correlation ID y Actuator. */
 @SpringBootTest
 @AutoConfigureMockMvc
+@AutoConfigureObservability // en tests Spring Boot desactiva por defecto la exportación de métricas
 @ActiveProfiles("test")
 class ApiTest {
 
@@ -39,6 +42,16 @@ class ApiTest {
     void invalidCorrelationIdIsReplacedByAGeneratedOne() throws Exception {
         mvc.perform(get("/actuator/health").header("X-Correlation-ID", "<script>malo</script>"))
                 .andExpect(header().string("X-Correlation-ID", matchesPattern(UUID_REGEX)));
+    }
+
+    @Test
+    void openApiContractAndBusinessMetricsAreExposed() throws Exception {
+        mvc.perform(get("/openapi.yaml"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/profiles/{userId}")));
+        mvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("profiles_events_consumed_total{result=\"rejected\"}")));
     }
 
     @Test

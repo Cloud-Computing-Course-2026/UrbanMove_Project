@@ -1,0 +1,143 @@
+openapi: 3.1.0
+info:
+  title: UrbanMove Profiles
+  version: 1.0.0
+  description: |
+    Datos de contacto y preferencias de cada usuario, con baja lógica. No emite tokens ni gestiona sesiones:
+    verifica en local el access token JWT que emite Identidad (sub = userId).
+    El perfil se crea al consumir el evento UserRegistered o con POST /profiles (idempotente).
+    Todas las respuestas devuelven X-Correlation-ID; los errores son application/problem+json.
+servers:
+  - url: http://localhost:8101
+security:
+  - bearerAuth: []
+paths:
+  /profiles:
+    post:
+      summary: Crear el perfil propio (idempotente)
+      description: |
+        Crea el perfil del usuario del token. Si ya existe (por el evento UserRegistered o un POST anterior),
+        lo devuelve sin cambios con 200. Si no se indica contactEmail, se toma el email del token.
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileRequest' }
+      responses:
+        '201':
+          description: Perfil creado
+          headers: { Location: { schema: { type: string, example: /profiles/3f1c... } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } }
+        '200': { description: El perfil ya existía, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /profiles/me:
+    get:
+      summary: Perfil del usuario del token
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      responses:
+        '200': { description: Perfil, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: Aún no existe (el evento puede no haber llegado); créalo con POST /profiles
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+  /profiles/{userId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - $ref: '#/components/parameters/CorrelationId'
+    get:
+      summary: Consultar un perfil (propietario o ADMIN)
+      responses:
+        '200': { description: Perfil, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      summary: Sustituir los datos editables (propietario o ADMIN)
+      description: Se comprueba el permiso antes de validar el cuerpo. Un campo ausente queda vacío.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileRequest' }
+      responses:
+        '200': { description: Perfil actualizado, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: El perfil está dado de baja
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    delete:
+      summary: Baja lógica (propietario o ADMIN)
+      description: Marca el perfil como DEACTIVATED sin borrar la fila. Idempotente.
+      responses:
+        '204': { description: Perfil dado de baja }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT, description: Access token emitido por Identidad }
+  parameters:
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      description: Se reutiliza si es válido; si no, el servicio genera uno.
+      schema: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
+  schemas:
+    ContactMethod: { type: string, enum: [EMAIL, PHONE, PUSH] }
+    ProfileRequest:
+      type: object
+      properties:
+        contactEmail: { type: string, format: email, maxLength: 254 }
+        displayName: { type: string, maxLength: 100 }
+        phone: { type: string, pattern: '^\+?[0-9 ]{6,19}$' }
+        preferredContactMethod: { $ref: '#/components/schemas/ContactMethod' }
+        preferredVehicleType: { type: string, pattern: '^[A-Z_]{1,20}$', description: Valores pendientes de acordar en el grupo (BIKE/BICYCLE) }
+    Profile:
+      type: object
+      required: [userId, status, createdAt, updatedAt]
+      properties:
+        userId: { type: string, format: uuid, description: Igual al sub del JWT de Identidad }
+        contactEmail: { type: [string, 'null'] }
+        displayName: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        preferredContactMethod: { oneOf: [ { $ref: '#/components/schemas/ContactMethod' }, { type: 'null' } ] }
+        preferredVehicleType: { type: [string, 'null'] }
+        status: { type: string, enum: [ACTIVE, DEACTIVATED] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        deactivatedAt: { type: [string, 'null'], format: date-time }
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        correlationId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+  responses:
+    BadRequest: { description: Datos inválidos, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    Unauthorized:
+      description: Sin token o token inválido/caducado
+      headers: { WWW-Authenticate: { schema: { type: string, example: Bearer } } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Forbidden: { description: No es el propietario ni ADMIN, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    NotFound: { description: El perfil no existe, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }

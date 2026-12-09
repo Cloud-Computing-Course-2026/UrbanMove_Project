@@ -1,0 +1,47 @@
+### Perfiles: peticiones manuales (cliente HTTP de IntelliJ).
+### Primero haz login en services/identity/http/identity.http: guarda {{userToken}} en el entorno global.
+
+### 1. Mi perfil (404 si el evento UserRegistered aún no ha llegado)
+GET {{profilesUrl}}/profiles/me
+Authorization: Bearer {{userToken}}
+
+### 2. Crear mi perfil (201; 200 si ya existía)
+POST {{profilesUrl}}/profiles
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "displayName": "Juan",
+  "preferredContactMethod": "EMAIL"
+}
+
+> {% client.global.set("myUserId", response.body.userId); %}
+
+### 3. Actualizar mi perfil
+PUT {{profilesUrl}}/profiles/{{myUserId}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "displayName": "Juan",
+  "phone": "+34 600 000 000",
+  "preferredContactMethod": "PUSH",
+  "preferredVehicleType": "SCOOTER"
+}
+
+### 4. Datos inválidos -> 400 con la lista de campos
+PUT {{profilesUrl}}/profiles/{{myUserId}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "contactEmail": "no-es-email",
+  "phone": "abc"
+}
+
+### 5. Baja lógica -> 204 (la fila se conserva con status DEACTIVATED)
+DELETE {{profilesUrl}}/profiles/{{myUserId}}
+Authorization: Bearer {{userToken}}
+
+### 6. Sin token -> 401
+GET {{profilesUrl}}/profiles/me
