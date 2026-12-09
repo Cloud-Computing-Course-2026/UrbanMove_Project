@@ -10,7 +10,12 @@ import com.urbanmove.identity.viewmodel.VerifyResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 /** Los errores no se tratan aquí: las excepciones de dominio las traduce ApiErrors a ProblemDetail. */
 @RestController
@@ -25,20 +30,20 @@ public class AuthController {
 
     /** 201 con el usuario creado · 400 datos inválidos · 409 email ya registrado. */
     @PostMapping("/register")
-    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest req) {
-        UserCredential user = identityTask.register(req.email(), req.password());
+    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
+        UserCredential user = identityTask.register(request.email(), request.password());
         return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(user));
     }
 
     /** 200 con el token · 400 datos inválidos · 401 credenciales inválidas (mismo mensaje exista o no el email). */
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest req) {
-        return new AuthResponse(identityTask.login(req.email(), req.password()));
+    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        return new AuthResponse(identityTask.login(request.email(), request.password()));
     }
 
     /** 200 con userId, email y rol del portador · 401 sin token o token inválido. */
     @GetMapping("/verify")
-    public VerifyResponse verify(@RequestHeader(value = "Authorization", required = false) String authHeader) {
-        return VerifyResponse.from(identityTask.verify(BearerTokens.extract(authHeader)));
+    public VerifyResponse verify(@RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+        return VerifyResponse.from(identityTask.verify(BearerTokens.extract(authorizationHeader)));
     }
 }

@@ -55,10 +55,10 @@ public class IdentityTask {
     }
 
     /** Alta con rol explícito. Solo debe invocarse desde operaciones de administrador. */
-    public UserCredential createUser(String email, String password, String roleStr) {
+    public UserCredential createUser(String email, String password, String requestedRole) {
         Role role;
         try {
-            role = Role.valueOf(roleStr);
+            role = Role.valueOf(requestedRole);
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new InvalidRequestException("El rol no existe. Los roles permitidos son: USER, MAINTENANCE, ADMIN");
         }

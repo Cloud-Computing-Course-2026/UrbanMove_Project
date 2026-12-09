@@ -11,7 +11,11 @@ import jakarta.validation.Validator;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 /** Operaciones reservadas a administradores: crear usuarios MAINTENANCE o ADMIN. */
 @RestController
@@ -34,16 +38,16 @@ public class AdminController {
      */
     @PostMapping("/users")
     public ResponseEntity<UserResponse> createUser(
-            @RequestHeader(value = "Authorization", required = false) String authHeader,
-            @RequestBody CreateUserRequest req) {
-        identityTask.requireRole(BearerTokens.extract(authHeader), Role.ADMIN);
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @RequestBody CreateUserRequest request) {
+        identityTask.requireRole(BearerTokens.extract(authorizationHeader), Role.ADMIN);
 
-        Set<ConstraintViolation<CreateUserRequest>> violations = validator.validate(req);
+        Set<ConstraintViolation<CreateUserRequest>> violations = validator.validate(request);
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
         }
 
-        UserCredential user = identityTask.createUser(req.email(), req.password(), req.role());
+        UserCredential user = identityTask.createUser(request.email(), request.password(), request.role());
         return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(user));
     }
 }
