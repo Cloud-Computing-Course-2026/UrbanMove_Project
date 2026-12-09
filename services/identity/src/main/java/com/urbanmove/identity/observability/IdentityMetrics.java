@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
  * Métricas de negocio del servicio, expuestas en /actuator/prometheus:
  * - identity_registrations_total{result=created|duplicate}
  * - identity_logins_total{result=success|failure}   (un pico de failure puede indicar un ataque de fuerza bruta)
+ * - identity_token_refreshes_total{result=success|failure|reuse}  (reuse = posible robo de token)
  * - identity_outbox_pending                          (eventos aún no enviados: si crece, el broker no responde)
  */
 @Component
@@ -29,6 +30,10 @@ public class IdentityMetrics {
 
     public void login(String result) {
         registry.counter("identity.logins", "result", result).increment();
+    }
+
+    public void tokenRefresh(String result) {
+        registry.counter("identity.token.refreshes", "result", result).increment();
     }
 
     public void eventPublication(String result) {

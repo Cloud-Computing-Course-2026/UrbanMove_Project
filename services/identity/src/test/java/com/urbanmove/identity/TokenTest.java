@@ -105,6 +105,6 @@ class TokenTest {
         String response = mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("email", email, "password", "password123"))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return json.readTree(response).get("token").asText();
+        return json.readTree(response).get("accessToken").asText();
     }
 }

@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
+import java.time.Duration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.urbanmove.identity.model.Role;
 import com.urbanmove.identity.tasks.JwtManager;
@@ -117,15 +119,15 @@ class SecurityTest {
 
     @Test
     void refusesToStartWithMissingOrShortJwtSecret() {
-        assertThatThrownBy(() -> new JwtManager("")).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new JwtManager("demasiado-corto")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new JwtManager("", Duration.ofMinutes(15), Clock.systemUTC())).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new JwtManager("demasiado-corto", Duration.ofMinutes(15), Clock.systemUTC())).isInstanceOf(IllegalStateException.class);
     }
 
     private String login(String email, String password) throws Exception {
         String response = postJson("/auth/login", null,
                 json.writeValueAsString(java.util.Map.of("email", email, "password", password)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return json.readTree(response).get("token").asText();
+        return json.readTree(response).get("accessToken").asText();
     }
 
     private ResultActions postJson(String path, String bearerToken, String body) throws Exception {

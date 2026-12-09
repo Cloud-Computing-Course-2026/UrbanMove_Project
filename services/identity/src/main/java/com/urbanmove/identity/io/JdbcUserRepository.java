@@ -47,4 +47,11 @@ public class JdbcUserRepository implements UserRepository {
                 .stream()
                 .findFirst();
     }
+
+    @Override
+    public Optional<UserCredential> findById(UUID id) {
+        return jdbc.query("SELECT id, email, password_hash, role FROM users_auth WHERE id = ?", USER_MAPPER, id)
+                .stream()
+                .findFirst();
+    }
 }

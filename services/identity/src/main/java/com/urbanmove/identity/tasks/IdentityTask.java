@@ -9,6 +9,7 @@ import com.urbanmove.identity.model.InvalidRequestException;
 import com.urbanmove.identity.model.UserAlreadyExistsException;
 import com.urbanmove.identity.model.UserCredential;
 import com.urbanmove.identity.model.Role;
+import com.urbanmove.identity.model.Session;
 import com.urbanmove.identity.observability.IdentityMetrics;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ public class IdentityTask {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtManager jwtManager;
+    private final SessionTask sessionTask;
     private final EventPublisher eventPublisher;
     private final TransactionTemplate transactions;
     private final Clock clock;
@@ -37,11 +39,13 @@ public class IdentityTask {
     private final String dummyHash;
 
     public IdentityTask(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtManager jwtManager,
+                        SessionTask sessionTask,
                         EventPublisher eventPublisher, TransactionTemplate transactions, Clock clock,
                         IdentityMetrics metrics) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtManager = jwtManager;
+        this.sessionTask = sessionTask;
         this.eventPublisher = eventPublisher;
         this.transactions = transactions;
         this.clock = clock;
@@ -110,7 +114,8 @@ public class IdentityTask {
         return user;
     }
 
-    public String login(String email, String password) {
+    /** Comprueba las credenciales y abre una sesión (access token + refresh token). */
+    public Session login(String email, String password) {
         if (exceedsBcryptLimit(password)) {
             // Ninguna contraseña guardada puede ser así de larga: son credenciales inválidas, no un error interno.
             metrics.login("failure");
@@ -128,7 +133,7 @@ public class IdentityTask {
         }
 
         metrics.login("success");
-        return jwtManager.generateToken(optUser.get());
+        return sessionTask.start(optUser.get());
     }
 
     /** @throws AuthenticationFailedException si el token está manipulado, caducado o mal formado (401) */

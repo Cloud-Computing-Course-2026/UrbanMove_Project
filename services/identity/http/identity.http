@@ -51,7 +51,10 @@ Content-Type: application/json
   "password": "mypassword123"
 }
 
-> {% client.global.set("userToken", response.body.token); %}
+> {%
+    client.global.set("userToken", response.body.accessToken);
+    client.global.set("refreshToken", response.body.refreshToken);
+%}
 
 ### 6. Verificar token
 GET {{baseUrl}}/auth/verify
@@ -77,7 +80,7 @@ Content-Type: application/json
   "password": "{{adminPassword}}"
 }
 
-> {% client.global.set("adminToken", response.body.token); %}
+> {% client.global.set("adminToken", response.body.accessToken); %}
 
 ### 9. El ADMIN crea un usuario de mantenimiento -> 201
 POST {{baseUrl}}/admin/users
@@ -88,4 +91,33 @@ Content-Type: application/json
   "email": "tecnico@example.com",
   "password": "mypassword123",
   "role": "MAINTENANCE"
+}
+
+### 10. Renovar la sesión: nuevo par de tokens (el refresh token anterior deja de valer)
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+> {%
+    client.global.set("userToken", response.body.accessToken);
+    client.global.set("refreshToken", response.body.refreshToken);
+%}
+
+### 11. Cerrar sesión -> 204 (el access token caduca solo en 15 minutos)
+POST {{baseUrl}}/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### 12. Tras el logout, el refresh token ya no sirve -> 401
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
 }

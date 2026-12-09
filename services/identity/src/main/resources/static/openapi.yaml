@@ -31,9 +31,38 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/LoginRequest' }
       responses:
-        '200': { description: Token emitido, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '200': { description: Sesión iniciada, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/refresh:
+    post:
+      summary: Renovar la sesión (rotación del refresh token)
+      description: |
+        Devuelve un par de tokens nuevo e invalida el refresh token usado. Si se presenta un refresh token
+        ya rotado (posible robo), se revocan todas las sesiones del usuario.
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200': { description: Sesión renovada, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/logout:
+    post:
+      summary: Cerrar la sesión (revoca el refresh token)
+      description: Idempotente; responde 204 también si el token no existe. El access token caduca por sí solo.
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '204': { description: Sesión cerrada }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /auth/verify:
     get:
       summary: Identidad del portador del token
@@ -97,11 +126,19 @@ components:
         userId: { type: string, format: uuid, description: Igual al claim sub del JWT }
         email: { type: string, format: email }
         role: { $ref: '#/components/schemas/Role' }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string, maxLength: 100 }
     AuthResponse:
       type: object
-      required: [token]
+      required: [accessToken, refreshToken, tokenType, expiresIn]
       properties:
-        token: { type: string, description: 'JWT HS256 con sub=userId y claims email y role' }
+        accessToken: { type: string, description: 'JWT HS256 con sub=userId y claims email y role' }
+        refreshToken: { type: string, description: Opaco; el servicio solo guarda su hash SHA-256 }
+        tokenType: { type: string, enum: [Bearer] }
+        expiresIn: { type: integer, description: Segundos de vida del access token (900 por defecto) }
     Problem:
       type: object
       properties:

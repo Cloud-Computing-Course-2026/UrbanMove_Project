@@ -11,12 +11,21 @@ Base de datos aislada: `urbanmove_identity` en PostgreSQL (tabla `users_auth`, m
 | Método y ruta | Respuestas |
 | --- | --- |
 | `POST /auth/register` `{email, password}` | 201 `{userId, email, role}` · 400 · 409 email ya registrado |
-| `POST /auth/login` `{email, password}` | 200 `{token}` · 400 · 401 credenciales inválidas (mismo mensaje exista o no el email) |
+| `POST /auth/login` `{email, password}` | 200 `{accessToken, refreshToken, tokenType, expiresIn}` · 400 · 401 credenciales inválidas (mismo mensaje exista o no el email) |
+| `POST /auth/refresh` `{refreshToken}` | 200 par de tokens nuevo (rotación) · 400 · 401 sesión inválida, caducada o reutilizada |
+| `POST /auth/logout` `{refreshToken}` | 204 (idempotente) · 400 |
 | `GET /auth/verify` (`Authorization: Bearer`) | 200 `{userId, email, role}` · 401 |
 | `POST /admin/users` `{email, password, role}` (token de ADMIN) | 201 · 400 · 401 · 403 no es ADMIN · 409 |
 
 Los errores son JSON `application/problem+json` (RFC 9457) con `status`, `detail`, `correlationId` y, si falla la
 validación, `errors[]` con campo y motivo (nunca el valor enviado). Los 401 llevan `WWW-Authenticate: Bearer`.
+
+### Sesiones
+- Access token JWT de 15 min (`IDENTITY_ACCESS_TOKEN_TTL`) y refresh token opaco de 7 días
+  (`IDENTITY_REFRESH_TOKEN_TTL`), guardado solo como hash SHA-256 en `refresh_tokens`.
+- Cada `/auth/refresh` rota el refresh token. Si vuelve a aparecer uno ya rotado, se revocan todas las
+  sesiones del usuario (detección de robo). `/auth/logout` revoca el refresh token; el access token no se
+  puede revocar y caduca solo, por eso es corto.
 
 ### Observabilidad
 - `X-Correlation-ID`: se reutiliza si llega (o se genera), se devuelve en la respuesta y va en logs, errores y eventos.
