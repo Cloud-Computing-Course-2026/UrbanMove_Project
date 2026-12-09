@@ -1,6 +1,7 @@
 package com.urbanmove.identity.application;
 
 import com.urbanmove.identity.model.AuthenticatedUser;
+import com.urbanmove.identity.model.UserAlreadyExistsException;
 import com.urbanmove.identity.tasks.IdentityTask;
 import com.urbanmove.identity.viewmodel.RegisterRequest;
 import com.urbanmove.identity.viewmodel.LoginRequest;
@@ -24,6 +25,9 @@ public class AuthController {
         try {
             identityTask.register(req.email(), req.password());
             return ResponseEntity.status(201).body("Usuario registrado con éxito");
+        } catch (UserAlreadyExistsException e) {
+            // 409: la petición es correcta, pero choca con el estado actual (email ya registrado).
+            return ResponseEntity.status(409).body(e.getMessage());
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

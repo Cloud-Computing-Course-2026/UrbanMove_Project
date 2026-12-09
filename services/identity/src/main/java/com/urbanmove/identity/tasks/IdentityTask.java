@@ -3,10 +3,12 @@ package com.urbanmove.identity.tasks;
 import com.urbanmove.identity.io.UserRepository;
 import com.urbanmove.identity.io.EventPublisher;
 import com.urbanmove.identity.model.AuthenticatedUser;
+import com.urbanmove.identity.model.UserAlreadyExistsException;
 import com.urbanmove.identity.model.UserCredential;
 import com.urbanmove.identity.model.Role;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -50,27 +52,34 @@ public class IdentityTask {
      * @return true si lo ha creado, false si ya existía
      */
     public boolean ensureAdmin(String email, String password) {
-        if (userRepository.findByEmail(email).isPresent()) {
+        if (userRepository.findByEmail(normalizeEmail(email)).isPresent()) {
             return false;
         }
-        save(email, password, Role.ADMIN);
-        return true;
+        try {
+            save(email, password, Role.ADMIN);
+            return true;
+        } catch (UserAlreadyExistsException e) {
+            // Otra instancia del servicio lo ha creado a la vez: el resultado es el mismo.
+            return false;
+        }
     }
 
+    /**
+     * Sin comprobación previa de "¿existe ya?": entre esa consulta y el INSERT otra petición podría
+     * registrar el mismo email. La restricción UNIQUE(email) de la BD es la que decide.
+     * @throws UserAlreadyExistsException si el email ya está registrado (la API responde 409)
+     */
     private void save(String email, String password, Role role) {
-        if (userRepository.findByEmail(email).isPresent()) {
-            throw new IllegalArgumentException("El usuario ya existe");
-        }
-
+        String normalizedEmail = normalizeEmail(email);
         String hash = passwordEncoder.encode(password);
-        UserCredential user = UserCredential.newUser(email, hash, role);
+        UserCredential user = UserCredential.newUser(normalizedEmail, hash, role);
         userRepository.save(user);
 
-        eventPublisher.publishUserRegistered(email, role.name());
+        eventPublisher.publishUserRegistered(normalizedEmail, role.name());
     }
 
     public String login(String email, String password) {
-        Optional<UserCredential> optUser = userRepository.findByEmail(email);
+        Optional<UserCredential> optUser = userRepository.findByEmail(normalizeEmail(email));
 
         // Siempre se ejecuta BCrypt, exista o no el usuario.
         String hash = optUser.map(UserCredential::getPasswordHash).orElse(dummyHash);
@@ -85,5 +94,10 @@ public class IdentityTask {
 
     public AuthenticatedUser verify(String token) {
         return jwtManager.validate(token);
+    }
+
+    /** "  Ana@Example.com " y "ana@example.com" son la misma cuenta. */
+    static String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 }

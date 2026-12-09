@@ -1,6 +1,7 @@
 package com.urbanmove.identity.application;
 
 import com.urbanmove.identity.model.AuthenticatedUser;
+import com.urbanmove.identity.model.UserAlreadyExistsException;
 import com.urbanmove.identity.model.Role;
 import com.urbanmove.identity.tasks.IdentityTask;
 import com.urbanmove.identity.viewmodel.CreateUserRequest;
@@ -39,6 +40,9 @@ public class AdminController {
         try {
             identityTask.createUser(req.email(), req.password(), req.role());
             return ResponseEntity.status(201).body("Usuario creado con rol " + req.role());
+        } catch (UserAlreadyExistsException e) {
+            // 409: la petición es correcta, pero choca con el estado actual (email ya registrado).
+            return ResponseEntity.status(409).body(e.getMessage());
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

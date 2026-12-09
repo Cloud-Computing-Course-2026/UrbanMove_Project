@@ -34,3 +34,6 @@ build/
 
 ### Cliente HTTP: credenciales locales ###
 http/http-client.private.env.json
+
+### BD H2 local (perfil por defecto) ###
+data/

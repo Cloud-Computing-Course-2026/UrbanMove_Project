@@ -15,12 +15,12 @@ Content-Type: application/json
   "role": "ADMIN"
 }
 
-### 2. Registro repetido -> 400 "El usuario ya existe"
+### 2. Registro repetido (mismo email aunque cambien mayusculas) -> 409 "El usuario ya existe"
 POST {{baseUrl}}/auth/register
 Content-Type: application/json
 
 {
-  "email": "juan@example.com",
+  "email": "Juan@Example.com",
   "password": "otracontrasena"
 }
 
