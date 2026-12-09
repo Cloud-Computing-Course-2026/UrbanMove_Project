@@ -24,6 +24,15 @@ validación, `errors[]` con campo y motivo (nunca el valor enviado). Los 401 lle
 - `/actuator/health` (y `/liveness`, `/readiness`) y `/actuator/prometheus` con `identity_registrations_total`,
   `identity_logins_total{result}`, `identity_events_total{result}` e `identity_outbox_pending`.
 
+### Contrato, Docker y CI
+- Contrato OpenAPI en `src/main/resources/static/openapi.yaml`, servido en `GET /openapi.yaml`.
+- `docker compose up -d identity-service` (desde la raíz) con `JWT_SECRET` en el `.env`. Si falta, solo
+  identity deja de arrancar; el resto del compose no se ve afectado.
+- En Docker, Actuator escucha en `MANAGEMENT_PORT=8180`, que no se publica: métricas y health solo dentro
+  de la red interna (`http://identity-service:8180/actuator/prometheus`).
+- CI (`.github/workflows/identity.yml`): Checkstyle, tests con H2 y con PostgreSQL y RabbitMQ reales,
+  validación del compose, imagen Docker y jar como artefacto.
+
 ### Variables de entorno
 | Variable | Uso | Por defecto |
 | --- | --- | --- |

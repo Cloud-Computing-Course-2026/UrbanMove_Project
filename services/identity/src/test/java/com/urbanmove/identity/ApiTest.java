@@ -136,6 +136,13 @@ class ApiTest {
                 .andExpect(content().string(containsString("identity_outbox_pending")));
     }
 
+    @Test
+    void openApiContractIsServed() throws Exception {
+        mvc.perform(get("/openapi.yaml"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/admin/users")));
+    }
+
     private ResultActions post(String path, Map<String, String> body) throws Exception {
         return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path)
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
