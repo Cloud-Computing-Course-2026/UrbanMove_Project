@@ -75,6 +75,12 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Consumo de eventos de dominio: RabbitMQ (exchange topic urbanmove.events), como identity -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+
         <!-- Verificación de los JWT que emite Identidad (misma librería y versión que identity) -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
