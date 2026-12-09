@@ -14,7 +14,20 @@ Base de datos aislada: `urbanmove_identity` en PostgreSQL (tabla `users_auth`, m
 | `JWT_SECRET` | Clave HMAC de los JWT (mínimo 32 bytes). **Obligatoria** | — |
 | `IDENTITY_ADMIN_EMAIL` / `IDENTITY_ADMIN_PASSWORD` | Administrador inicial (opcional, a la vez) | — |
 | `DB_URL` / `DB_USER` / `DB_PASSWORD` | PostgreSQL `urbanmove_identity` | H2 en fichero `./data/identity` |
+| `IDENTITY_EVENTS_ENABLED` | Enviar eventos de la outbox a RabbitMQ | `false` (quedan pendientes en `outbox_events`) |
+| `RABBITMQ_HOST` / `RABBITMQ_PORT` / `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | Broker de eventos | `localhost:5672` |
+
+### Eventos publicados
+| Evento | Routing key (exchange topic `urbanmove.events`) | Contrato |
+| --- | --- | --- |
+| `UserRegistered` | `UserRegistered` | [JSON Schema v1](docs/events/user-registered.v1.schema.json) |
+
+Patrón outbox (como `services/rides`): el usuario y el evento se guardan en la misma transacción y `OutboxPublisher`
+los envía con confirmación del broker, reintentando con espera exponencial (máx. 60 s) si RabbitMQ no está disponible.
+Entrega al menos una vez: los consumidores deben deduplicar por `eventId` (también va como `messageId` AMQP).
+El evento no incluye el email (dato personal); los consumidores identifican al usuario por `userId`.
 
 ### Pruebas
 `./mvnw verify` (H2). Contra PostgreSQL real: definir `TEST_DB_URL`, `TEST_DB_USER` y `TEST_DB_PASSWORD`
-(las pruebas escriben en la base de datos: usar una dedicada). Peticiones manuales en `http/identity.http`.
+(las pruebas escriben en la base de datos: usar una dedicada). La prueba con RabbitMQ real se activa con
+`RUN_RABBIT_TESTS=true` y las variables `RABBITMQ_*`. Peticiones manuales en `http/identity.http`.

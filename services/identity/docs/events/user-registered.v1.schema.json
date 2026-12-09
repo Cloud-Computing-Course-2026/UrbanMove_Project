@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:urbanmove:identity:event:UserRegistered:v1",
+  "title": "UserRegistered v1",
+  "description": "Publicado por identity en el exchange topic urbanmove.events con routing key UserRegistered. Sin email: los consumidores identifican al usuario por userId. Entrega al menos una vez: deduplicar por eventId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "timestamp", "source", "type", "schemaVersion", "correlationId", "data"],
+  "properties": {
+    "eventId": {"type": "string", "format": "uuid"},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "source": {"const": "identity"},
+    "type": {"const": "UserRegistered"},
+    "schemaVersion": {"const": 1},
+    "correlationId": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$"},
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["userId", "role", "registeredAt"],
+      "properties": {
+        "userId": {"type": "string", "format": "uuid"},
+        "role": {"enum": ["USER", "MAINTENANCE", "ADMIN"]},
+        "registeredAt": {"type": "string", "format": "date-time"}
+      }
+    }
+  }
+}
