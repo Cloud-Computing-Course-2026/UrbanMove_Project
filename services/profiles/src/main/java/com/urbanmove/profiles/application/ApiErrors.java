@@ -2,6 +2,8 @@ package com.urbanmove.profiles.application;
 
 import com.urbanmove.profiles.model.AuthenticationFailedException;
 import com.urbanmove.profiles.model.ForbiddenException;
+import com.urbanmove.profiles.model.ProfileDeactivatedException;
+import com.urbanmove.profiles.model.ProfileNotFoundException;
 import com.urbanmove.profiles.observability.CorrelationFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -17,6 +19,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
  * Traduce las excepciones a respuestas JSON ProblemDetail (RFC 9457, application/problem+json), como rides.
@@ -64,6 +67,23 @@ public class ApiErrors {
     @ExceptionHandler(ForbiddenException.class)
     ProblemDetail forbidden(ForbiddenException ex, HttpServletRequest request) {
         return problem(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ProfileNotFoundException.class)
+    ProblemDetail notFound(ProfileNotFoundException ex, HttpServletRequest request) {
+        return problem(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ProfileDeactivatedException.class)
+    ProblemDetail deactivated(ProfileDeactivatedException ex, HttpServletRequest request) {
+        return problem(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    /** Un userId en la ruta que no es un UUID es un error del cliente (400), no del servidor. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ProblemDetail typeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+        return problem(HttpStatus.BAD_REQUEST, "Petición inválida: '" + ex.getName() + "' no tiene un formato válido",
+                request);
     }
 
     /**
