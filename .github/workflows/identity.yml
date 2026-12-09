@@ -58,7 +58,9 @@ jobs:
           name: identity-tests
           path: services/identity/target/surefire-reports
       - run: docker compose config --quiet
-      - run: docker build -t urbanmove/identity:ci services/identity
+      # Imagen etiquetada con el SHA del commit: cada imagen corresponde a un commit concreto y un rollback
+      # consiste en volver a la etiqueta anterior (Contenedores p. 78-82; P7 p. 5 etiqueta con latest).
+      - run: docker build -t "urbanmove/identity:${GITHUB_SHA}" services/identity
       - uses: actions/upload-artifact@v4
         with:
           name: identity-jar
