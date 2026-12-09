@@ -1,11 +1,14 @@
 package com.urbanmove.profiles.application;
 
+import com.urbanmove.profiles.model.AuthenticationFailedException;
+import com.urbanmove.profiles.model.ForbiddenException;
 import com.urbanmove.profiles.observability.CorrelationFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -48,6 +51,19 @@ public class ApiErrors {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ProblemDetail unreadable(HttpServletRequest request) {
         return problem(HttpStatus.BAD_REQUEST, "Petición inválida: el cuerpo no es un JSON válido", request);
+    }
+
+    /** 401 con WWW-Authenticate: Bearer, como indica el estándar HTTP para indicar cómo autenticarse. */
+    @ExceptionHandler(AuthenticationFailedException.class)
+    ResponseEntity<ProblemDetail> unauthorized(AuthenticationFailedException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .body(problem(HttpStatus.UNAUTHORIZED, ex.getMessage(), request));
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    ProblemDetail forbidden(ForbiddenException ex, HttpServletRequest request) {
+        return problem(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
     /**
