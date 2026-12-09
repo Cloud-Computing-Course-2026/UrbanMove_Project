@@ -2,6 +2,7 @@ package com.urbanmove.identity.tasks;
 
 import com.urbanmove.identity.io.UserRepository;
 import com.urbanmove.identity.io.EventPublisher;
+import com.urbanmove.identity.model.AuthenticatedUser;
 import com.urbanmove.identity.model.UserCredential;
 import com.urbanmove.identity.model.Role;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -10,28 +11,55 @@ import java.util.Optional;
 
 @Service
 public class IdentityTask {
+    /** Mismo mensaje exista o no el email: así el login no revela qué cuentas existen. */
+    public static final String INVALID_CREDENTIALS = "Credenciales inválidas";
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtManager jwtManager;
     private final EventPublisher eventPublisher;
+    /** Hash con el que se compara cuando el email no existe, para que ambos casos tarden lo mismo (BCrypt es lento a propósito). */
+    private final String dummyHash;
 
     public IdentityTask(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtManager jwtManager, EventPublisher eventPublisher) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtManager = jwtManager;
         this.eventPublisher = eventPublisher;
+        this.dummyHash = passwordEncoder.encode("urbanmove-timing-equalizer");
     }
 
-    public void register(String email, String password, String roleStr) {
-        if (userRepository.findByEmail(email).isPresent()) {
-            throw new IllegalArgumentException("El usuario ya existe");
-        }
+    /** Registro público: el rol no lo elige el cliente, siempre es USER. */
+    public void register(String email, String password) {
+        save(email, password, Role.USER);
+    }
 
+    /** Alta con rol explícito. Solo debe invocarse desde operaciones de administrador. */
+    public void createUser(String email, String password, String roleStr) {
         Role role;
         try {
             role = Role.valueOf(roleStr);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | NullPointerException e) {
             throw new IllegalArgumentException("El rol no existe. Los roles permitidos son: USER, MAINTENANCE, ADMIN");
+        }
+        save(email, password, role);
+    }
+
+    /**
+     * Crea el administrador inicial si todavía no existe.
+     * @return true si lo ha creado, false si ya existía
+     */
+    public boolean ensureAdmin(String email, String password) {
+        if (userRepository.findByEmail(email).isPresent()) {
+            return false;
+        }
+        save(email, password, Role.ADMIN);
+        return true;
+    }
+
+    private void save(String email, String password, Role role) {
+        if (userRepository.findByEmail(email).isPresent()) {
+            throw new IllegalArgumentException("El usuario ya existe");
         }
 
         String hash = passwordEncoder.encode(password);
@@ -44,18 +72,18 @@ public class IdentityTask {
     public String login(String email, String password) {
         Optional<UserCredential> optUser = userRepository.findByEmail(email);
 
-        if (optUser.isEmpty()) {
-            throw new SecurityException("El usuario no existe");
-        }
+        // Siempre se ejecuta BCrypt, exista o no el usuario.
+        String hash = optUser.map(UserCredential::getPasswordHash).orElse(dummyHash);
+        boolean passwordMatches = passwordEncoder.matches(password, hash);
 
-        if (!passwordEncoder.matches(password, optUser.get().getPasswordHash())) {
-            throw new SecurityException("La contraseña es incorrecta");
+        if (optUser.isEmpty() || !passwordMatches) {
+            throw new SecurityException(INVALID_CREDENTIALS);
         }
 
         return jwtManager.generateToken(optUser.get());
     }
 
-    public String verify(String token) {
-        return jwtManager.validateTokenAndGetEmail(token);
+    public AuthenticatedUser verify(String token) {
+        return jwtManager.validate(token);
     }
 }

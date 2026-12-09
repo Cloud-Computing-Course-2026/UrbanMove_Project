@@ -1,16 +1,36 @@
 package com.urbanmove.identity.tasks;
 
+import com.urbanmove.identity.model.AuthenticatedUser;
+import com.urbanmove.identity.model.Role;
 import com.urbanmove.identity.model.UserCredential;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 @Component
 public class JwtManager {
-    private final String SECRET = System.getenv("JWT_SECRET");
-    private final SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes());
+    /** HS256 exige una clave de al menos 256 bits (32 bytes). */
+    static final int MIN_SECRET_BYTES = 32;
+
+    private final SecretKey key;
+
+    /**
+     * El secreto llega de la variable de entorno JWT_SECRET (ver application.properties).
+     * Si falta o es corto, el servicio no arranca: es preferible fallar al inicio que firmar tokens con una clave débil.
+     */
+    public JwtManager(@Value("${urbanmove.jwt.secret:}") String secret) {
+        byte[] secretBytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (secretBytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "JWT_SECRET no definido o demasiado corto: se necesitan al menos " + MIN_SECRET_BYTES + " bytes");
+        }
+        this.key = Keys.hmacShaKeyFor(secretBytes);
+    }
 
     public String generateToken(UserCredential user) {
         return Jwts.builder()
@@ -22,12 +42,13 @@ public class JwtManager {
                 .compact();
     }
 
-    public String validateTokenAndGetEmail(String token) {
-        return Jwts.parser()
+    /** Comprueba firma y expiración; lanza una excepción de jjwt si el token no es válido. */
+    public AuthenticatedUser validate(String token) {
+        Claims claims = Jwts.parser()
                 .verifyWith(key)
                 .build()
                 .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
+                .getPayload();
+        return new AuthenticatedUser(claims.getSubject(), Role.valueOf(claims.get("role", String.class)));
     }
 }

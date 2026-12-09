@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Cliente HTTP: credenciales locales ###
+http/http-client.private.env.json

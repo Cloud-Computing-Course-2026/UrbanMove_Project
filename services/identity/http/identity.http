@@ -1,0 +1,91 @@
+# Peticiones de prueba manuales (cliente HTTP de IntelliJ).
+# Variables:
+#   - baseUrl: en http-client.env.json (entorno "local").
+#   - adminEmail / adminPassword: en http-client.private.env.json (NO se versiona; ver .gitignore),
+#     con los mismos valores que IDENTITY_ADMIN_EMAIL / IDENTITY_ADMIN_PASSWORD.
+# Los tokens no se escriben aqui: se capturan de la respuesta del login.
+
+### 1. Registro publico (aunque se envie "role", el usuario queda como USER)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "juan@example.com",
+  "password": "mypassword123",
+  "role": "ADMIN"
+}
+
+### 2. Registro repetido -> 400 "El usuario ya existe"
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "juan@example.com",
+  "password": "otracontrasena"
+}
+
+### 3. Login con contrasena incorrecta -> 401 "Credenciales inválidas"
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "juan@example.com",
+  "password": "clave_falsa"
+}
+
+### 4. Login con email inexistente -> el mismo 401 "Credenciales inválidas"
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "nadie@example.com",
+  "password": "mypassword123"
+}
+
+### 5. Login correcto: guarda el token de usuario
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "juan@example.com",
+  "password": "mypassword123"
+}
+
+> {% client.global.set("userToken", response.body.token); %}
+
+### 6. Verificar token
+GET {{baseUrl}}/auth/verify
+Authorization: Bearer {{userToken}}
+
+### 7. Un USER no puede crear usuarios con rol -> 403
+POST {{baseUrl}}/admin/users
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "email": "tecnico@example.com",
+  "password": "mypassword123",
+  "role": "MAINTENANCE"
+}
+
+### 8. Login del administrador inicial: guarda su token
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+> {% client.global.set("adminToken", response.body.token); %}
+
+### 9. El ADMIN crea un usuario de mantenimiento -> 201
+POST {{baseUrl}}/admin/users
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "email": "tecnico@example.com",
+  "password": "mypassword123",
+  "role": "MAINTENANCE"
+}

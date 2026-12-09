@@ -1,5 +1,6 @@
 package com.urbanmove.identity.application;
 
+import com.urbanmove.identity.model.AuthenticatedUser;
 import com.urbanmove.identity.tasks.IdentityTask;
 import com.urbanmove.identity.viewmodel.RegisterRequest;
 import com.urbanmove.identity.viewmodel.LoginRequest;
@@ -20,7 +21,7 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody RegisterRequest req) {
         try {
-            identityTask.register(req.email(), req.password(), req.role());
+            identityTask.register(req.email(), req.password());
             return ResponseEntity.status(201).body("Usuario registrado con éxito");
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
@@ -44,8 +45,8 @@ public class AuthController {
         }
         String token = authHeader.substring(7);
         try {
-            String email = identityTask.verify(token);
-            return ResponseEntity.ok("Token validado. Perteneciente a: " + email);
+            AuthenticatedUser user = identityTask.verify(token);
+            return ResponseEntity.ok("Token validado. Perteneciente a: " + user.email());
         } catch (Exception e) {
             return ResponseEntity.status(401).body("Token manipulado o expirado");
         }
