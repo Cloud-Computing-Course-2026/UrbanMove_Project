@@ -93,6 +93,40 @@ services:
       URBANMOVE_INTERNAL_AUTH_TOKEN: ${URBANMOVE_INTERNAL_AUTH_TOKEN:-urbanmove-internal-secret-token-2026}
       URBANMOVE_RESERVATION_TTL_MINUTES: ${URBANMOVE_RESERVATION_TTL_MINUTES:-15}
 
+  # ============================================================================
+  # [US-01] Microservicio de Identidad (Java 17 + Spring Boot 3.5 - Puerto 8100)
+  # Actuator (health, metricas) escucha en 8180, que NO se publica: solo es
+  # accesible dentro de la red interna. JWT_SECRET no es obligatorio a nivel de
+  # compose (no rompe "docker compose up" a nadie): si falta, solo identity no arranca.
+  # ============================================================================
+  identity-service:
+    build:
+      context: ./services/identity
+    container_name: urbanmove-identity
+    # Reintentos acotados: si falta JWT_SECRET no tiene sentido reiniciar sin fin.
+    restart: on-failure:5
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8100:8100"
+    environment:
+      PORT: 8100
+      MANAGEMENT_PORT: 8180
+      DB_URL: jdbc:postgresql://postgres:5432/${IDENTITY_DB_NAME:-urbanmove_identity}
+      DB_USER: ${POSTGRES_USER:-urbanmove}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-urbanmove_secure_password}
+      JWT_SECRET: ${JWT_SECRET:-}
+      IDENTITY_ADMIN_EMAIL: ${IDENTITY_ADMIN_EMAIL:-}
+      IDENTITY_ADMIN_PASSWORD: ${IDENTITY_ADMIN_PASSWORD:-}
+      IDENTITY_EVENTS_ENABLED: ${IDENTITY_EVENTS_ENABLED:-true}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
+
 volumes:
   postgres_data:
     name: urbanmove_postgres_data
