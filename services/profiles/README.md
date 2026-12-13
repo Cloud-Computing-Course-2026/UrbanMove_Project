@@ -41,10 +41,26 @@ urbanmove.events (topic) --UserRegistered--> urbanmove.profiles.user-registered
   `POST /profiles` (idempotente) tras el primer login, sin depender de que el evento haya llegado.
 - **Mensaje inválido** (JSON roto, otro tipo, otra `schemaVersion`, `userId` no UUID): directo a la DLQ.
 - **Error transitorio** (p. ej. BD caída): 3 reintentos con espera 1 s, 2 s y 4 s; después, a la DLQ.
+  Lo comprueban `ListenerRetryTest` (sin broker) y `RabbitConsumerTest` (con RabbitMQ real).
 - El ack a RabbitMQ se envía tras el commit; el `correlationId` del sobre va a los logs.
 
+### Equivalencia con SNS/SQS
+Es el mismo fan-out visto en clase (un tópico reparte a una cola por consumidor, con DLQ), con RabbitMQ en vez de SNS y SQS:
+
+| En clase (AWS) | Aquí (RabbitMQ) |
+| --- | --- |
+| Tópico SNS | Exchange topic `urbanmove.events` |
+| Suscripción de una cola al tópico, con filtro | Binding con la routing key `UserRegistered` |
+| Una cola SQS por consumidor | Cola `urbanmove.profiles.user-registered` |
+| DLQ de la cola (tras N recepciones) | `urbanmove.profiles.dlx` → `urbanmove.profiles.user-registered.dlq` (tras 3 reintentos) |
+| Borrar el mensaje de SQS al terminar | Ack tras el commit |
+
+Se mantiene RabbitMQ porque es el bus acordado por el equipo, funciona igual en local y en CI, e Identidad y Viajes ya
+publican en él. La idempotencia por `eventId` haría falta igual: SQS estándar también puede entregar un mensaje más de una vez.
+
 ## Seguridad
-Verificación local del JWT, sin API gateway; TLS en el balanceador, `JWT_SECRET` con KMS y roles de IAM en AWS.
+Verificación local del JWT en cada servicio, también si en AWS se pone API Gateway delante; TLS en el balanceador,
+`JWT_SECRET` con KMS y roles de IAM en AWS.
 Razonamiento y citas del temario en `docs/adr-borrador-seguridad-jwt.md`.
 
 ## Observabilidad
@@ -58,7 +74,7 @@ Razonamiento y citas del temario en `docs/adr-borrador-seguridad-jwt.md`.
 | --- | --- | --- |
 | `PORT` | 8101 | Puerto de la API |
 | `MANAGEMENT_PORT` | igual que `PORT` | Puerto de Actuator (8181 en Docker) |
-| `JWT_SECRET` | — (obligatoria) | La misma clave que Identidad; sin ella no arranca |
+| `JWT_SECRET` | — (obligatoria) | La misma clave que Identidad; sin ella no arranca (`StartupWithoutSecretTest`) |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | H2 en `./data` | PostgreSQL `urbanmove_profiles` |
 | `PROFILES_EVENTS_ENABLED` | `false` (`true` en compose) | Consumir `UserRegistered` |
 | `RABBITMQ_HOST/PORT/USER/PASSWORD` | localhost/5672/guest/guest | Broker |
