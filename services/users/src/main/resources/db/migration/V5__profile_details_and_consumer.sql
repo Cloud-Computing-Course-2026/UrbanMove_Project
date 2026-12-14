@@ -1,0 +1,11 @@
+ALTER TABLE user_profiles ADD COLUMN contact_email VARCHAR(254);
+ALTER TABLE user_profiles ADD COLUMN phone VARCHAR(20);
+ALTER TABLE user_profiles ADD COLUMN preferred_contact_method VARCHAR(10);
+ALTER TABLE user_profiles ADD COLUMN preferred_vehicle_type VARCHAR(20);
+ALTER TABLE user_profiles ADD COLUMN status VARCHAR(12) DEFAULT 'ACTIVE' NOT NULL;
+ALTER TABLE user_profiles ADD COLUMN created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL;
+ALTER TABLE user_profiles ADD COLUMN updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL;
+ALTER TABLE user_profiles ADD COLUMN deactivated_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE user_profiles ADD CONSTRAINT user_profiles_contact_method_ck CHECK (preferred_contact_method IN ('EMAIL','PHONE','PUSH'));
+ALTER TABLE user_profiles ADD CONSTRAINT user_profiles_status_ck CHECK (status IN ('ACTIVE','DEACTIVATED'));
+CREATE TABLE processed_events (event_id UUID PRIMARY KEY, event_type VARCHAR(100) NOT NULL, processed_at TIMESTAMP WITH TIME ZONE NOT NULL);

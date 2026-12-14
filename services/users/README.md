@@ -35,8 +35,8 @@ validación, `errors[]` con campo y motivo (nunca el valor enviado). Los 401 lle
 
 ### Contrato, Docker y CI
 - Contrato OpenAPI en `src/main/resources/static/openapi.yaml`, servido en `GET /openapi.yaml`.
-- `docker compose up -d identity-service` (desde la raíz) con `JWT_SECRET` en el `.env`. Si falta, solo
-  identity deja de arrancar; el resto del compose no se ve afectado.
+- `docker compose up -d identity-service` (desde la raíz) con un `.env` copiado de `.env.example`. El compose no
+  trae contraseñas por defecto: sin `.env` no arrancan ni PostgreSQL ni los servicios.
 - En Docker, Actuator escucha en `MANAGEMENT_PORT=8180`, que no se publica: métricas y health solo dentro
   de la red interna (`http://identity-service:8180/actuator/prometheus`).
 - CI (`.github/workflows/identity.yml`): Checkstyle, tests con H2 y con PostgreSQL y RabbitMQ reales,
@@ -50,7 +50,7 @@ validación, `errors[]` con campo y motivo (nunca el valor enviado). Los 401 lle
 | `IDENTITY_ADMIN_EMAIL` / `IDENTITY_ADMIN_PASSWORD` | Administrador inicial (opcional, a la vez) | — |
 | `DB_URL` / `DB_USER` / `DB_PASSWORD` | PostgreSQL `urbanmove_users` | H2 en fichero `./data/identity` |
 | `IDENTITY_EVENTS_ENABLED` | Enviar eventos de la outbox a RabbitMQ | `false` (quedan pendientes en `outbox_events`) |
-| `RABBITMQ_HOST` / `RABBITMQ_PORT` / `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | Broker de eventos | `localhost:5672` |
+| `RABBITMQ_HOST` / `RABBITMQ_PORT` / `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | Broker de eventos | `localhost:5672`, sin usuario ni contraseña |
 
 ### Eventos publicados
 | Evento | Routing key (exchange topic `urbanmove.events`) | Contrato |
@@ -74,3 +74,7 @@ El [registro ADR](../../docs/adr/README.md) conserva ADR-01, ADR-02 y ADR-17 com
 ## Dominio adoptado
 
 Esta carpeta se integra en **Usuarios** conforme al ADR-01. Los nombres, puertos y comandos anteriores describen la implementación existente. La [tabla de propiedad](../../docs/propiedad-datos.md) guía la migración de responsabilidades y datos al catálogo de 13 dominios.
+
+## Perfiles integrados desde develop
+
+Usuarios sirve /profiles y /profiles/me en el mismo puerto 8100. La API y el consumidor UserRegistered incorporados desde remoto conservan autenticaci?n JWT, baja l?gica, idempotencia y DLQ. La migraci?n V5 ampl?a la tabla de perfiles existente y a?ade processed_events. La gu?a detallada est? en [Perfiles](docs/profiles-api.md).

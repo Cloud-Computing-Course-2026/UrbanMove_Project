@@ -70,3 +70,5 @@ python -m unittest discover -s lambdas/data_marts -v
 ~~~
 
 Consultar [arquitectura](docs/arquitectura.md), [despliegue](docs/despliegue.md), [propiedad de datos](docs/propiedad-datos.md), [analítica](docs/analitica.md) y [pruebas](docs/pruebas-y-demostracion.md).
+
+Perfiles se integra en Usuarios y sirve /profiles en 8100. Su consumidor UserRegistered conserva deduplicaci?n y DLQ.

@@ -9,14 +9,14 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    # Contraseñas solo para los contenedores efimeros del CI, no son secretos reales.
+    # Contraseñas de los contenedores del CI: en GitHub Secrets, nunca en el repositorio (P12).
     services:
       postgres:
         image: postgres:16-alpine
         env:
           POSTGRES_DB: urbanmove_identity
           POSTGRES_USER: identity
-          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U identity -d urbanmove_identity"
@@ -25,7 +25,7 @@ jobs:
         image: rabbitmq:3-management-alpine
         env:
           RABBITMQ_DEFAULT_USER: identity
-          RABBITMQ_DEFAULT_PASS: ci-only-rabbit
+          RABBITMQ_DEFAULT_PASS: ${{ secrets.CI_RABBIT_PASSWORD }}
         ports: ['5672:5672']
         options: >-
           --health-cmd "rabbitmq-diagnostics -q ping"
@@ -47,18 +47,20 @@ jobs:
         env:
           TEST_DB_URL: jdbc:postgresql://localhost:5432/urbanmove_identity
           TEST_DB_USER: identity
-          TEST_DB_PASSWORD: ci-only-password
+          TEST_DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
           RUN_RABBIT_TESTS: 'true'
           RABBITMQ_HOST: localhost
           RABBITMQ_USER: identity
-          RABBITMQ_PASSWORD: ci-only-rabbit
+          RABBITMQ_PASSWORD: ${{ secrets.CI_RABBIT_PASSWORD }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: identity-tests
           path: services/users/target/surefire-reports
       - run: docker compose config --quiet
-      - run: docker build -t urbanmove/identity:ci services/users
+      # Imagen etiquetada con el SHA del commit: cada imagen corresponde a un commit concreto y un rollback
+      # consiste en volver a la etiqueta anterior (P12 p. 12; Contenedores p. 78-82).
+      - run: docker build -t "urbanmove/identity:${GITHUB_SHA}" services/users
       - uses: actions/upload-artifact@v4
         with:
           name: identity-jar

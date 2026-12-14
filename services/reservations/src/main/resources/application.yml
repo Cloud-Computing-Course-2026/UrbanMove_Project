@@ -8,7 +8,7 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/urbanmove_reservations}
     username: ${SPRING_DATASOURCE_USERNAME:urbanmove}
-    password: ${SPRING_DATASOURCE_PASSWORD:urbanmove_secure_password}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
     driver-class-name: org.postgresql.Driver
 
   flyway:
@@ -24,7 +24,7 @@ spring:
     host: ${SPRING_RABBITMQ_HOST:localhost}
     port: ${SPRING_RABBITMQ_PORT:5672}
     username: ${SPRING_RABBITMQ_USERNAME:urbanmove}
-    password: ${SPRING_RABBITMQ_PASSWORD:urbanmove_broker_pass}
+    password: ${SPRING_RABBITMQ_PASSWORD:}
 
 springdoc:
   api-docs:

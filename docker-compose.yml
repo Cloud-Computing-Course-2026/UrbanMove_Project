@@ -4,20 +4,20 @@ services:
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-urbanmove}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-urbanmove_secure_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: ${POSTGRES_DB:-postgres}
-      USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:-users-local-dev}
-      FLEET_DB_PASSWORD: ${FLEET_DB_PASSWORD:-fleet-local-dev}
-      STATIONS_DB_PASSWORD: ${STATIONS_DB_PASSWORD:-stations-local-dev}
-      RESERVATIONS_DB_PASSWORD: ${RESERVATIONS_DB_PASSWORD:-reservations-local-dev}
-      RENTALS_DB_PASSWORD: ${RENTALS_DB_PASSWORD:-rentals-local-dev}
-      WALLET_DB_PASSWORD: ${WALLET_DB_PASSWORD:-wallet-local-dev}
-      PRICING_DB_PASSWORD: ${PRICING_DB_PASSWORD:-pricing-local-dev}
-      MAINTENANCE_DB_PASSWORD: ${MAINTENANCE_DB_PASSWORD:-maintenance-local-dev}
-      GEOLOCATION_DB_PASSWORD: ${GEOLOCATION_DB_PASSWORD:-geolocation-local-dev}
-      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-notifications-local-dev}
-      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics-local-dev}
-      ADMINISTRATION_DB_PASSWORD: ${ADMINISTRATION_DB_PASSWORD:-administration-local-dev}
+      USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:-}
+      FLEET_DB_PASSWORD: ${FLEET_DB_PASSWORD:-}
+      STATIONS_DB_PASSWORD: ${STATIONS_DB_PASSWORD:-}
+      RESERVATIONS_DB_PASSWORD: ${RESERVATIONS_DB_PASSWORD:-}
+      RENTALS_DB_PASSWORD: ${RENTALS_DB_PASSWORD:-}
+      WALLET_DB_PASSWORD: ${WALLET_DB_PASSWORD:-}
+      PRICING_DB_PASSWORD: ${PRICING_DB_PASSWORD:-}
+      MAINTENANCE_DB_PASSWORD: ${MAINTENANCE_DB_PASSWORD:-}
+      GEOLOCATION_DB_PASSWORD: ${GEOLOCATION_DB_PASSWORD:-}
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-}
+      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-}
+      ADMINISTRATION_DB_PASSWORD: ${ADMINISTRATION_DB_PASSWORD:-}
     ports:
     - 5432:5432
     volumes:
@@ -38,7 +38,7 @@ services:
     restart: always
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-}
     ports:
     - 5672:5672
     - 15672:15672
@@ -92,12 +92,12 @@ services:
       SERVER_PORT: 8106
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${RESERVATIONS_DB_NAME:-urbanmove_reservations}
       SPRING_DATASOURCE_USERNAME: reservations
-      SPRING_DATASOURCE_PASSWORD: ${RESERVATIONS_DB_PASSWORD:-reservations-local-dev}
+      SPRING_DATASOURCE_PASSWORD: ${RESERVATIONS_DB_PASSWORD:-}
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-urbanmove}
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
-      URBANMOVE_INTERNAL_AUTH_TOKEN: ${URBANMOVE_INTERNAL_AUTH_TOKEN:-urbanmove-internal-secret-token-2026}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-}
+      URBANMOVE_INTERNAL_AUTH_TOKEN: ${URBANMOVE_INTERNAL_AUTH_TOKEN:-}
       URBANMOVE_RESERVATION_TTL_MINUTES: ${URBANMOVE_RESERVATION_TTL_MINUTES:-15}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
@@ -118,7 +118,7 @@ services:
       MANAGEMENT_PORT: 8180
       DB_URL: jdbc:postgresql://postgres:5432/${USERS_DB_NAME:-urbanmove_users}
       DB_USER: users
-      DB_PASSWORD: ${USERS_DB_PASSWORD:-users-local-dev}
+      DB_PASSWORD: ${USERS_DB_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:-}
       IDENTITY_ADMIN_EMAIL: ${IDENTITY_ADMIN_EMAIL:-}
       IDENTITY_ADMIN_PASSWORD: ${IDENTITY_ADMIN_PASSWORD:-}
@@ -126,9 +126,10 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
-      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+      PROFILES_EVENTS_ENABLED: ${PROFILES_EVENTS_ENABLED:-true}
     networks:
       default:
         aliases:
@@ -142,7 +143,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_fleet
       DB_USER: fleet
-      DB_PASSWORD: ${FLEET_DB_PASSWORD:-fleet-local-dev}
+      DB_PASSWORD: ${FLEET_DB_PASSWORD:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
@@ -159,7 +160,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_stations
       DB_USER: stations
-      DB_PASSWORD: ${STATIONS_DB_PASSWORD:-stations-local-dev}
+      DB_PASSWORD: ${STATIONS_DB_PASSWORD:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
@@ -176,7 +177,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_wallet
       DB_USER: wallet
-      DB_PASSWORD: ${WALLET_DB_PASSWORD:-wallet-local-dev}
+      DB_PASSWORD: ${WALLET_DB_PASSWORD:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
@@ -193,7 +194,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_pricing
       DB_USER: pricing
-      DB_PASSWORD: ${PRICING_DB_PASSWORD:-pricing-local-dev}
+      DB_PASSWORD: ${PRICING_DB_PASSWORD:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
@@ -210,7 +211,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_maintenance
       DB_USER: maintenance
-      DB_PASSWORD: ${MAINTENANCE_DB_PASSWORD:-maintenance-local-dev}
+      DB_PASSWORD: ${MAINTENANCE_DB_PASSWORD:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
@@ -227,7 +228,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_geolocation
       DB_USER: geolocation
-      DB_PASSWORD: ${GEOLOCATION_DB_PASSWORD:-geolocation-local-dev}
+      DB_PASSWORD: ${GEOLOCATION_DB_PASSWORD:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
@@ -244,7 +245,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_notifications
       DB_USER: notifications
-      DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-notifications-local-dev}
+      DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
@@ -261,7 +262,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_analytics
       DB_USER: analytics
-      DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics-local-dev}
+      DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
@@ -284,7 +285,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_administration
       DB_USER: administration
-      DB_PASSWORD: ${ADMINISTRATION_DB_PASSWORD:-administration-local-dev}
+      DB_PASSWORD: ${ADMINISTRATION_DB_PASSWORD:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
@@ -295,8 +296,8 @@ services:
   mongo:
     environment:
       MONGO_INITDB_ROOT_USERNAME: urbanmove
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-mongo-root-local-dev}
-      TELEMETRY_DB_PASSWORD: ${TELEMETRY_DB_PASSWORD:-telemetry-local-dev}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-}
+      TELEMETRY_DB_PASSWORD: ${TELEMETRY_DB_PASSWORD:-}
     volumes:
     - mongo_data:/data/db
     healthcheck:
@@ -321,7 +322,7 @@ services:
     environment:
       MONGODB_HOST: mongo
       MONGODB_USER: telemetry
-      MONGODB_PASSWORD: ${TELEMETRY_DB_PASSWORD:-telemetry-local-dev}
+      MONGODB_PASSWORD: ${TELEMETRY_DB_PASSWORD:-}
     depends_on:
       mongo:
         condition: service_healthy
@@ -338,11 +339,11 @@ services:
       SPRING_PROFILES_ACTIVE: demo
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_rentals
       DB_USER: rentals
-      DB_PASSWORD: ${RENTALS_DB_PASSWORD:-rentals-local-dev}
+      DB_PASSWORD: ${RENTALS_DB_PASSWORD:-}
       RIDES_EVENTS_ENABLED: 'true'
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
-      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
@@ -363,9 +364,9 @@ services:
       AWS_DEFAULT_REGION: eu-west-1
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
-      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-}
       ANALYTICS_DSN: host=postgres dbname=urbanmove_analytics user=analytics
-      PGPASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics-local-dev}
+      PGPASSWORD: ${ANALYTICS_DB_PASSWORD:-}
     depends_on:
       localstack:
         condition: service_healthy
