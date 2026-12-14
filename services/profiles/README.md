@@ -37,35 +37,35 @@ urbanmove.events (topic) --UserRegistered--> urbanmove.profiles.user-registered
 ```
 - **Idempotencia:** en una transacción se registra el `eventId` y se crea el perfil vacío si no existe. Un evento
   repetido no hace nada. Hace falta porque la entrega es "al menos una vez": un mensaje puede llegar más de una vez
-  (Parcial 3, pregunta 63, sobre las colas estándar de SQS; con RabbitMQ pasa lo mismo si se pierde el ack). Si el usuario ya creó su perfil con `POST`, se respeta.
+  (AWS Academy Cloud Architecting, módulo 13, sobre las colas estándar de SQS; con RabbitMQ pasa lo mismo si se pierde el ack). Si el usuario ya creó su perfil con `POST`, se respeta.
 - **Consistencia eventual:** justo después del registro el perfil puede no existir todavía. La app llama a
   `POST /profiles` (idempotente) tras el primer login, sin depender de que el evento haya llegado.
 - **Mensaje inválido** (JSON roto, otro tipo, otra `schemaVersion`, `userId` no UUID): directo a la DLQ.
 - **Error transitorio** (p. ej. BD caída): 3 reintentos con espera 1 s, 2 s y 4 s; después, a la DLQ, para que un mensaje que
-  siempre falla no atasque la cola (Parcial 3, pregunta 105: DLQ con `maxReceiveCount` bajo).
+  siempre falla no atasque la cola (AWS Academy Cloud Developing, módulo 10: DLQ con `maxReceiveCount` bajo).
   Lo comprueban `ListenerRetryTest` (sin broker) y `RabbitConsumerTest` (con RabbitMQ real).
 - El ack a RabbitMQ se envía tras el commit; el `correlationId` del sobre va a los logs.
 
 ### RabbitMQ y su equivalente en AWS
-RabbitMQ es un agente de mensajes (*message broker*). En AWS el servicio gestionado de ese tipo es **Amazon MQ** (Parcial 3,
-preguntas 69 y 70). Admite ActiveMQ y RabbitMQ ([documentación de AWS](https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/welcome.html);
-el parcial solo nombra ActiveMQ). Se cambiaría la configuración de conexión (`RABBITMQ_*` y SSL), no la lógica.
+RabbitMQ es un agente de mensajes (*message broker*). En AWS el servicio gestionado de ese tipo es **Amazon MQ** (AWS
+Academy Cloud Architecting, módulo 13). Admite ActiveMQ y RabbitMQ ([documentación de AWS](https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/welcome.html)).
+Se cambiaría la configuración de conexión (`RABBITMQ_*` y SSL), no la lógica.
 
-El patrón es el fan-out visto en clase (apuntes de clase; publicación/suscripción en Parcial 3, pregunta 102), que
+El patrón es el fan-out visto en clase (apuntes de clase; publicación/suscripción en AWS Academy Cloud Developing, módulo 10), que
 también se puede montar con SNS y SQS:
 
 | SNS/SQS (AWS) | Aquí (RabbitMQ) | Dónde se ve |
 | --- | --- | --- |
-| Tópico SNS | Exchange topic `urbanmove.events` | Apuntes; Parcial 3, pregunta 107 |
-| Política de filtro de la suscripción | Binding con la routing key `UserRegistered` | Parcial 3, pregunta 108 |
-| Una cola SQS por consumidor, suscrita al tópico | Cola `urbanmove.profiles.user-registered` | Apuntes; Parcial 3, pregunta 67 |
-| DLQ con `maxReceiveCount` | `urbanmove.profiles.dlx` → `urbanmove.profiles.user-registered.dlq` (tras 3 reintentos) | Apuntes; Parcial 3, pregunta 105 |
-| Borrar el mensaje antes de que acabe el tiempo de visibilidad | Ack tras el commit | Parcial 3, pregunta 104 |
+| Tópico SNS | Exchange topic `urbanmove.events` | Apuntes; Cloud Developing, módulo 10 |
+| Política de filtro de la suscripción | Binding con la routing key `UserRegistered` | Cloud Developing, módulo 10 |
+| Una cola SQS por consumidor, suscrita al tópico | Cola `urbanmove.profiles.user-registered` | Apuntes; Cloud Architecting, módulo 13 |
+| DLQ con `maxReceiveCount` | `urbanmove.profiles.dlx` → `urbanmove.profiles.user-registered.dlq` (tras 3 reintentos) | Apuntes; Cloud Developing, módulo 10 |
+| Borrar el mensaje antes de que acabe el tiempo de visibilidad | Ack tras el commit | Cloud Developing, módulo 10 |
 
-Una diferencia: en SQS el consumidor sondea la cola (Parcial 3, preguntas 62 y 101); RabbitMQ le entrega los mensajes.
+Una diferencia: en SQS el consumidor sondea la cola (Cloud Architecting, módulo 13); RabbitMQ le entrega los mensajes.
 
 Para una aplicación nueva hecha solo para AWS, lo habitual sería SNS/SQS: el caso típico de Amazon MQ es aprovechar una
-aplicación que ya usa un broker (Parcial 3, pregunta 70). Aquí se mantiene RabbitMQ porque es el bus acordado por el equipo,
+aplicación que ya usa un broker (Cloud Architecting, módulo 13). Aquí se mantiene RabbitMQ porque es el bus acordado por el equipo,
 funciona igual en local y en CI, e Identidad y Viajes ya publican en él.
 
 ## Seguridad

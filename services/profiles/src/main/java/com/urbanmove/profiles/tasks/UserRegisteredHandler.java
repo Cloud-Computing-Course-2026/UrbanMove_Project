@@ -15,7 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Crea el perfil vacío de cada usuario registrado. Todo en UNA transacción (ACID, Bases de datos p. 12):
  * marcar el evento como procesado y crear el perfil ocurren juntos o no ocurren.
  * - Evento repetido (mismo eventId): no se hace nada. Es la idempotencia que exige la entrega "al menos una vez"
- *   (un mensaje puede llegar más de una vez: Parcial 3, pregunta 63).
+ *   (un mensaje puede llegar más de una vez: AWS Academy Cloud Architecting, módulo 13).
  * - Perfil ya creado con POST /profiles: se respeta, solo se marca el evento.
  * - Carrera con otra entrega simultánea: la clave primaria lanza DuplicateKeyException, la transacción se deshace
  *   y el reintento encuentra el evento ya procesado.

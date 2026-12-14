@@ -12,8 +12,8 @@ Identidad emite access tokens JWT HS256 de 15 min con `sub` = userId, `email` y 
    `sub` como UUID y rol conocido. Perfiles solo verifica; nunca firma.
 2. **En local no hay API Gateway; en AWS iría delante, pero sin sustituir esta verificación.** En clase hemos visto
    REST APIs delante de Lambdas (P10, p. 11, con `Authorization` en `NONE`) y APIs HTTP como proxy
-   delante de un backend (Parcial 3, pregunta 83), con integraciones de proxy HTTP que dirigen una ruta a un recurso
-   HTTP (Parcial 3, pregunta 84). En AWS pondríamos una API HTTP con integración proxy HTTP hacia
+   delante de un backend, con integraciones de proxy HTTP que dirigen una ruta a un recurso HTTP
+   (AWS Academy Cloud Developing, módulo 6). En AWS pondríamos una API HTTP con integración proxy HTTP hacia
    los servicios: un único punto de entrada que solo enruta. Cada servicio seguiría comprobando el token, porque:
    - el autorizador JWT de las APIs HTTP solo admite algoritmos RSA y nuestros tokens van firmados con HS256
      ([documentación de AWS](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html),
@@ -22,9 +22,9 @@ Identidad emite access tokens JWT HS256 de 15 min con `sub` = userId, `email` y 
    - si alguien llega al servicio sin pasar por el gateway, también se le exige un token válido.
 3. **En un despliegue en AWS:**
    - **TLS en el balanceador.** El cifrado en tránsito es responsabilidad del cliente (IAM, p. 8 y p. 10, "TLS:
-     datos en tránsito"; Parcial 1, pregunta 22). El punto natural para terminarlo es el Application Load Balancer de la P11 (P11, p. 2),
+     datos en tránsito"; AWS Academy Cloud Foundations, módulo 4). El punto natural para terminarlo es el Application Load Balancer de la P11 (P11, p. 2),
      que además comprueba la salud de cada instancia (en nuestros servicios, `/actuator/health`) y deja de enviarle
-     tráfico si falla (Parcial 3, pregunta 39). Dentro de la
+     tráfico si falla (AWS Academy Cloud Foundations, módulo 10). Dentro de la
      VPC, los servicios hablan HTTP entre ellos.
    - **`JWT_SECRET` cifrado con KMS** (IAM, p. 10: "AWS KMS: claves de cifrado, creación, almacenamiento, uso y
      control de acceso") e inyectado como variable de entorno en el contenedor. En local está en el `.env`, que
@@ -34,7 +34,7 @@ Identidad emite access tokens JWT HS256 de 15 min con `sub` = userId, `email` y 
      P12 (p. 10-11): la EC2 usa su perfil de instancia para autenticarse en ECR. Las claves de acceso de programación
      (IAM, p. 17) quedan fuera de los servicios: la CLI de un desarrollador y el pipeline de despliegue, que en la P12
      (p. 7) usa credenciales temporales de sesión guardadas en GitHub Secrets, nunca en el repositorio.
-   - **AWS WAF** protege contra inyección SQL y XSS (Parcial 3, pregunta 89). Se asocia a una REST API, no a una
+   - **AWS WAF** protege contra inyección SQL y XSS (AWS Academy Cloud Developing, módulo 6). Se asocia a una REST API, no a una
      API HTTP ([comparativa de AWS](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html)):
      si lo quisiéramos, habría que elegir REST API, como en la P10, o ponerlo en el balanceador. En el servicio, las
      consultas van parametrizadas (`JdbcTemplate`), que ya evita la inyección SQL.
