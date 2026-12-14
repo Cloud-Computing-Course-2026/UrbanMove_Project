@@ -88,12 +88,12 @@ Razonamiento y citas del temario en `docs/adr-borrador-seguridad-jwt.md`.
 | `JWT_SECRET` | — (obligatoria) | La misma clave que Identidad; sin ella no arranca (`StartupWithoutSecretTest`) |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | H2 en `./data` | PostgreSQL `urbanmove_profiles` |
 | `PROFILES_EVENTS_ENABLED` | `false` (`true` en compose) | Consumir `UserRegistered` |
-| `RABBITMQ_HOST/PORT/USER/PASSWORD` | localhost/5672/guest/guest | Broker |
+| `RABBITMQ_HOST/PORT/USER/PASSWORD` | localhost/5672/—/— | Broker |
 
 ## Ejecutar y probar
 ```bash
 ./mvnw verify                      # Checkstyle + tests (H2)
-docker compose up -d profiles-service   # desde la raíz, con JWT_SECRET en .env
+docker compose up -d profiles-service   # desde la raíz, con JWT_SECRET y las contraseñas en .env (ver .env.example)
 ```
 Tests contra PostgreSQL real: `TEST_DB_URL`, `TEST_DB_USER`, `TEST_DB_PASSWORD`. Con RabbitMQ real:
 `RUN_RABBIT_TESTS=true` y `RABBITMQ_*`. El CI (`.github/workflows/profiles.yml`) hace ambas cosas, construye la

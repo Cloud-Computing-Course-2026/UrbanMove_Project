@@ -151,13 +151,13 @@ services:
       MANAGEMENT_PORT: 8181
       DB_URL: jdbc:postgresql://postgres:5432/${PROFILES_DB_NAME:-urbanmove_profiles}
       DB_USER: ${POSTGRES_USER:-urbanmove}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-urbanmove_secure_password}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:-}
       PROFILES_EVENTS_ENABLED: ${PROFILES_EVENTS_ENABLED:-true}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
-      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-}
 
 volumes:
   postgres_data:
