@@ -1,25 +1,50 @@
-# Registro de decisiones arquitectónicas (ADR)
+# Registro de decisiones arquitectónicas de UrbanMove
 
-Un ADR conserva el contexto, la decisión, sus alternativas y consecuencias. Este registro empieza el 2026-10-31 con una reconstrucción de las decisiones visibles en el código y en el README; no atribuye al equipo debates ni fechas de aprobación que no constan.
+Cada fichero ADR es la fuente de su decisión. Este índice reúne los ADR-01 a ADR-21 y sus estados. ADR-01, ADR-02 y ADR-17 están aceptados; los demás ADR entre ADR-03 y ADR-18 siguen propuestos y ADR-19 está aprobado.
+
+Los ADR-20 y ADR-21 conservan decisiones específicas de Viajes adicionales a las decisiones ADR-01 a ADR-19. La reorganización documental se realizó el 14 de diciembre de 2026.
 
 ## Decisiones
 
-| ADR | Decisión | Estado |
+| ADR | Título | Estado |
 | --- | --- | --- |
-| [0001](0001-servicio-viajes-y-persistencia.md) | Servicio Viajes con Spring Boot y persistencia relacional propia | Aceptado (implementado; registro retrospectivo) |
-| [0002](0002-puerto-movilidad-y-demo.md) | Puerto de movilidad y adaptador demo aislado por perfil | Aceptado (implementado; registro retrospectivo) |
-| [0003](0003-idempotencia-y-concurrencia.md) | Idempotencia y exclusión concurrente en base de datos | Aceptado (implementado; registro retrospectivo) |
-| [0004](0004-outbox-y-eventos.md) | Outbox transaccional y publicación RabbitMQ al menos una vez | Aceptado (implementado; registro retrospectivo) |
-| [0005](0005-tarifa-conservada-por-viaje.md) | Conservar la tarifa aplicada al iniciar cada viaje | Aceptado (implementado; registro retrospectivo) |
-| [0006](0006-integracion-remota-coordinada.md) | Coordinación persistente para integrar servicios remotos | Propuesto (no implementado) |
-| [0007](0007-organizacion-paquetes.md) | Organización de Viajes por responsabilidad y encapsulación del modelo | Aceptado (implementado) |
+| [ADR-01](ADR-01-microservicios-y-contenerizacion-portable.md) | Microservicios y contenerización portable | Aceptado, implementación y verificación pendientes |
+| [ADR-02](ADR-02-persistencia-poliglota-y-arquitectura-de-datos-portable.md) | Persistencia políglota y arquitectura de datos portable | Aceptado, implementación y verificación pendientes |
+| [ADR-03](ADR-03-comunicacion-mediante-apis-y-eventos.md) | Comunicación mediante APIs y eventos | Propuesto, pendiente de ratificación |
+| [ADR-04](ADR-04-minimo-privilegio-y-proteccion-de-datos.md) | Mínimo privilegio y protección de datos | Propuesto, pendiente de ratificación |
+| [ADR-05](ADR-05-observabilidad-mediante-estandares-abiertos.md) | Observabilidad mediante estándares abiertos | Propuesto, pendiente de ratificación |
+| [ADR-06](ADR-06-infraestructura-como-codigo-modular.md) | Infraestructura como código modular | Propuesto, pendiente de ratificación |
+| [ADR-07](ADR-07-integracion-y-despliegue-continuos-portables.md) | Integración y despliegue continuos portables | Propuesto, pendiente de ratificación |
+| [ADR-08](ADR-08-consistencia-y-transacciones-distribuidas.md) | Consistencia y transacciones distribuidas | Propuesto, pendiente de ratificación |
+| [ADR-09](ADR-09-resiliencia-y-tolerancia-a-fallos.md) | Resiliencia y tolerancia a fallos | Propuesto, pendiente de ratificación |
+| [ADR-10](ADR-10-autenticacion-y-autorizacion-federadas.md) | Autenticación y autorización federadas | Propuesto, pendiente de ratificación |
+| [ADR-11](ADR-11-integracion-iot-y-simulacion-de-vehiculos.md) | Integración IoT y simulación de vehículos | Propuesto, pendiente de ratificación |
+| [ADR-12](ADR-12-alta-disponibilidad-y-recuperacion-ante-desastres.md) | Alta disponibilidad y recuperación ante desastres | Propuesto, pendiente de ratificación |
+| [ADR-13](ADR-13-versionado-de-apis-y-contratos-abiertos.md) | Versionado de APIs y contratos abiertos | Propuesto, pendiente de ratificación |
+| [ADR-14](ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) | Ciclo de vida de reservas y alquileres | Propuesto, pendiente de ratificación |
+| [ADR-15](ADR-15-monedero-con-retencion-y-liquidacion.md) | Monedero con retención y liquidación | Propuesto, pendiente de ratificación |
+| [ADR-16](ADR-16-arquitectura-hexagonal.md) | Arquitectura hexagonal | Propuesto, pendiente de ratificación |
+| [ADR-17](ADR-17-propiedad-y-aislamiento-de-datos.md) | Propiedad y aislamiento de datos | Aceptado, implementación y verificación pendientes |
+| [ADR-18](ADR-18-descubrimiento-y-comunicacion-interna-portable.md) | Descubrimiento y comunicación interna portable | Propuesto, pendiente de ratificación |
+| [ADR-19](ADR-19-independencia-del-proveedor-cloud.md) | Independencia del proveedor cloud | Aprobado |
+| [ADR-20](ADR-20-conservar-la-tarifa-al-iniciar-cada-viaje.md) | Conservar la tarifa al iniciar cada viaje | Aceptado, con el alcance del registro original |
+| [ADR-21](ADR-21-organizacion-de-viajes-por-responsabilidad.md) | Organización de Viajes por responsabilidad | Aceptado, con el alcance del registro original |
 
-## Cómo mantener el registro
 
-1. Crear `NNNN-titulo-breve.md` con el siguiente número libre y la [plantilla](plantilla.md). No reutilizar números.
-2. Añadir la entrada a este índice y enlazar código, contratos y ADR relacionados.
-3. Empezar como **Propuesto** cuando la elección esté pendiente. Pasar a **Aceptado** cuando el equipo la acuerde; anotar fecha y evidencia disponible sin inventar participantes.
-4. Si se descarta, marcar **Rechazado** con el motivo. Si otra decisión la reemplaza, conservar el ADR anterior como **Sustituido por ADR-NNNN** y añadir enlaces en ambos sentidos.
-5. Conservar el contexto histórico. Se pueden corregir erratas o añadir aclaraciones fechadas; un cambio sustancial de estrategia se registra en un nuevo ADR.
+## Criterio adoptado
 
-Registrar elecciones que afecten límites de servicios, propiedad de datos, consistencia, contratos, seguridad, tecnología o despliegue. Incluir consecuencias negativas y condiciones que obligarían a revisar la decisión. Los comandos de operación y el detalle de endpoints permanecen en el README y los contratos.
+Se adoptan los 13 dominios del ADR-01, persistencia políglota y tres marts del ADR-02, y propiedad exclusiva de datos del ADR-17. El lago conserva raw/, trusted/ y curated/. Los marts pueden usar almacenamiento relacional o un motor analítico propio de Analítica. El código se organiza en 13 módulos. El inventario previo de 15 carpetas está consolidado en los dominios receptores. La [guía de migración](../migracion-dominios.md) conserva el procedimiento para los almacenes anteriores.
+
+## Mantenimiento
+
+El registro canónico contiene un único fichero por identificador ADR. Las guías y notas técnicas enlazan esa fuente. Las notas específicas de servicios describen la implementación y se mantienen vinculadas a las decisiones comunes.
+
+Asignar el siguiente número libre a cada nueva decisión. Registrar contexto, estado, alternativas, consecuencias y verificación mediante la [plantilla](plantilla.md). Al reemplazar decisiones, enlazar ambos registros y conservar su historia.
+
+## Contexto y guías comunes
+
+- [Principios y catálogo de dominios](../arquitectura.md#principios-generales).
+- [Matriz de sustitución tecnológica](../despliegue.md#matriz-de-sustitución-tecnológica).
+- [Entornos y comprobaciones de portabilidad](../pruebas-y-demostracion.md#entornos-de-referencia-para-validar-portabilidad).
+
+Siguen propuestos los ADR-03 a ADR-16 y ADR-18. Su ratificación comprende contratos, patrones distribuidos, tecnologías de integración, objetivos RTO/RPO y reglas detalladas de movilidad y monedero. Los productos alternativos de ADR-01/02 requieren selección y verificación al implementar sus adaptadores.

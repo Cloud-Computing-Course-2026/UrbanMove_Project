@@ -1,9 +1,9 @@
 name: Identity CI
 on:
   push:
-    paths: ['services/identity/**', 'docker-compose.yml', '.github/workflows/identity.yml']
+    paths: ['services/users/**', 'docker-compose.yml', '.github/workflows/identity.yml']
   pull_request:
-    paths: ['services/identity/**', 'docker-compose.yml', '.github/workflows/identity.yml']
+    paths: ['services/users/**', 'docker-compose.yml', '.github/workflows/identity.yml']
 permissions:
   contents: read
 jobs:
@@ -37,13 +37,13 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-          cache-dependency-path: services/identity/pom.xml
+          cache-dependency-path: services/users/pom.xml
       # Checkstyle + tests rapidos (H2) + empaquetado
       - run: bash mvnw -B -ntp verify
-        working-directory: services/identity
+        working-directory: services/users
       # Mismos tests contra PostgreSQL y RabbitMQ reales
       - run: bash mvnw -B -ntp test
-        working-directory: services/identity
+        working-directory: services/users
         env:
           TEST_DB_URL: jdbc:postgresql://localhost:5432/urbanmove_identity
           TEST_DB_USER: identity
@@ -56,10 +56,10 @@ jobs:
         if: always()
         with:
           name: identity-tests
-          path: services/identity/target/surefire-reports
+          path: services/users/target/surefire-reports
       - run: docker compose config --quiet
-      - run: docker build -t urbanmove/identity:ci services/identity
+      - run: docker build -t urbanmove/identity:ci services/users
       - uses: actions/upload-artifact@v4
         with:
           name: identity-jar
-          path: services/identity/target/*.jar
+          path: services/users/target/*.jar

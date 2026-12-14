@@ -1,30 +1,32 @@
-# Matriz de Trazabilidad de Requisitos (48 Requisitos)
+# Matriz de trazabilidad del alcance adoptado
 
-| # | Apartado | Requisito | Ruta en Repositorio | Evidencia de Cierre |
-| :--- | :--- | :--- | :--- | :--- |
-| 1 | 3.1 | App Usuarios: consulta, reserva y viajes | `clients/users/` | Interfaz y endpoints REST |
-| 2 | 3.2 | App Mantenimiento: órdenes y taller | `clients/maintenance/` | Interfaz y endpoints REST |
-| 3 | 3.3 | Dashboard Operativo: KPIs globales | `clients/dashboard/` | Métricas reales agregadas |
-| 4 | 4.1 | Microservicio de Identidad (8100) | `services/identity/` | Auth JWT y roles |
-| 5 | 4.1 | Microservicio de Perfiles (8101) | `services/profiles/` | Contactos y baja lógica |
-| 6 | 4.1 | Microservicio de Zonas (8102) | `services/zones/` | Catálogo y bounding box |
-| 7 | 4.1 | Microservicio de Inventario (8103) | `services/inventory/` | Registro de activos flota |
-| 8 | 4.1 | Microservicio de Disponibilidad (8104) | `services/availability/` | Máquina de estados y lock |
-| 9 | 4.1 | Microservicio de Telemetría (8105) | `services/telemetry/` | Batería y alertas |
-| 10 | 4.1 | Microservicio de Reservas (8106) | `services/reservations/` | Concurrencia y TTL |
-| 11 | 4.1 | Microservicio de Viajes (8107) | `services/rides/` | Trayectos y coste |
-| 12 | 4.1 | Microservicio de Incidencias (8108) | `services/incidents/` | Reportes y criticidad |
-| 13 | 4.1 | Microservicio de Mantenimiento (8109) | `services/maintenance/` | Órdenes de taller |
-| 14 | 4.1 | Microservicio de Recolocación (8110) | `services/relocations/` | Traslados entre zonas |
-| 15 | 4.1 | Microservicio de Adquisiciones (8111) | `services/acquisitions/` | Lotes de compra |
-| 16 | 4.1 | Microservicio de Historial (8112) | `services/history/` | Proyección desacoplada |
-| 17 | 4.1 | Microservicio de Notificaciones (8113)| `services/notifications/`| Alertas e idempotencia |
-| 18 | 4.1 | Microservicio de Analítica (8114) | `services/analytics/` | Consultas de marts |
-| 19 | 4.3 | Lambda Expiración Reservas | `lambdas/reservation_expiry/`| Liberación por timeout |
-| 20 | 4.3 | Lambda Detección Mantenimiento | `lambdas/maintenance_detection/`| Órdenes por batería/usos |
-| 21 | 4.3 | Lambda Ingesta Data Lake | `lambdas/lake_ingestion/` | S3 raw particionado |
-| 22 | 5.0 | 9 Estados del Recurso | `docs/estados.md` | Ciclo de vida explícito |
-| 23 | 6.0 | 13 Eventos con correlation_id | `docs/eventos.md` | JSON Schema y AsyncAPI |
-| 24 | 8.1 | Data Lake S3: raw, trusted, curated | `infra/` + MinIO | Almacenamiento desacoplado |
-| 25 | 8.2 | 4+ Data Marts Analíticos | `docs/analitica.md` | Esquemas y consultas |
-| ... | ... | ... | ... | ... |
+ADR-01, ADR-02 y ADR-17 fijan 13 dominios, persistencia según la carga, aislamiento y tres marts. Las evidencias son criterios de cierre y requieren verificación.
+
+| Dominio | Implementación o transición | Evidencia esperada |
+| --- | --- | --- |
+| Usuarios | users, perfiles e historial personal | Identidad, perfiles, roles e historial propio |
+| Flota | fleet y sus operaciones de activos | Catálogo, asignación exclusiva, incorporación y recolocación |
+| Estaciones | stations, con migración propia | Catálogo, ocupación y aparcamiento |
+| Reservas | reservations | Transiciones, TTL, exclusividad e idempotencia |
+| Alquileres | rentals | Viajes, costes y tarifa conservada |
+| Monedero | Módulo con esquema inicial | Saldo, retenciones, liquidación y conciliación |
+| Tarifas | Módulo con esquema inicial, con snapshot conservado en Alquileres | Versionado y consulta de reglas tarifarias |
+| Mantenimiento | maintenance e incidencias | Incidencias, órdenes e intervenciones |
+| Telemetría e IoT | telemetry y adaptador MongoDB | Simulación, señales y dispositivos compatibles |
+| Geolocalización | geolocation, con migración propia | Consultas espaciales y validación de ubicación |
+| Notificaciones | notifications | Entrega y deduplicación |
+| Analítica | analytics y consumidor del lago | Tres marts reproducibles, aislamiento y consultas |
+| Administración | Módulo con esquema inicial y cliente dashboard | Operaciones autorizadas y auditoría |
+
+## Capacidades comunes
+
+| Capacidad | Evidencia esperada |
+| --- | --- |
+| Clientes usuarios, mantenimiento y dashboard | Flujos contra contratos funcionales |
+| Lago raw/trusted/curated | Trazabilidad, normalización, deduplicación y reproceso |
+| Marts Movilidad, Economía y Mantenimiento | Consultas reproducibles sobre datos derivados y almacén privado de Analítica |
+| Persistencia políglota | Contratos de consulta y consistencia preservados por cada adaptador |
+| Integración REST/eventos | Contratos versionados, correlación y recuperación de fallos |
+| Portabilidad | Mismos casos en dos entornos y migración de datos verificable |
+
+Los puertos de la demo independiente conservan compatibilidad. El entorno común define 12 bases PostgreSQL y un almacén MongoDB. La [propiedad de datos](propiedad-datos.md) guía su transición. El cierre se acredita conforme a las [pruebas](pruebas-y-demostracion.md) y el estado de cada [ADR](adr/README.md).

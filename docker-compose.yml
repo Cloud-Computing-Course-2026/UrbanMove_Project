@@ -1,30 +1,37 @@
 services:
-  # ============================================================================
-  # Base de Datos PostgreSQL Unificada (15 Bases de Datos Oficiales Aisladas)
-  # Regla estricta: Aislamiento total de datos por microservicio (Database-per-Service)
-  # ============================================================================
   postgres:
-    image: postgres:16-alpine
     container_name: urbanmove-postgres
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-urbanmove}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-urbanmove_secure_password}
       POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:-users-local-dev}
+      FLEET_DB_PASSWORD: ${FLEET_DB_PASSWORD:-fleet-local-dev}
+      STATIONS_DB_PASSWORD: ${STATIONS_DB_PASSWORD:-stations-local-dev}
+      RESERVATIONS_DB_PASSWORD: ${RESERVATIONS_DB_PASSWORD:-reservations-local-dev}
+      RENTALS_DB_PASSWORD: ${RENTALS_DB_PASSWORD:-rentals-local-dev}
+      WALLET_DB_PASSWORD: ${WALLET_DB_PASSWORD:-wallet-local-dev}
+      PRICING_DB_PASSWORD: ${PRICING_DB_PASSWORD:-pricing-local-dev}
+      MAINTENANCE_DB_PASSWORD: ${MAINTENANCE_DB_PASSWORD:-maintenance-local-dev}
+      GEOLOCATION_DB_PASSWORD: ${GEOLOCATION_DB_PASSWORD:-geolocation-local-dev}
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-notifications-local-dev}
+      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics-local-dev}
+      ADMINISTRATION_DB_PASSWORD: ${ADMINISTRATION_DB_PASSWORD:-administration-local-dev}
     ports:
-      - "5432:5432"
+    - 5432:5432
     volumes:
-      - ./infra/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-      - postgres_data:/var/lib/postgresql/data
+    - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-urbanmove} -d urbanmove_reservations"]
+      test:
+      - CMD-SHELL
+      - pg_isready -U ${POSTGRES_USER:-urbanmove} -d postgres
       interval: 5s
       timeout: 5s
       retries: 10
-
-  # ============================================================================
-  # Broker de Mensajería: RabbitMQ (Bus de Eventos de Dominio)
-  # ============================================================================
+    build:
+      context: .
+      dockerfile: infra/postgres.Dockerfile
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: urbanmove-rabbitmq
@@ -33,41 +40,41 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
     ports:
-      - "5672:5672"     # Protocolo AMQP para microservicios
-      - "15672:15672"   # Consola Web de Administración
+    - 5672:5672
+    - 15672:15672
     volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
+    - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "check_running"]
+      test:
+      - CMD
+      - rabbitmq-diagnostics
+      - check_running
       interval: 10s
       timeout: 5s
       retries: 10
-
-  # ============================================================================
-  # Almacenamiento S3 Local: LocalStack (Data Lake S3: raw/, trusted/, curated/)
-  # ============================================================================
   localstack:
-    image: localstack/localstack:3.8
     container_name: urbanmove-localstack
     restart: always
     ports:
-      - "4566:4566"     # Endpoint unificado de AWS (S3, SQS)
+    - 4566:4566
     environment:
-      - SERVICES=s3,sqs
-      - AWS_DEFAULT_REGION=${AWS_REGION:-eu-west-1}
-      - DOCKER_HOST=unix:///var/run/docker.sock
+    - SERVICES=s3,sqs
+    - AWS_DEFAULT_REGION=${AWS_REGION:-eu-west-1}
+    - DOCKER_HOST=unix:///var/run/docker.sock
     volumes:
-      - ./infra/init-s3.sh:/etc/localstack/init/ready.d/init-s3.sh:ro
-      - localstack_data:/var/lib/localstack
+    - localstack_data:/var/lib/localstack
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      test:
+      - CMD
+      - curl
+      - -f
+      - http://localhost:4566/_localstack/health
       interval: 10s
       timeout: 5s
       retries: 5
-
-  # ============================================================================
-  # [US-07] Microservicio de Reservas (Java 17 + Spring Boot 3 - Puerto 8106)
-  # ============================================================================
+    build:
+      context: .
+      dockerfile: infra/localstack.Dockerfile
   reservations-service:
     build:
       context: .
@@ -80,30 +87,24 @@ services:
       rabbitmq:
         condition: service_healthy
     ports:
-      - "8106:8106"
+    - 8106:8106
     environment:
       SERVER_PORT: 8106
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${RESERVATIONS_DB_NAME:-urbanmove_reservations}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-urbanmove}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-urbanmove_secure_password}
+      SPRING_DATASOURCE_USERNAME: reservations
+      SPRING_DATASOURCE_PASSWORD: ${RESERVATIONS_DB_PASSWORD:-reservations-local-dev}
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-urbanmove}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
       URBANMOVE_INTERNAL_AUTH_TOKEN: ${URBANMOVE_INTERNAL_AUTH_TOKEN:-urbanmove-internal-secret-token-2026}
       URBANMOVE_RESERVATION_TTL_MINUTES: ${URBANMOVE_RESERVATION_TTL_MINUTES:-15}
-
-  # ============================================================================
-  # [US-01] Microservicio de Identidad (Java 17 + Spring Boot 3.5 - Puerto 8100)
-  # Actuator (health, metricas) escucha en 8180, que NO se publica: solo es
-  # accesible dentro de la red interna. JWT_SECRET no es obligatorio a nivel de
-  # compose (no rompe "docker compose up" a nadie): si falta, solo identity no arranca.
-  # ============================================================================
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
   identity-service:
     build:
-      context: ./services/identity
+      context: ./services/users
     container_name: urbanmove-identity
-    # Reintentos acotados: si falta JWT_SECRET no tiene sentido reiniciar sin fin.
     restart: on-failure:5
     depends_on:
       postgres:
@@ -111,13 +112,13 @@ services:
       rabbitmq:
         condition: service_healthy
     ports:
-      - "8100:8100"
+    - 8100:8100
     environment:
       PORT: 8100
       MANAGEMENT_PORT: 8180
-      DB_URL: jdbc:postgresql://postgres:5432/${IDENTITY_DB_NAME:-urbanmove_identity}
-      DB_USER: ${POSTGRES_USER:-urbanmove}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-urbanmove_secure_password}
+      DB_URL: jdbc:postgresql://postgres:5432/${USERS_DB_NAME:-urbanmove_users}
+      DB_USER: users
+      DB_PASSWORD: ${USERS_DB_PASSWORD:-users-local-dev}
       JWT_SECRET: ${JWT_SECRET:-}
       IDENTITY_ADMIN_EMAIL: ${IDENTITY_ADMIN_EMAIL:-}
       IDENTITY_ADMIN_PASSWORD: ${IDENTITY_ADMIN_PASSWORD:-}
@@ -126,7 +127,252 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
-
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    networks:
+      default:
+        aliases:
+        - users-service
+  fleet-service:
+    build:
+      context: .
+      dockerfile: services/fleet/Dockerfile
+    ports:
+    - 127.0.0.1:8103:8103
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/urbanmove_fleet
+      DB_USER: fleet
+      DB_PASSWORD: ${FLEET_DB_PASSWORD:-fleet-local-dev}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+    - domains
+  stations-service:
+    build:
+      context: .
+      dockerfile: services/stations/Dockerfile
+    ports:
+    - 127.0.0.1:8101:8101
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/urbanmove_stations
+      DB_USER: stations
+      DB_PASSWORD: ${STATIONS_DB_PASSWORD:-stations-local-dev}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+    - domains
+  wallet-service:
+    build:
+      context: .
+      dockerfile: services/wallet/Dockerfile
+    ports:
+    - 127.0.0.1:8108:8108
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/urbanmove_wallet
+      DB_USER: wallet
+      DB_PASSWORD: ${WALLET_DB_PASSWORD:-wallet-local-dev}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+    - domains
+  pricing-service:
+    build:
+      context: .
+      dockerfile: services/pricing/Dockerfile
+    ports:
+    - 127.0.0.1:8109:8109
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/urbanmove_pricing
+      DB_USER: pricing
+      DB_PASSWORD: ${PRICING_DB_PASSWORD:-pricing-local-dev}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+    - domains
+  maintenance-service:
+    build:
+      context: .
+      dockerfile: services/maintenance/Dockerfile
+    ports:
+    - 127.0.0.1:8110:8110
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/urbanmove_maintenance
+      DB_USER: maintenance
+      DB_PASSWORD: ${MAINTENANCE_DB_PASSWORD:-maintenance-local-dev}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+    - domains
+  geolocation-service:
+    build:
+      context: .
+      dockerfile: services/geolocation/Dockerfile
+    ports:
+    - 127.0.0.1:8102:8102
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/urbanmove_geolocation
+      DB_USER: geolocation
+      DB_PASSWORD: ${GEOLOCATION_DB_PASSWORD:-geolocation-local-dev}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+    - domains
+  notifications-service:
+    build:
+      context: .
+      dockerfile: services/notifications/Dockerfile
+    ports:
+    - 127.0.0.1:8113:8113
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/urbanmove_notifications
+      DB_USER: notifications
+      DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-notifications-local-dev}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+    - domains
+  analytics-service:
+    build:
+      context: .
+      dockerfile: services/analytics/Dockerfile
+    ports:
+    - 127.0.0.1:8114:8114
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/urbanmove_analytics
+      DB_USER: analytics
+      DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics-local-dev}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -q -O- http://localhost:8114/actuator/health
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 20
+  administration-service:
+    build:
+      context: .
+      dockerfile: services/administration/Dockerfile
+    ports:
+    - 127.0.0.1:8115:8115
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/urbanmove_administration
+      DB_USER: administration
+      DB_PASSWORD: ${ADMINISTRATION_DB_PASSWORD:-administration-local-dev}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+    - domains
+  mongo:
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: urbanmove
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-mongo-root-local-dev}
+      TELEMETRY_DB_PASSWORD: ${TELEMETRY_DB_PASSWORD:-telemetry-local-dev}
+    volumes:
+    - mongo_data:/data/db
+    healthcheck:
+      test:
+      - CMD
+      - mongosh
+      - --quiet
+      - --eval
+      - db.adminCommand('ping').ok
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    build:
+      context: .
+      dockerfile: infra/mongo.Dockerfile
+  telemetry-service:
+    build:
+      context: .
+      dockerfile: services/telemetry/Dockerfile
+    ports:
+    - 127.0.0.1:8105:8105
+    environment:
+      MONGODB_HOST: mongo
+      MONGODB_USER: telemetry
+      MONGODB_PASSWORD: ${TELEMETRY_DB_PASSWORD:-telemetry-local-dev}
+    depends_on:
+      mongo:
+        condition: service_healthy
+  rentals-service:
+    build:
+      context: ./services/rentals
+    profiles:
+    - rentals-demo
+    ports:
+    - 127.0.0.1:8107:8107
+    environment:
+      PORT: '8107'
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_PROFILES_ACTIVE: demo
+      DB_URL: jdbc:postgresql://postgres:5432/urbanmove_rentals
+      DB_USER: rentals
+      DB_PASSWORD: ${RENTALS_DB_PASSWORD:-rentals-local-dev}
+      RIDES_EVENTS_ENABLED: 'true'
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+  analytics-worker:
+    build:
+      context: .
+      dockerfile: lambdas/lake_ingestion/Dockerfile
+    restart: on-failure
+    environment:
+      DATA_LAKE_BUCKET: urbanmove-lake
+      S3_ENDPOINT_URL: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: eu-west-1
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
+      ANALYTICS_DSN: host=postgres dbname=urbanmove_analytics user=analytics
+      PGPASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics-local-dev}
+    depends_on:
+      localstack:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      analytics-service:
+        condition: service_healthy
 volumes:
   postgres_data:
     name: urbanmove_postgres_data
@@ -134,7 +380,8 @@ volumes:
     name: urbanmove_rabbitmq_data
   localstack_data:
     name: urbanmove_localstack_data
-
+  mongo_data:
+    name: urbanmove_mongo_data
 networks:
   default:
     name: urbanmove-network

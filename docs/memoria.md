@@ -14,3 +14,5 @@ Plantilla editable de la memoria final:
 11. Pruebas y Evidencias
 12. Organización y Reparto de Trabajo
 13. Conclusiones y Referencias
+
+La memoria debe citar el [registro ADR](adr/README.md) y la [arquitectura](arquitectura.md), indicar el estado de cada decisión y aportar evidencias del alcance implementado. La portabilidad local/AWS, las sagas, OIDC y los marts adoptados requieren verificación específica.

@@ -1,9 +1,9 @@
 name: Rides CI
 on:
   push:
-    paths: ['services/rides/**', 'compose.rides.yaml', '.github/workflows/rides.yml']
+    paths: ['services/rentals/**', 'compose.rides.yaml', '.github/workflows/rides.yml']
   pull_request:
-    paths: ['services/rides/**', 'compose.rides.yaml', '.github/workflows/rides.yml']
+    paths: ['services/rentals/**', 'compose.rides.yaml', '.github/workflows/rides.yml']
 permissions:
   contents: read
 jobs:
@@ -36,11 +36,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-          cache-dependency-path: services/rides/pom.xml
+          cache-dependency-path: services/rentals/pom.xml
       - run: bash mvnw -B -ntp verify
-        working-directory: services/rides
+        working-directory: services/rentals
       - run: bash mvnw -B -ntp test
-        working-directory: services/rides
+        working-directory: services/rentals
         env:
           TEST_DB_URL: jdbc:postgresql://localhost:5432/rides_test
           TEST_DB_USER: rides
@@ -52,10 +52,10 @@ jobs:
         if: always()
         with:
           name: rides-tests
-          path: services/rides/target/surefire-reports
+          path: services/rentals/target/surefire-reports
       - run: docker compose -f compose.rides.yaml config --quiet
-      - run: docker build -t urbanmove/rides:ci services/rides
+      - run: docker build -t urbanmove/rides:ci services/rentals
       - uses: actions/upload-artifact@v4
         with:
           name: rides-jar
-          path: services/rides/target/*.jar
+          path: services/rentals/target/*.jar

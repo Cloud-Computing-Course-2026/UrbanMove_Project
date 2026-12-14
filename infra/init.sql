@@ -1,172 +1,134 @@
--- ============================================================================
--- URBANMOVE - Inicialización de Infraestructura PostgreSQL
--- Aislamiento estricto de Datos: 15 Microservicios = 15 Bases de Datos Oficiales
--- Regla estricta: Cada microservicio tiene su base de datos exclusiva (Database-per-Service).
--- Prohibidos los JOINs entre bases de datos de distintos microservicios.
--- ============================================================================
+-- Canonical relational stores. Telemetry owns its MongoDB database.
+-- Passwords are supplied as psql variables by init-domains.sh.
+\set ON_ERROR_STOP on
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'users', :'users_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'users') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_users', 'users')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_users') \gexec
+REVOKE ALL ON DATABASE urbanmove_users FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_users TO users;
+\connect urbanmove_users
+ALTER SCHEMA public OWNER TO users;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO users;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO users;
 
--- 1. [US-01] Microservicio de Identidad (Puerto 8100)
-CREATE DATABASE urbanmove_identity;
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'fleet', :'fleet_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'fleet') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_fleet', 'fleet')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_fleet') \gexec
+REVOKE ALL ON DATABASE urbanmove_fleet FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_fleet TO fleet;
+\connect urbanmove_fleet
+ALTER SCHEMA public OWNER TO fleet;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO fleet;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO fleet;
 
--- 2. [US-02] Microservicio de Perfiles de Usuario (Puerto 8101)
-CREATE DATABASE urbanmove_profiles;
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'stations', :'stations_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'stations') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_stations', 'stations')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_stations') \gexec
+REVOKE ALL ON DATABASE urbanmove_stations FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_stations TO stations;
+\connect urbanmove_stations
+ALTER SCHEMA public OWNER TO stations;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO stations;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO stations;
 
--- 3. [US-03] Microservicio de Catálogo de Zonas (Puerto 8102)
-CREATE DATABASE urbanmove_zones;
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'reservations', :'reservations_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'reservations') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_reservations', 'reservations')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_reservations') \gexec
+REVOKE ALL ON DATABASE urbanmove_reservations FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_reservations TO reservations;
+\connect urbanmove_reservations
+ALTER SCHEMA public OWNER TO reservations;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO reservations;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO reservations;
 
--- 4. [US-04] Microservicio de Inventario de Recursos (Puerto 8103)
-CREATE DATABASE urbanmove_inventory;
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'rentals', :'rentals_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'rentals') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_rentals', 'rentals')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_rentals') \gexec
+REVOKE ALL ON DATABASE urbanmove_rentals FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_rentals TO rentals;
+\connect urbanmove_rentals
+ALTER SCHEMA public OWNER TO rentals;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO rentals;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO rentals;
 
--- 5. [US-05] Microservicio de Disponibilidad (Puerto 8104)
-CREATE DATABASE urbanmove_availability;
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'wallet', :'wallet_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'wallet') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_wallet', 'wallet')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_wallet') \gexec
+REVOKE ALL ON DATABASE urbanmove_wallet FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_wallet TO wallet;
+\connect urbanmove_wallet
+ALTER SCHEMA public OWNER TO wallet;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO wallet;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO wallet;
 
--- 6. [US-06] Microservicio de Batería y Telemetría (Puerto 8105)
-CREATE DATABASE urbanmove_telemetry;
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'pricing', :'pricing_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pricing') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_pricing', 'pricing')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_pricing') \gexec
+REVOKE ALL ON DATABASE urbanmove_pricing FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_pricing TO pricing;
+\connect urbanmove_pricing
+ALTER SCHEMA public OWNER TO pricing;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO pricing;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO pricing;
 
--- 7. [US-07] Microservicio de Reservas (Puerto 8106)
-CREATE DATABASE urbanmove_reservations;
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'maintenance', :'maintenance_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'maintenance') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_maintenance', 'maintenance')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_maintenance') \gexec
+REVOKE ALL ON DATABASE urbanmove_maintenance FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_maintenance TO maintenance;
+\connect urbanmove_maintenance
+ALTER SCHEMA public OWNER TO maintenance;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO maintenance;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO maintenance;
 
--- 8. [US-08] Microservicio de Viajes (Puerto 8107)
-CREATE DATABASE urbanmove_rides;
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'geolocation', :'geolocation_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'geolocation') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_geolocation', 'geolocation')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_geolocation') \gexec
+REVOKE ALL ON DATABASE urbanmove_geolocation FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_geolocation TO geolocation;
+\connect urbanmove_geolocation
+ALTER SCHEMA public OWNER TO geolocation;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO geolocation;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO geolocation;
 
--- 9. [US-09] Microservicio de Incidencias (Puerto 8108)
-CREATE DATABASE urbanmove_incidents;
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'notifications', :'notifications_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'notifications') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_notifications', 'notifications')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_notifications') \gexec
+REVOKE ALL ON DATABASE urbanmove_notifications FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_notifications TO notifications;
+\connect urbanmove_notifications
+ALTER SCHEMA public OWNER TO notifications;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO notifications;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO notifications;
 
--- 10. [US-10] Microservicio de Órdenes de Mantenimiento (Puerto 8109)
-CREATE DATABASE urbanmove_maintenance;
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'analytics', :'analytics_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'analytics') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_analytics', 'analytics')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_analytics') \gexec
+REVOKE ALL ON DATABASE urbanmove_analytics FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_analytics TO analytics;
+\connect urbanmove_analytics
+ALTER SCHEMA public OWNER TO analytics;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO analytics;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO analytics;
 
--- 11. [US-11] Microservicio de Órdenes de Recolocación (Puerto 8110)
-CREATE DATABASE urbanmove_relocations;
-
--- 12. [US-12] Microservicio de Adquisiciones (Puerto 8111)
-CREATE DATABASE urbanmove_acquisitions;
-
--- 13. [US-13] Microservicio de Historial (Puerto 8112)
-CREATE DATABASE urbanmove_history;
-
--- 14. [US-14] Microservicio de Notificaciones (Puerto 8113)
-CREATE DATABASE urbanmove_notifications;
-
--- 15. [US-15] Microservicio de Analítica Operacional (Puerto 8114)
-CREATE DATABASE urbanmove_analytics;
-
--- Base de datos de compatibilidad adicional
-CREATE DATABASE reservations_db;
-
--- ============================================================================
--- Esquema y Tablas para el Microservicio de Reservas (urbanmove_reservations)
--- ============================================================================
-\connect urbanmove_reservations;
-
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
--- Tabla de Recursos / Vehículos (proyección local de disponibilidad y bloqueo en reservas)
--- 9 estados oficiales: AVAILABLE, RESERVED, IN_USE, LOW_BATTERY, WITHDRAWN, CHARGING, REPAIRING, READY_FOR_SERVICE, RETIRED
-CREATE TABLE IF NOT EXISTS vehicles (
-    id VARCHAR(64) PRIMARY KEY,
-    resource_type VARCHAR(20) NOT NULL, -- BIKE, SCOOTER
-    status VARCHAR(30) NOT NULL DEFAULT 'AVAILABLE',
-    version BIGINT NOT NULL DEFAULT 0,
-    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
--- Tabla de Reservas
--- Estados oficiales: PENDING, CONFIRMED, CANCELLED, EXPIRED
-CREATE TABLE IF NOT EXISTS reservations (
-    id BIGSERIAL PRIMARY KEY,
-    user_id VARCHAR(64) NOT NULL,
-    resource_id VARCHAR(64) NOT NULL,
-    status VARCHAR(20) NOT NULL, -- PENDING, CONFIRMED, CANCELLED, EXPIRED
-    created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
-    expires_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
-    confirmed_at TIMESTAMP WITHOUT TIME ZONE,
-    cancelled_at TIMESTAMP WITHOUT TIME ZONE,
-    cancellation_reason VARCHAR(255),
-    correlation_id VARCHAR(64),
-    CONSTRAINT fk_reservation_vehicle FOREIGN KEY (resource_id) REFERENCES vehicles(id)
-);
-
--- Control de Concurrencia Crítico 1:
--- Garantiza que NUNCA pueda existir más de una reserva activa (PENDING) sobre el mismo vehículo.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_active_reservation_resource 
-ON reservations (resource_id) 
-WHERE status = 'PENDING';
-
--- Criterio de Aceptación Crítico 2:
--- "Un usuario no puede tener más de una reserva activa a la vez"
-CREATE UNIQUE INDEX IF NOT EXISTS uq_active_user_reservation 
-ON reservations (user_id) 
-WHERE status = 'PENDING';
-
--- Índices de consulta y proceso de expiración
-CREATE INDEX IF NOT EXISTS idx_reservations_status_expires 
-ON reservations (status, expires_at);
-
-CREATE INDEX IF NOT EXISTS idx_reservations_user 
-ON reservations (user_id);
-
--- Semilla inicial de flota para pruebas y entorno de desarrollo
-INSERT INTO vehicles (id, resource_type, status, version, created_at, updated_at)
-VALUES 
-    ('BIKE-001', 'BIKE', 'AVAILABLE', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('BIKE-002', 'BIKE', 'AVAILABLE', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('SCOOTER-001', 'SCOOTER', 'AVAILABLE', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('SCOOTER-002', 'SCOOTER', 'AVAILABLE', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('SCOOTER-003', 'SCOOTER', 'LOW_BATTERY', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('BIKE-003', 'BIKE', 'REPAIRING', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-ON CONFLICT (id) DO NOTHING;
-
--- ============================================================================
--- Replicar esquema en reservations_db para compatibilidad retroactiva total
--- ============================================================================
-\connect reservations_db;
-
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
-CREATE TABLE IF NOT EXISTS vehicles (
-    id VARCHAR(64) PRIMARY KEY,
-    resource_type VARCHAR(20) NOT NULL,
-    status VARCHAR(30) NOT NULL DEFAULT 'AVAILABLE',
-    version BIGINT NOT NULL DEFAULT 0,
-    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS reservations (
-    id BIGSERIAL PRIMARY KEY,
-    user_id VARCHAR(64) NOT NULL,
-    resource_id VARCHAR(64) NOT NULL,
-    status VARCHAR(20) NOT NULL,
-    created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
-    expires_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
-    confirmed_at TIMESTAMP WITHOUT TIME ZONE,
-    cancelled_at TIMESTAMP WITHOUT TIME ZONE,
-    cancellation_reason VARCHAR(255),
-    correlation_id VARCHAR(64),
-    CONSTRAINT fk_reservation_vehicle_legacy FOREIGN KEY (resource_id) REFERENCES vehicles(id)
-);
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_active_reservation_resource_legacy 
-ON reservations (resource_id) 
-WHERE status = 'PENDING';
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_active_user_reservation_legacy 
-ON reservations (user_id) 
-WHERE status = 'PENDING';
-
-CREATE INDEX IF NOT EXISTS idx_reservations_status_expires_legacy 
-ON reservations (status, expires_at);
-
-CREATE INDEX IF NOT EXISTS idx_reservations_user_legacy 
-ON reservations (user_id);
-
-INSERT INTO vehicles (id, resource_type, status, version, created_at, updated_at)
-VALUES 
-    ('BIKE-001', 'BIKE', 'AVAILABLE', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('BIKE-002', 'BIKE', 'AVAILABLE', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('SCOOTER-001', 'SCOOTER', 'AVAILABLE', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('SCOOTER-002', 'SCOOTER', 'AVAILABLE', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('SCOOTER-003', 'SCOOTER', 'LOW_BATTERY', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('BIKE-003', 'BIKE', 'REPAIRING', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-ON CONFLICT (id) DO NOTHING;
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'administration', :'administration_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'administration') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_administration', 'administration')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_administration') \gexec
+REVOKE ALL ON DATABASE urbanmove_administration FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_administration TO administration;
+\connect urbanmove_administration
+ALTER SCHEMA public OWNER TO administration;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO administration;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO administration;

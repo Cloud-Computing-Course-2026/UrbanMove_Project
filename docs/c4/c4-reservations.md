@@ -1,22 +1,25 @@
-# Diagrama C4 (Contenedores) - Microservicio de Reservas
+# Contenedores del dominio de Reservas
 
-```mermaid
+Vista objetivo propuesta por ADR-03, ADR-08, ADR-14, ADR-17 y ADR-19 del [registro](../adr/README.md). El controlador actual responde 501. Las relaciones de persistencia y publicación requieren implementación.
+
+~~~mermaid
 C4Container
-    title Diagrama de Contenedores - Dominio de Reservas (URBANMOVE)
-
-    Person(user, "Usuario Móvil", "Usuario registrado que busca y reserva vehículos")
-    System_Ext(lambda_expiry, "Lambda Expiración", "Python 3 / AWS EventBridge + Boto3")
-    System_Ext(lambda_ingest, "Lambda Lake Ingestion", "Python 3 / Boto3 (Data Lake S3)")
-
-    Container_Boundary(c1, "URBANMOVE Backend") {
-        Container(reservations_svc, "Microservicio Reservas", "Java 17, Spring Boot 3", "Gestiona ciclo de vida de reservas, concurrencia de bloqueo y publicación de eventos")
-        ContainerDb(reservations_db, "Base de Datos Reservas", "PostgreSQL 16", "Almacena histórico de reservas y estado de recursos locales. BD 100% aislada")
-        ContainerQueue(event_bus, "Bus de Eventos", "RabbitMQ / Topic Exchange: urbanmove.events", "Desacoplamiento asíncrono de eventos de dominio")
+    title Reservas - arquitectura objetivo propuesta
+    Person(user, "Usuario", "Solicita reservas")
+    System_Ext(scheduler, "Planificador sustituible", "Activa expiraciones")
+    Container_Boundary(system, "UrbanMove") {
+        Container(api, "Reservas", "Java / REST", "Casos de uso y puertos")
+        ContainerDb(db, "Datos de Reservas", "Persistencia propia", "Reservas y outbox")
+        ContainerQueue(bus, "Bus de eventos", "Adaptador de mensajería", "Entrega por contrato")
+        Container(ingest, "Ingesta", "Python / adaptador de objetos", "Valida y almacena eventos")
+        ContainerDb(lake, "Data Lake", "Almacenamiento de objetos", "raw / trusted / curated")
     }
+    Rel(user, api, "Solicita y consulta", "REST")
+    Rel(scheduler, api, "Solicita expiración idempotente", "Contrato interno")
+    Rel(api, db, "Transacción local", "Puerto de persistencia")
+    Rel(api, bus, "Publicación mediante outbox", "Puerto de eventos")
+    Rel(bus, ingest, "Suscripción propia", "Contrato asíncrono")
+    Rel(ingest, lake, "Escribe objetos", "Puerto de almacenamiento")
+~~~
 
-    Rel(user, reservations_svc, "Crea / Confirma / Cancela Reservas", "JSON / HTTPS REST")
-    Rel(reservations_svc, reservations_db, "Lee / Escribe con Bloqueo Pesimista e Índice Parcial", "JDBC / JPA")
-    Rel(reservations_svc, event_bus, "Publica: VehicleReserved, ReservationCancelled, ReservationExpired", "AMQP")
-    Rel(lambda_expiry, reservations_svc, "Invoca expiración por timeout", "HTTPS REST (/api/v1/internal/...)")
-    Rel(event_bus, lambda_ingest, "Consume eventos para S3 Data Lake (raw)", "SQS / AMQP")
-```
+La coordinación con Flota, Viajes y Monedero requiere acordar contratos y compensaciones. El bloqueo en una base local protege sus propias invariantes. Las garantías distribuidas se verifican en la [guía de pruebas](../pruebas-y-demostracion.md).

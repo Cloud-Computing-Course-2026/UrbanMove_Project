@@ -9,7 +9,7 @@ logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 RESERVATIONS_SERVICE_URL = os.environ.get(
-    "RESERVATIONS_SERVICE_URL", "http://reservations-service:8082"
+    "RESERVATIONS_SERVICE_URL", "http://reservations-service:8106"
 )
 INTERNAL_AUTH_TOKEN = os.environ.get(
     "INTERNAL_AUTH_TOKEN", "urbanmove-internal-secret-token-2026"

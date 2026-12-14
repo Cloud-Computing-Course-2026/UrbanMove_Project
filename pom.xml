@@ -22,9 +22,21 @@
         <lombok.version>1.18.34</lombok.version>
     </properties>
 
-    <!-- Módulos de la carpeta services/ -->
+    <!-- MÃ³dulos de la carpeta services/ -->
     <modules>
+        <module>services/users</module>
+        <module>services/fleet</module>
+        <module>services/stations</module>
         <module>services/reservations</module>
+        <module>services/rentals</module>
+        <module>services/wallet</module>
+        <module>services/pricing</module>
+        <module>services/maintenance</module>
+        <module>services/telemetry</module>
+        <module>services/geolocation</module>
+        <module>services/notifications</module>
+        <module>services/analytics</module>
+        <module>services/administration</module>
     </modules>
 
     <dependencyManagement>

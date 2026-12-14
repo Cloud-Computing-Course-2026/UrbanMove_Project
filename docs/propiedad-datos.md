@@ -1,21 +1,27 @@
-# Tabla de Propiedad de Datos (Data Ownership)
+# Propiedad y persistencia de los 13 dominios
 
-Cada tabla o entidad pertenece exclusivamente a un microservicio. No existen escrituras cruzadas ni joins directos entre bases de datos:
+ADR-01, ADR-02 y ADR-17 fijan catálogo y aislamiento. Cada servicio es propietario de migraciones, datos y credenciales.
 
-| Microservicio | Base de Datos | Entidades y Tablas Principales |
-| :--- | :--- | :--- |
-| `identity` | `identity_db` | `users_auth`, `roles`, `tokens` |
-| `profiles` | `profiles_db` | `user_profiles`, `contact_methods` |
-| `zones` | `zones_db` | `zones`, `geofence_polygons`, `parking_rules` |
-| `inventory` | `inventory_db` | `assets`, `models`, `manufacturers` |
-| `availability` | `availability_db` | `resource_state`, `locks` |
-| `telemetry` | `telemetry_db` | `telemetry_snapshots`, `metrics_log` |
-| `reservations` | `reservations_db` | `reservations`, `vehicles` (proyección local de lock) |
-| `rides` | `rides_db` | `rides`, `ride_legs`, `fares` |
-| `incidents` | `incidents_db` | `incidents`, `reports` |
-| `maintenance` | `maintenance_db` | `maintenance_orders`, `task_logs` |
-| `relocations` | `relocations_db` | `relocation_orders`, `fleet_assignments` |
-| `acquisitions` | `acquisitions_db` | `purchase_batches`, `supplier_records` |
-| `history` | `history_db` | `user_history_events`, `vehicle_life_events` |
-| `notifications`| `notifications_db`| `notification_logs`, `outbox` |
-| `analytics` | `analytics_db` | Vistas materializadas de Data Marts |
+| Dominio / carpeta | Almacén canónico | Alcance del esquema |
+| --- | --- | --- |
+| Usuarios / users | PostgreSQL urbanmove_users | Identidad, sesiones, outbox, perfiles e historial personal |
+| Flota / fleet | PostgreSQL urbanmove_fleet | Activos, asignación exclusiva y operaciones |
+| Estaciones / stations | PostgreSQL urbanmove_stations | Capacidad y ocupación |
+| Reservas / reservations | PostgreSQL urbanmove_reservations | Tablas e índices existentes bajo Flyway |
+| Alquileres / rentals | PostgreSQL urbanmove_rentals | Migraciones y outbox existentes de Viajes |
+| Monedero / wallet | PostgreSQL urbanmove_wallet | Ledger y retenciones |
+| Tarifas / pricing | PostgreSQL urbanmove_pricing | Versiones de tarifas |
+| Mantenimiento / maintenance | PostgreSQL urbanmove_maintenance | Incidencias y órdenes |
+| Telemetría / telemetry | MongoDB urbanmove_telemetry | Mediciones por identificador |
+| Geolocalización / geolocation | PostgreSQL urbanmove_geolocation | Zonas, geocercas y posiciones |
+| Notificaciones / notifications | PostgreSQL urbanmove_notifications | Entregas y deduplicación |
+| Analítica / analytics | S3 y PostgreSQL urbanmove_analytics | Lago y snapshots de tres marts |
+| Administración / administration | PostgreSQL urbanmove_administration | Auditoría |
+
+Cada base relacional tiene un rol propio y acceso público revocado. La cuenta PostgreSQL de administración se reserva para bootstrap y migración. Telemetría usa un usuario MongoDB limitado a su base.
+
+Los dominios previamente planificados tienen esquema y aplicación de arranque. Sus operaciones REST transaccionales requieren implementación. La autoridad de Flota y las compensaciones distribuidas se integrarán mediante contratos, manteniendo los límites actuales de la demo de Viajes.
+
+Usuarios y Flota absorben las proyecciones personales y de vehículos del antiguo history. Estaciones separa aparcamientos y capacidad de las zonas y geocercas de Geolocalización. Las guías de transición se conservan dentro del dominio receptor.
+
+Consultar la [migración](migracion-dominios.md) para conservar las bases existentes. La demo mantiene su configuración independiente. Los nombres fuente identity y rides en eventos y artefactos se conservan para sus consumidores.

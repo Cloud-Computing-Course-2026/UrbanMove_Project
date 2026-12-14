@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS audit_entries (
+    id UUID PRIMARY KEY, actor_id UUID NOT NULL, operation VARCHAR(100) NOT NULL,
+    target_domain VARCHAR(32) NOT NULL, correlation_id VARCHAR(128),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);

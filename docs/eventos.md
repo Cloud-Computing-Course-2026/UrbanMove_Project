@@ -1,19 +1,20 @@
-# Catálogo de los 13 Eventos del Sistema
+# Eventos y contratos
 
-Estructura común obligatoria para todos los eventos:
-```json
-{
-  "event_id": "UUID",
-  "timestamp": "ISO-8601",
-  "source": "nombre-del-microservicio",
-  "event_type": "NombreDelEvento",
-  "schema_version": "1.0",
-  "correlation_id": "UUID",
-  "data": { ... }
-}
-```
+ADR-03 y ADR-13 proponen APIs y eventos con contratos abiertos, versionado semántico, JSON Schema y CloudEvents. La adopción de un sobre común requiere migración compatible de productores y consumidores. Véase el [registro ADR](adr/README.md).
 
-### Lista de Eventos Oficiales:
+## Contratos actuales
+
+| Productor | Formato de referencia |
+| --- | --- |
+| Viajes | eventId, timestamp, source, type, schemaVersion, correlationId y data, según su [JSON Schema](../services/rentals/docs/events.schema.json) |
+| Reservas | eventId y eventType con campos planos, según el [AsyncAPI propuesto](contracts/asyncapi-reservations.yml). Publicación pendiente de implementación |
+| Identidad | UserRegistered mediante outbox, según el [contrato documentado](../services/users/README.md) |
+
+El catálogo previo usaba nombres snake_case. Estos formatos requieren traducción explícita. El nombre AlquilerFinalizado del ADR-03 es un ejemplo conceptual que debe mapearse a RideFinished al concretar el contrato.
+
+Entrega, orden, reintentos, retención y deduplicación se especificarán por canal. Cada consumidor tendrá suscripción propia. SQS requiere topología de distribución si varios consumidores deben recibir el mismo evento. CloudEvents y la intercambiabilidad de transportes siguen pendientes de verificación.
+
+## Catálogo funcional previsto
 1. `UserRegistered`: Alta de usuario y creación de perfil.
 2. `VehiclePurchased`: Incorporación de nuevo vehículo (acquisitions).
 3. `VehicleReserved`: Creación de reserva sobre recurso disponible (reservations).

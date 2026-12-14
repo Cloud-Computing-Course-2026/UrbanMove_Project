@@ -16,9 +16,11 @@
     <packaging>jar</packaging>
 
     <name>URBANMOVE :: Reservations Service</name>
-    <description>Microservicio transaccional para la gestión del ciclo de vida de reservas y concurrencia de flota</description>
+    <description>Microservicio transaccional para la gestiÃ³n del ciclo de vida de reservas y concurrencia de flota</description>
 
     <dependencies>
+        <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-core</artifactId></dependency>
+        <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-database-postgresql</artifactId></dependency>
         <!-- Spring Boot Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
