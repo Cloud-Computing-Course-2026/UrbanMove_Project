@@ -108,8 +108,7 @@ docker compose up -d
 ```
 Esto levantará de forma orquestada:
 - **PostgreSQL 16** (`:5432`): Inicializa automáticamente las 15 bases de datos aisladas (`urbanmove_identity`, `urbanmove_reservations`, etc.) definidas en `infra/init.sql`.
-- **RabbitMQ** (`:5672` y `:15672`): Broker AMQP con panel web en [http://localhost:15672](http://localhost:15672) (Usuario/Clave: `urbanmove` / `urbanmove_broker_pass`).
-- **MinIO** (`:9000` y `:9001`): S3 local con consola web en [http://localhost:9001](http://localhost:9001) (Usuario/Clave: `minioadmin` / `minioadminpassword`) y creación automática del bucket `urbanmove-lake` con capas `raw/`, `trusted/` y `curated/`.
+- **RabbitMQ** (`:5672` y `:15672`): Broker AMQP con panel web en [http://localhost:15672](http://localhost:15672) (usuario y clave: `RABBITMQ_DEFAULT_USER` y `RABBITMQ_DEFAULT_PASS` de tu `.env`).
 - **Reservations Service** (`:8106`): API de reservas expuesta en [http://localhost:8106](http://localhost:8106).
 
 ### 3. Swagger UI / Documentación OpenAPI
