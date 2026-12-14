@@ -1,8 +1,8 @@
 # Peticiones de prueba manuales (cliente HTTP de IntelliJ).
 # Variables:
 #   - baseUrl: en http-client.env.json (entorno "local").
-#   - adminEmail / adminPassword: en http-client.private.env.json (NO se versiona; ver .gitignore),
-#     con los mismos valores que IDENTITY_ADMIN_EMAIL / IDENTITY_ADMIN_PASSWORD.
+#   - userPassword, adminEmail y adminPassword: en http-client.private.env.json (NO se versiona; ver .gitignore).
+#     userPassword la eliges tú; las de admin, con los valores de IDENTITY_ADMIN_EMAIL / IDENTITY_ADMIN_PASSWORD.
 # Los tokens no se escriben aqui: se capturan de la respuesta del login.
 
 ### 1. Registro publico (aunque se envie "role", el usuario queda como USER)
@@ -11,7 +11,7 @@ Content-Type: application/json
 
 {
   "email": "juan@example.com",
-  "password": "mypassword123",
+  "password": "{{userPassword}}",
   "role": "ADMIN"
 }
 
@@ -39,7 +39,7 @@ Content-Type: application/json
 
 {
   "email": "nadie@example.com",
-  "password": "mypassword123"
+  "password": "{{userPassword}}"
 }
 
 ### 5. Login correcto: guarda el token de usuario
@@ -48,7 +48,7 @@ Content-Type: application/json
 
 {
   "email": "juan@example.com",
-  "password": "mypassword123"
+  "password": "{{userPassword}}"
 }
 
 > {%
@@ -67,7 +67,7 @@ Content-Type: application/json
 
 {
   "email": "tecnico@example.com",
-  "password": "mypassword123",
+  "password": "{{userPassword}}",
   "role": "MAINTENANCE"
 }
 
@@ -89,7 +89,7 @@ Content-Type: application/json
 
 {
   "email": "tecnico@example.com",
-  "password": "mypassword123",
+  "password": "{{userPassword}}",
   "role": "MAINTENANCE"
 }
 

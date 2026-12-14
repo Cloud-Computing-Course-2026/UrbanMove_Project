@@ -35,8 +35,8 @@ validación, `errors[]` con campo y motivo (nunca el valor enviado). Los 401 lle
 
 ### Contrato, Docker y CI
 - Contrato OpenAPI en `src/main/resources/static/openapi.yaml`, servido en `GET /openapi.yaml`.
-- `docker compose up -d identity-service` (desde la raíz) con `JWT_SECRET` en el `.env`. Si falta, solo
-  identity deja de arrancar; el resto del compose no se ve afectado.
+- `docker compose up -d identity-service` (desde la raíz) con un `.env` copiado de `.env.example`. El compose no
+  trae contraseñas por defecto para identity: si faltan, falla solo este servicio.
 - En Docker, Actuator escucha en `MANAGEMENT_PORT=8180`, que no se publica: métricas y health solo dentro
   de la red interna (`http://identity-service:8180/actuator/prometheus`).
 - CI (`.github/workflows/identity.yml`): Checkstyle, tests con H2 y con PostgreSQL y RabbitMQ reales,
@@ -50,7 +50,7 @@ validación, `errors[]` con campo y motivo (nunca el valor enviado). Los 401 lle
 | `IDENTITY_ADMIN_EMAIL` / `IDENTITY_ADMIN_PASSWORD` | Administrador inicial (opcional, a la vez) | — |
 | `DB_URL` / `DB_USER` / `DB_PASSWORD` | PostgreSQL `urbanmove_identity` | H2 en fichero `./data/identity` |
 | `IDENTITY_EVENTS_ENABLED` | Enviar eventos de la outbox a RabbitMQ | `false` (quedan pendientes en `outbox_events`) |
-| `RABBITMQ_HOST` / `RABBITMQ_PORT` / `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | Broker de eventos | `localhost:5672` |
+| `RABBITMQ_HOST` / `RABBITMQ_PORT` / `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | Broker de eventos | `localhost:5672`, sin usuario ni contraseña |
 
 ### Eventos publicados
 | Evento | Routing key (exchange topic `urbanmove.events`) | Contrato |
