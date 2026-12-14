@@ -30,13 +30,11 @@ public class InitEnv {
                 # URBANMOVE - Variables de Entorno Locales (.env)
                 # ==============================================================================
                 POSTGRES_USER=urbanmove
-                POSTGRES_PASSWORD=urbanmove_secure_password
+                POSTGRES_PASSWORD=cambia-esto
                 POSTGRES_DB=postgres
                 RABBITMQ_DEFAULT_USER=urbanmove
-                RABBITMQ_DEFAULT_PASS=urbanmove_broker_pass
-                MINIO_ROOT_USER=minioadmin
-                MINIO_ROOT_PASSWORD=minioadminpassword
-                URBANMOVE_INTERNAL_AUTH_TOKEN=urbanmove-internal-secret-token-2026
+                RABBITMQ_DEFAULT_PASS=cambia-esto
+                URBANMOVE_INTERNAL_AUTH_TOKEN=cambia-esto
                 """;
 
         try {

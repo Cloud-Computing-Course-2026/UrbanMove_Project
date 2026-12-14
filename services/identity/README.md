@@ -36,7 +36,7 @@ validación, `errors[]` con campo y motivo (nunca el valor enviado). Los 401 lle
 ### Contrato, Docker y CI
 - Contrato OpenAPI en `src/main/resources/static/openapi.yaml`, servido en `GET /openapi.yaml`.
 - `docker compose up -d identity-service` (desde la raíz) con un `.env` copiado de `.env.example`. El compose no
-  trae contraseñas por defecto para identity: si faltan, falla solo este servicio.
+  trae contraseñas por defecto: sin `.env` no arrancan ni PostgreSQL ni los servicios.
 - En Docker, Actuator escucha en `MANAGEMENT_PORT=8180`, que no se publica: métricas y health solo dentro
   de la red interna (`http://identity-service:8180/actuator/prometheus`).
 - CI (`.github/workflows/identity.yml`): Checkstyle, tests con H2 y con PostgreSQL y RabbitMQ reales,

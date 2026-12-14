@@ -15,7 +15,7 @@ jobs:
         env:
           POSTGRES_DB: rides_test
           POSTGRES_USER: rides
-          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U rides -d rides_test"
@@ -24,7 +24,7 @@ jobs:
         image: rabbitmq:4-alpine
         env:
           RABBITMQ_DEFAULT_USER: urbanmove
-          RABBITMQ_DEFAULT_PASS: ci-only-rabbit
+          RABBITMQ_DEFAULT_PASS: ${{ secrets.CI_RABBIT_PASSWORD }}
         ports: ['5672:5672']
         options: >-
           --health-cmd "rabbitmq-diagnostics -q ping"
@@ -44,10 +44,10 @@ jobs:
         env:
           TEST_DB_URL: jdbc:postgresql://localhost:5432/rides_test
           TEST_DB_USER: rides
-          TEST_DB_PASSWORD: ci-only-password
+          TEST_DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
           RUN_RABBIT_TESTS: 'true'
           RABBITMQ_USER: urbanmove
-          RABBITMQ_PASSWORD: ci-only-rabbit
+          RABBITMQ_PASSWORD: ${{ secrets.CI_RABBIT_PASSWORD }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

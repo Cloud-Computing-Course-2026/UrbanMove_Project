@@ -8,11 +8,11 @@ services:
       SPRING_PROFILES_ACTIVE: demo
       DB_URL: jdbc:postgresql://rides-db:5432/rides
       DB_USER: rides
-      DB_PASSWORD: ${RIDES_DB_PASSWORD:-rides-local-demo}
+      DB_PASSWORD: ${RIDES_DB_PASSWORD:-}
       RIDES_EVENTS_ENABLED: "true"
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: urbanmove
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-urbanmove-local-demo}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-}
     depends_on:
       rides-db:
         condition: service_healthy
@@ -30,7 +30,7 @@ services:
     environment:
       POSTGRES_DB: rides
       POSTGRES_USER: rides
-      POSTGRES_PASSWORD: ${RIDES_DB_PASSWORD:-rides-local-demo}
+      POSTGRES_PASSWORD: ${RIDES_DB_PASSWORD:-}
     volumes:
       - rides-db:/var/lib/postgresql/data
     healthcheck:
@@ -43,7 +43,7 @@ services:
     image: rabbitmq:4-management-alpine
     environment:
       RABBITMQ_DEFAULT_USER: urbanmove
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-urbanmove-local-demo}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-}
     ports:
       - "127.0.0.1:15672:15672"
     volumes:
