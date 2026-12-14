@@ -17,6 +17,9 @@ public interface ProfileRepository {
 
     void updateDetails(UUID userId, ProfileDetails details, Instant updatedAt);
 
+    /** Rellena solo los campos que están vacíos en la BD; nunca sustituye un valor ni toca un perfil dado de baja. */
+    void fillMissingDetails(UUID userId, ProfileDetails details, Instant updatedAt);
+
     /** Baja lógica: solo cambia el estado. @return true si estaba activo */
     boolean deactivate(UUID userId, Instant deactivatedAt);
 }

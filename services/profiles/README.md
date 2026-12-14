@@ -11,7 +11,7 @@ permiso (403) y después el cuerpo (400), para no dar detalles de validación a 
 
 | Método y ruta | Quién | Respuestas |
 | --- | --- | --- |
-| `POST /profiles` | el propio usuario | 201 creado · 200 si ya existía (idempotente) · 400 · 401 |
+| `POST /profiles` | el propio usuario | 201 creado · 200 si ya existía: rellena solo los campos vacíos (idempotente) · 400 · 401 |
 | `GET /profiles/me` | el propio usuario | 200 · 401 · 404 "Perfil aún no creado: créalo con POST /profiles" |
 | `GET /profiles/{userId}` | propietario o ADMIN | 200 · 400 · 401 · 403 · 404 |
 | `PUT /profiles/{userId}` | propietario o ADMIN | 200 · 400 · 401 · 403 · 404 · 409 dado de baja |
@@ -39,7 +39,8 @@ urbanmove.events (topic) --UserRegistered--> urbanmove.profiles.user-registered
   repetido no hace nada. Hace falta porque la entrega es "al menos una vez": un mensaje puede llegar más de una vez
   (AWS Academy Cloud Architecting, módulo 13, sobre las colas estándar de SQS; con RabbitMQ pasa lo mismo si se pierde el ack). Si el usuario ya creó su perfil con `POST`, se respeta.
 - **Consistencia eventual:** justo después del registro el perfil puede no existir todavía. La app llama a
-  `POST /profiles` (idempotente) tras el primer login, sin depender de que el evento haya llegado.
+  `POST /profiles` (idempotente) tras el primer login, sin depender de que el evento haya llegado: si
+  el evento ya creó el perfil vacío, el `POST` rellena los campos vacíos (también el email, del token) sin pisar los que tengan valor.
 - **Mensaje inválido** (JSON roto, otro tipo, otra `schemaVersion`, `userId` no UUID): directo a la DLQ.
 - **Error transitorio** (p. ej. BD caída): 3 reintentos con espera 1 s, 2 s y 4 s; después, a la DLQ, para que un mensaje que
   siempre falla no atasque la cola (AWS Academy Cloud Developing, módulo 10: DLQ con `maxReceiveCount` bajo).
@@ -51,15 +52,15 @@ RabbitMQ es un agente de mensajes (*message broker*). En AWS el servicio gestion
 Academy Cloud Architecting, módulo 13). Admite ActiveMQ y RabbitMQ ([documentación de AWS](https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/welcome.html)).
 Se cambiaría la configuración de conexión (`RABBITMQ_*` y SSL), no la lógica.
 
-El patrón es el fan-out visto en clase (apuntes de clase; publicación/suscripción en AWS Academy Cloud Developing, módulo 10), que
+El patrón es el fan-out visto en clase (publicación/suscripción: AWS Academy Cloud Developing, módulo 10), que
 también se puede montar con SNS y SQS:
 
 | SNS/SQS (AWS) | Aquí (RabbitMQ) | Dónde se ve |
 | --- | --- | --- |
-| Tópico SNS | Exchange topic `urbanmove.events` | Apuntes; Cloud Developing, módulo 10 |
+| Tópico SNS | Exchange topic `urbanmove.events` | Cloud Developing, módulo 10 |
 | Política de filtro de la suscripción | Binding con la routing key `UserRegistered` | Cloud Developing, módulo 10 |
-| Una cola SQS por consumidor, suscrita al tópico | Cola `urbanmove.profiles.user-registered` | Apuntes; Cloud Architecting, módulo 13 |
-| DLQ con `maxReceiveCount` | `urbanmove.profiles.dlx` → `urbanmove.profiles.user-registered.dlq` (tras 3 reintentos) | Apuntes; Cloud Developing, módulo 10 |
+| Una cola SQS por consumidor, suscrita al tópico | Cola `urbanmove.profiles.user-registered` | Cloud Architecting, módulo 13 |
+| DLQ con `maxReceiveCount` | `urbanmove.profiles.dlx` → `urbanmove.profiles.user-registered.dlq` (tras 3 reintentos) | Cloud Developing, módulo 10 |
 | Borrar el mensaje antes de que acabe el tiempo de visibilidad | Ack tras el commit | Cloud Developing, módulo 10 |
 
 Una diferencia: en SQS el consumidor sondea la cola (Cloud Architecting, módulo 13); RabbitMQ le entrega los mensajes.

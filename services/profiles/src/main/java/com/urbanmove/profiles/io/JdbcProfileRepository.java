@@ -85,6 +85,19 @@ public class JdbcProfileRepository implements ProfileRepository {
                 name(details.preferredContactMethod()), details.preferredVehicleType(), timestamp(updatedAt), userId);
     }
 
+    /** COALESCE decide en la propia BD: si otra petición rellena un campo a la vez, gana su valor y no se pisa. */
+    @Override
+    public void fillMissingDetails(UUID userId, ProfileDetails details, Instant updatedAt) {
+        jdbc.update("""
+                UPDATE user_profiles SET contact_email = COALESCE(contact_email, ?),
+                       display_name = COALESCE(display_name, ?), phone = COALESCE(phone, ?),
+                       preferred_contact_method = COALESCE(preferred_contact_method, ?),
+                       preferred_vehicle_type = COALESCE(preferred_vehicle_type, ?), updated_at = ?
+                WHERE user_id = ? AND status = 'ACTIVE'
+                """, details.contactEmail(), details.displayName(), details.phone(),
+                name(details.preferredContactMethod()), details.preferredVehicleType(), timestamp(updatedAt), userId);
+    }
+
     @Override
     public boolean deactivate(UUID userId, Instant deactivatedAt) {
         return jdbc.update("""

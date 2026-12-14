@@ -30,12 +30,27 @@ public class ProfileTask {
         this.clock = clock;
     }
 
-    /** Crea el perfil del propio usuario. Si ya existía, lo devuelve sin cambios. */
+    /**
+     * Crea el perfil del propio usuario. Si ya existía, solo rellena los campos vacíos: lo normal es que el evento
+     * UserRegistered haya creado antes un perfil vacío, y los datos que envía el usuario no deben perderse.
+     * Para cambiar un campo que ya tiene valor está PUT. Repetir el mismo POST no cambia nada.
+     */
     public ProfileCreation createOwn(AuthenticatedUser user, ProfileDetails details) {
-        UserProfile profile = UserProfile.newProfile(
-                user.userId(), details.withContactEmailIfMissing(user.email()), clock.instant());
-        boolean created = profiles.createIfAbsent(profile);
+        ProfileDetails requested = details.withContactEmailIfMissing(user.email());
+        boolean created = profiles.createIfAbsent(
+                UserProfile.newProfile(user.userId(), requested, clock.instant()));
+        if (!created) {
+            fillMissingDetails(findExisting(user.userId(), PROFILE_MISSING), requested);
+        }
         return new ProfileCreation(findExisting(user.userId(), PROFILE_MISSING), created);
+    }
+
+    private void fillMissingDetails(UserProfile existing, ProfileDetails requested) {
+        boolean nothingToFill = existing.details().withMissingFrom(requested).equals(existing.details());
+        if (existing.isDeactivated() || nothingToFill) {
+            return; // sin escritura: updatedAt solo cambia si cambia algún dato
+        }
+        profiles.fillMissingDetails(existing.userId(), requested, clock.instant());
     }
 
     public UserProfile getOwn(AuthenticatedUser user) {

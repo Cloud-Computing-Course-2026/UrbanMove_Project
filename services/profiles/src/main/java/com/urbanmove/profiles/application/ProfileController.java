@@ -42,7 +42,7 @@ public class ProfileController {
         this.validator = validator;
     }
 
-    /** 201 si lo crea · 200 si ya existía (idempotente) · 400 · 401. */
+    /** 201 si lo crea · 200 si ya existía (rellena los campos vacíos) · 400 · 401. */
     @PostMapping
     public ResponseEntity<ProfileResponse> create(
             @RequestHeader(value = AUTHORIZATION, required = false) String authorizationHeader,

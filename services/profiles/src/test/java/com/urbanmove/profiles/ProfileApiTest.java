@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.urbanmove.profiles.io.events.UserRegisteredReader;
+import com.urbanmove.profiles.tasks.UserRegisteredHandler;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,10 @@ class ProfileApiTest {
     private ObjectMapper json;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private UserRegisteredReader eventReader;
+    @Autowired
+    private UserRegisteredHandler eventHandler;
 
     @Test
     void createIsIdempotentAndTakesContactEmailFromToken() throws Exception {
@@ -52,6 +58,54 @@ class ProfileApiTest {
         send(post("/profiles"), token, Map.of("displayName", "Otro nombre"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.displayName").value("Ana"));
+    }
+
+    /** El caso habitual: el evento crea el perfil vacío antes de que el usuario envíe sus datos. */
+    @Test
+    void createAfterTheEventFillsOnlyMissingFields() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String token = TestTokens.bearer(userId, "eva@test.local", "USER");
+        eventHandler.handle(eventReader.read(TestEvents.userRegistered(UUID.randomUUID(), userId, "test")));
+
+        send(post("/profiles"), token, Map.of("displayName", "Eva"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayName").value("Eva"))
+                .andExpect(jsonPath("$.contactEmail").value("eva@test.local"))
+                .andExpect(jsonPath("$.phone").isEmpty());
+
+        // Otro POST completa lo que falta, pero no pisa lo que ya tiene valor.
+        send(post("/profiles"), token, Map.of("displayName", "Otro nombre", "phone", "+34 600 000 000",
+                "preferredContactMethod", "PHONE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayName").value("Eva"))
+                .andExpect(jsonPath("$.phone").value("+34 600 000 000"))
+                .andExpect(jsonPath("$.preferredContactMethod").value("PHONE"));
+    }
+
+    @Test
+    void repeatedCreateWritesNothing() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String token = TestTokens.bearer(userId, "repite@test.local", "USER");
+        send(post("/profiles"), token, Map.of("displayName", "Ana")).andExpect(status().isCreated());
+        String before = read(userId, token).andReturn().getResponse().getContentAsString();
+
+        send(post("/profiles"), token, Map.of("displayName", "Ana")).andExpect(status().isOk());
+
+        // Incluye updatedAt: si no cambia ningún dato, tampoco cambia la fecha.
+        assertThat(read(userId, token).andReturn().getResponse().getContentAsString()).isEqualTo(before);
+    }
+
+    @Test
+    void createDoesNotModifyADeactivatedProfile() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String token = TestTokens.bearer(userId, "cerrado@test.local", "USER");
+        send(post("/profiles"), token, Map.of()).andExpect(status().isCreated());
+        mvc.perform(delete("/profiles/" + userId).header("Authorization", token)).andExpect(status().isNoContent());
+
+        send(post("/profiles"), token, Map.of("displayName", "Vuelvo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DEACTIVATED"))
+                .andExpect(jsonPath("$.displayName").isEmpty());
     }
 
     @Test

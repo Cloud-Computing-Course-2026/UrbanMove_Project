@@ -17,7 +17,8 @@ paths:
       summary: Crear el perfil propio (idempotente)
       description: |
         Crea el perfil del usuario del token. Si ya existe (por el evento UserRegistered o un POST anterior),
-        lo devuelve sin cambios con 200. Si no se indica contactEmail, se toma el email del token.
+        responde 200 y rellena solo los campos que estaban vacíos; los que ya tienen valor no se modifican (para eso,
+        PUT). Un perfil dado de baja no se modifica. Si no se indica contactEmail, se toma el email del token.
       parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
       requestBody:
         required: false
@@ -29,7 +30,7 @@ paths:
           description: Perfil creado
           headers: { Location: { schema: { type: string, example: /profiles/3f1c... } } }
           content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } }
-        '200': { description: El perfil ya existía, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
+        '200': { description: El perfil ya existía; se han rellenado sus campos vacíos, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /profiles/me:

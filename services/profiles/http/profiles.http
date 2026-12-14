@@ -5,7 +5,7 @@
 GET {{profilesUrl}}/profiles/me
 Authorization: Bearer {{userToken}}
 
-### 2. Crear mi perfil (201; 200 si ya existía)
+### 2. Crear mi perfil (201; 200 si ya existía: rellena los campos vacíos)
 POST {{profilesUrl}}/profiles
 Authorization: Bearer {{userToken}}
 Content-Type: application/json
