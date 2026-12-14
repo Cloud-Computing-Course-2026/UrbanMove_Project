@@ -51,7 +51,7 @@ docker compose -f compose.rides.yaml up --build -d
 docker compose -f compose.rides.yaml logs -f rides
 ```
 
-Levanta el servicio, su PostgreSQL y RabbitMQ con volumenes persistentes y health checks. Las credenciales predeterminadas de Compose son exclusivamente de demostracion local; se pueden cambiar mediante `RIDES_DB_PASSWORD` y `RABBITMQ_PASSWORD`. Los puertos publicados estan limitados a localhost. `docker compose -f compose.rides.yaml down` detiene sin borrar los datos.
+Levanta el servicio, su PostgreSQL y RabbitMQ con volumenes persistentes y health checks. Las credenciales se leen de `RIDES_DB_PASSWORD` y `RABBITMQ_PASSWORD`, sin valor por defecto: copia antes `.env.example` como `.env`. Los puertos publicados estan limitados a localhost. `docker compose -f compose.rides.yaml down` detiene sin borrar los datos.
 
 ## Probar un viaje (PowerShell)
 
