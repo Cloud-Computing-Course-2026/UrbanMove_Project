@@ -72,7 +72,8 @@ public class RabbitTopology {
     /**
      * Fábrica de listeners con reintentos: un error transitorio (p. ej. la BD caída) se reintenta con espera
      * exponencial; si sigue fallando, o si el mensaje es inválido (no se reintenta: fallaría siempre), se rechaza
-     * sin reencolar y RabbitMQ lo mueve a la DLQ. Así un mensaje envenenado no bloquea la cola.
+     * sin reencolar y RabbitMQ lo mueve a la DLQ. Así un mensaje envenenado no bloquea la cola
+     * (Parcial 3, pregunta 105: cola de mensajes no entregados con pocos intentos).
      */
     @Bean
     SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(
