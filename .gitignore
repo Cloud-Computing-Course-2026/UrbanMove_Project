@@ -108,3 +108,7 @@ Thumbs.db
 
 # Persistent data for the standalone Rides demo
 **/data/
+
+# --- Structurizr (docs/architecture): ficheros generados ---
+.structurizr/
+docs/architecture/workspace.json
