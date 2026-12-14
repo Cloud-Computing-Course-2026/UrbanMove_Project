@@ -117,7 +117,7 @@ services:
       MANAGEMENT_PORT: 8180
       DB_URL: jdbc:postgresql://postgres:5432/${IDENTITY_DB_NAME:-urbanmove_identity}
       DB_USER: ${POSTGRES_USER:-urbanmove}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-urbanmove_secure_password}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:-}
       IDENTITY_ADMIN_EMAIL: ${IDENTITY_ADMIN_EMAIL:-}
       IDENTITY_ADMIN_PASSWORD: ${IDENTITY_ADMIN_PASSWORD:-}
@@ -125,7 +125,7 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
-      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-urbanmove_broker_pass}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-}
 
   # ============================================================================
   # [US-02] Microservicio de Perfiles (Java 17 + Spring Boot 3.5 - Puerto 8101)
