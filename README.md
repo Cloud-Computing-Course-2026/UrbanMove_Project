@@ -2,6 +2,8 @@
 
 Monorepo de 13 dominios conforme al [registro ADR](docs/adr/README.md), con Java/Maven, procesamiento Python, PostgreSQL, MongoDB y lago S3.
 
+El [ADR-06](docs/adr/ADR-06-infraestructura-como-codigo-modular.md), aceptado el 15 de diciembre de 2026, define la infraestructura Terraform para Docker local y AWS. El diseño combina ECS Fargate para cargas permanentes y AWS Lambda para tres funciones puntuales. Su implementación y verificación siguen pendientes; los comandos de este README utilizan Compose. El [plan de implementación](docs/plan-implementacion.md) organiza las entregas y sus dependencias.
+
 ## Dominios
 
 ~~~text
@@ -37,7 +39,7 @@ Preparar .env desde .env.example y definir JWT_SECRET.
 docker compose up --build -d
 ~~~
 
-Arranca Usuarios mediante la clave compatible identity-service, Reservas, Telemetría, Analítica, el consumidor de eventos y PostgreSQL/RabbitMQ/MongoDB/LocalStack. Los demás módulos relacionales tienen migraciones y arranque, con operaciones de negocio pendientes. Se activan mediante el perfil domains.
+Arranca Usuarios mediante la clave compatible identity-service, Reservas, Telemetría, Analítica, el consumidor de eventos y PostgreSQL/RabbitMQ/MongoDB/LocalStack. El perfil domains activa los demás módulos relacionales: Flota tiene [API de asignación y liberación](services/fleet/README.md); los restantes conservan migraciones y arranque, con operaciones de negocio pendientes.
 
 ~~~powershell
 docker compose --profile domains --profile rentals-demo up --build -d

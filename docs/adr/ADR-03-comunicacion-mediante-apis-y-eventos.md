@@ -23,6 +23,8 @@ Combinar comunicación síncrona mediante APIs REST con comunicación asíncrona
 |---|---|
 | EventBridge + SQS | Kafka / RabbitMQ |
 
+Para el primer despliegue Docker/AWS prevalece la selección aceptada en [ADR-06](ADR-06-infraestructura-como-codigo-modular.md): RabbitMQ local y Amazon MQ para RabbitMQ en AWS. EventBridge/SQS conserva su condición de alternativa pendiente de adaptador y pruebas. Esta referencia actualiza el contexto de infraestructura sin ratificar la propuesta completa de comunicación de este ADR.
+
 ### Justificación
 
 Reduce dependencias directas y permite sustituir los mecanismos de transporte.

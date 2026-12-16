@@ -5,11 +5,11 @@ Las funciones Python actuales usan handlers compatibles con Lambda. ADR-19 exige
 | Función | Estado observado | Trabajo para el objetivo |
 | --- | --- | --- |
 | reservation_expiry | Invoca un endpoint HTTP interno | Implementar ruta en Reservas, configurar URL/credencial y transición idempotente |
-| lake_ingestion | Valida Records/body, conserva raw/trusted y devuelve fallos parciales | Conectar ReportBatchItemFailures al desplegar el disparador SQS |
+| lake_ingestion | Consumidor RabbitMQ operativo; handler compatible con Lambda/SQS que valida Records/body y devuelve fallos parciales | Verificar el consumidor con Amazon MQ; ReportBatchItemFailures solo al seleccionar y desplegar el adaptador SQS alternativo |
 | data_marts | Reconstruye y activa tres snapshots deduplicados en PostgreSQL | Completar indicadores avanzados |
 | maintenance_detection | Devuelve una respuesta de evaluación | Interpretar telemetría y generar una orden idempotente |
 | relocation_proposal | Devuelve una respuesta de evaluación | Consultar demanda y proponer órdenes con reglas ratificadas |
 
-EventBridge y Lambda son opciones iniciales de ejecución. Otro planificador o consumidor debe poder invocar los mismos casos de uso. La programación cada minuto requiere despliegue y verificación.
+El [modelo híbrido del ADR-06](adr/ADR-06-infraestructura-como-codigo-modular.md#ejecución-híbrida-de-servicios-y-funciones) mantiene el consumidor continuo de Analítica en Docker y ECS Fargate. Para las tres funciones puntuales, Docker ejecutará las mismas imágenes que AWS Lambda mediante adaptadores locales. El planificador activará la expiración y la recolocación. Mantenimiento recibirá alertas de una cola dedicada. Los disparadores, los contratos pendientes y la recuperación ante fallos se verificarán según la [guía de pruebas](pruebas-y-demostracion.md#pruebas-del-modelo-híbrido).
 
 Configurar buckets y endpoints según la [guía de despliegue](despliegue.md). La normalización acepta type, eventType y event_type y preserva source/eventId. analytics-worker incluye los módulos compartidos de data_marts.

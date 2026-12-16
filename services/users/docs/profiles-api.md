@@ -72,19 +72,19 @@ funciona igual en local y en CI, e Identidad y Viajes ya publican en él.
 ## Seguridad
 Verificación local del JWT en cada servicio, también si en AWS se pone API Gateway delante; TLS en el balanceador,
 `JWT_SECRET` con KMS y roles de IAM en AWS.
-Razonamiento y citas del temario en `docs/adr-borrador-seguridad-jwt.md`.
+Razonamiento y citas del temario en la [nota técnica de seguridad de Perfiles](seguridad-perfiles.md), que remite al registro ADR común y no constituye una decisión ADR adicional.
 
 ## Observabilidad
 - `X-Correlation-ID` en respuestas, errores y logs JSON (también al consumir eventos).
 - `/actuator/health` (`/liveness`, `/readiness`) y `/actuator/prometheus` con
   `profiles_events_consumed_total{result=processed|duplicate|rejected|failed}`.
-- En Docker, Actuator escucha en `MANAGEMENT_PORT=8181`, que no se publica.
+- En el Compose integrado de Usuarios, Actuator escucha en `MANAGEMENT_PORT=8180`, que no se publica.
 
 ## Variables de entorno
 | Variable | Por defecto | Uso |
 | --- | --- | --- |
 | `PORT` | 8100 | Puerto de la API |
-| `MANAGEMENT_PORT` | igual que `PORT` | Puerto de Actuator (8181 en Docker) |
+| `MANAGEMENT_PORT` | igual que `PORT` | Puerto de Actuator (8180 en el Compose integrado) |
 | `JWT_SECRET` | — (obligatoria) | La misma clave que Identidad; sin ella no arranca (`StartupWithoutSecretTest`) |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | H2 en `./data` | PostgreSQL `urbanmove_users` |
 | `PROFILES_EVENTS_ENABLED` | `false` (`true` en compose) | Consumir `UserRegistered` |
