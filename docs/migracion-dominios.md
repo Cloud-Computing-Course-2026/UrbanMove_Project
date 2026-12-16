@@ -30,6 +30,15 @@ El resto de bases antiguas del SQL original eran planificación sin tablas opera
 
 compose.rides.yaml conserva la base rides, el volumen y el puerto. Mover la carpeta a rentals conserva también data/ usado por H2. Su integración con las bases canónicas puede hacerse después de verificar copias y resultados.
 
+## Traslado entre entornos
+
+Procedimiento propuesto para un cambio de destino. El script de clonación anterior solo cubre la migración local indicada.
+
+1. Pausar escrituras, drenar las colas y registrar el punto de corte y los eventos pendientes.
+2. Exportar PostgreSQL por servicio, MongoDB de Telemetría y los objetos del lago con manifiesto y sumas de comprobación. Conservar el origen recuperable.
+3. Restaurar en destino vacío. Reconciliar identidades externas, recuentos, saldos y eventos pendientes. Regenerar cachés y verificar los datos derivados y los permisos.
+4. Ejecutar las pruebas antes de habilitar tráfico. Si fallan antes de admitir escrituras, reabrir el origen. Si el destino ya recibió cambios, detener escrituras y reconciliar las modificaciones antes de volver.
+
 ## Verificación
 
 Comparar usuarios, sesiones, viajes y outbox antes y después. Ejecutar Flyway, pruebas existentes, login y ciclo de viaje. Verificar que un rol recibe denegación al conectar con otra base. Los marts se reconstruyen desde el lago, conservando objetos y manifest por generación.

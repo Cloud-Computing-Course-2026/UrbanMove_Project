@@ -2,6 +2,12 @@
 
 ADR-03 y ADR-13 proponen APIs y eventos con contratos abiertos, versionado semántico, JSON Schema y CloudEvents. La adopción de un sobre común requiere migración compatible de productores y consumidores. Véase el [registro ADR](adr/README.md).
 
+## Entrega fiable propuesta
+
+Para los nuevos contratos, incluir origen, identificador estable, tipo versionado, versión de esquema, instante, agregado, versión del agregado y correlación. Los adaptadores deben conservar el identificador original al cambiar de transporte o reprocesar un mensaje.
+
+El productor guarda el cambio y el evento en una transacción local (Outbox). El publicador reintenta hasta recibir confirmación del intermediario. El consumidor registra conjuntamente la deduplicación por origen e identificador (Inbox) y el efecto local antes de confirmar la recepción. Una proyección descarta versiones ya aplicadas y, ante saltos, reconstruye el estado desde la API del propietario. Definir reintentos limitados, cola de mensajes fallidos y reproceso por consumidor.
+
 ## Contratos actuales
 
 | Productor | Formato de referencia |

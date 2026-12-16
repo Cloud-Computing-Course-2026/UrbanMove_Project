@@ -74,4 +74,4 @@ Estos pendientes no son funcionalidades ni decisiones aceptadas. Deben resolvers
 
 ## Relación con la arquitectura objetivo
 
-El [registro ADR](../../../docs/adr/README.md) conserva ADR-01, ADR-02 y ADR-17 como aceptados y los demás ADR entre ADR-03 y ADR-18 como propuestas y ADR-19 como principio aprobado. La guía describe la implementación actual. La federación OIDC, coordinación distribuida, adopción completa de puertos y adaptadores y portabilidad requieren iteraciones y pruebas. ADR-20 y ADR-21 documentan decisiones específicas de Viajes.
+El [registro ADR](../../../docs/adr/README.md) conserva los estados y fuentes canónicas de las decisiones. ADR-06 está aceptado para infraestructura Docker/AWS; Terraform y su verificación siguen pendientes y los otros ADR propuestos no cambian de estado. La guía describe la implementación actual. La federación OIDC, coordinación distribuida, adopción completa de puertos y adaptadores y portabilidad requieren iteraciones y pruebas. ADR-20 y ADR-21 documentan decisiones específicas de Viajes.

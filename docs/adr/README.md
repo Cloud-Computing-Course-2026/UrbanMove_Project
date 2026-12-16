@@ -1,8 +1,10 @@
 # Registro de decisiones arquitectónicas de UrbanMove
 
-Cada fichero ADR es la fuente de su decisión. Este índice reúne los ADR-01 a ADR-21 y sus estados. ADR-01, ADR-02 y ADR-17 están aceptados; los demás ADR entre ADR-03 y ADR-18 siguen propuestos y ADR-19 está aprobado.
+Cada fichero ADR es la fuente de su decisión. Este índice reúne los ADR-01 a ADR-21 y sus estados. ADR-01, ADR-02, ADR-06 y ADR-17 están aceptados; ADR-03 a ADR-05, ADR-07 a ADR-16 y ADR-18 siguen propuestos y ADR-19 está aprobado.
 
 Los ADR-20 y ADR-21 conservan decisiones específicas de Viajes adicionales a las decisiones ADR-01 a ADR-19. La reorganización documental se realizó el 14 de diciembre de 2026.
+
+El 15 de diciembre de 2026 se acepta ADR-06 para Docker local y AWS, con ECS Fargate para cargas permanentes y Lambda para las funciones puntuales. Su aceptación fija el diseño de infraestructura; Terraform y los criterios INF-01 a INF-12 siguen pendientes de implementación y verificación. No modifica el estado de los demás ADR.
 
 ## Decisiones
 
@@ -13,7 +15,7 @@ Los ADR-20 y ADR-21 conservan decisiones específicas de Viajes adicionales a la
 | [ADR-03](ADR-03-comunicacion-mediante-apis-y-eventos.md) | Comunicación mediante APIs y eventos | Propuesto, pendiente de ratificación |
 | [ADR-04](ADR-04-minimo-privilegio-y-proteccion-de-datos.md) | Mínimo privilegio y protección de datos | Propuesto, pendiente de ratificación |
 | [ADR-05](ADR-05-observabilidad-mediante-estandares-abiertos.md) | Observabilidad mediante estándares abiertos | Propuesto, pendiente de ratificación |
-| [ADR-06](ADR-06-infraestructura-como-codigo-modular.md) | Infraestructura como código modular | Propuesto, pendiente de ratificación |
+| [ADR-06](ADR-06-infraestructura-como-codigo-modular.md) | Infraestructura como código modular | Aceptado el 15 de diciembre de 2026; implementación y verificación pendientes |
 | [ADR-07](ADR-07-integracion-y-despliegue-continuos-portables.md) | Integración y despliegue continuos portables | Propuesto, pendiente de ratificación |
 | [ADR-08](ADR-08-consistencia-y-transacciones-distribuidas.md) | Consistencia y transacciones distribuidas | Propuesto, pendiente de ratificación |
 | [ADR-09](ADR-09-resiliencia-y-tolerancia-a-fallos.md) | Resiliencia y tolerancia a fallos | Propuesto, pendiente de ratificación |
@@ -35,6 +37,8 @@ Los ADR-20 y ADR-21 conservan decisiones específicas de Viajes adicionales a la
 
 Se adoptan los 13 dominios del ADR-01, persistencia políglota y tres marts del ADR-02, y propiedad exclusiva de datos del ADR-17. El lago conserva raw/, trusted/ y curated/. Los marts pueden usar almacenamiento relacional o un motor analítico propio de Analítica. El código se organiza en 13 módulos. El inventario previo de 15 carpetas está consolidado en los dominios receptores. La [guía de migración](../migracion-dominios.md) conserva el procedimiento para los almacenes anteriores.
 
+ADR-06 adopta módulos Terraform por destino y configuraciones local, aws-dev y aws-prod. El inventario de recursos, los límites de propiedad y los criterios de aceptación permanecen en su fichero canónico. El [plan de implementación](../plan-implementacion.md) secuencia las entregas y sus dependencias.
+
 ## Mantenimiento
 
 El registro canónico contiene un único fichero por identificador ADR. Las guías y notas técnicas enlazan esa fuente. Las notas específicas de servicios describen la implementación y se mantienen vinculadas a las decisiones comunes.
@@ -47,4 +51,4 @@ Asignar el siguiente número libre a cada nueva decisión. Registrar contexto, e
 - [Matriz de sustitución tecnológica](../despliegue.md#matriz-de-sustitución-tecnológica).
 - [Entornos y comprobaciones de portabilidad](../pruebas-y-demostracion.md#entornos-de-referencia-para-validar-portabilidad).
 
-Siguen propuestos los ADR-03 a ADR-16 y ADR-18. Su ratificación comprende contratos, patrones distribuidos, tecnologías de integración, objetivos RTO/RPO y reglas detalladas de movilidad y monedero. Los productos alternativos de ADR-01/02 requieren selección y verificación al implementar sus adaptadores.
+Siguen propuestos ADR-03 a ADR-05, ADR-07 a ADR-16 y ADR-18. Su ratificación comprende contratos, patrones distribuidos, seguridad, observabilidad, CI/CD, objetivos RTO/RPO y reglas detalladas de movilidad y monedero. Las selecciones de infraestructura de ADR-06 no ratifican esas propuestas completas. Los productos alternativos de ADR-01/02 que ADR-06 no selecciona requieren decisión y verificación al implementar sus adaptadores.

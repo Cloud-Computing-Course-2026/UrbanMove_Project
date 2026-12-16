@@ -1,6 +1,14 @@
 # Contexto del proyecto UrbanMove
 
-El [registro ADR](docs/adr/README.md) es la fuente de las decisiones arquitectónicas. El 14 de diciembre de 2026 se adoptan ADR-01, ADR-02 y ADR-17 para resolver dominios, persistencia y marts. ADR-19, ADR-20 y ADR-21 conservan su aceptación. Los demás ADR siguen propuestos.
+El [registro ADR](docs/adr/README.md) es la fuente de las decisiones arquitectónicas. El 14 de diciembre de 2026 se adoptan ADR-01, ADR-02 y ADR-17 para resolver dominios, persistencia y marts. El 15 de diciembre de 2026 se acepta ADR-06 para infraestructura Terraform en Docker local y AWS, con implementación y verificación pendientes. ADR-19, ADR-20 y ADR-21 conservan su aceptación. Siguen propuestos ADR-03 a ADR-05, ADR-07 a ADR-16 y ADR-18.
+
+## Forma de trabajo
+
+- Antes de editar, revisar la rama, los cambios locales, las instrucciones del módulo y el [plan](docs/plan-implementacion.md). Contrastar la [arquitectura](docs/arquitectura.md) con los README, manifiestos, migraciones, contratos, pruebas y CI de la copia actual.
+- Conservar el trabajo previo y ampliar el servicio existente en cambios pequeños. Para [Estaciones](services/stations/README.md), usar `services/stations`. Verificar los límites del núcleo con pruebas de arquitectura y los reintentos con las [pruebas del piloto](docs/pruebas-y-demostracion.md#piloto-de-estaciones).
+- Comprobar contexto y destino antes de ejecutar scripts. Reservar las demos sin autenticación para pruebas aisladas. Los scripts externos con aplicación automática de Terraform y escrituras de prueba requieren revisión y un entorno desechable.
+- Versionar los bloqueos de proveedores. Excluir secretos, planes y estados de Git y proteger los informes y trazas. Desplegar, borrar datos o publicar cambios requiere autorización específica.
+- Actualizar los documentos afectados y el estado comprobado del plan. Revisar `git diff --check` y `git status`, incluidos ficheros nuevos. Informar en español de España de cambios, pruebas y bloqueos, distinguiendo ejecución local, integración con PostgreSQL y AWS.
 
 ## Dominios
 
@@ -26,6 +34,10 @@ El lago conserva raw/, trusted/ y curated/ en almacenamiento de objetos portable
 
 ## Integración e infraestructura
 
-REST y eventos tienen contratos abiertos y versionados. RabbitMQ y SQS son transportes de referencia actuales, sujetos a las garantías del contrato. Los productos alternativos de los ADR requieren selección y pruebas. AWS es el primer destino cloud y la portabilidad requiere verificar el mismo comportamiento en dos entornos.
+REST y eventos tienen contratos abiertos y versionados. RabbitMQ es el transporte implementado y ADR-06 selecciona Amazon MQ para RabbitMQ para el primer destino AWS; SQS sigue como alternativa pendiente de adaptador y pruebas del contrato. Los productos alternativos de los ADR requieren selección y pruebas. AWS es el primer destino cloud y la portabilidad requiere verificar el mismo comportamiento en dos entornos.
 
 El Compose común utiliza PostgreSQL, MongoDB, RabbitMQ, LocalStack y el consumidor Python de Analítica. Consultar README.md y docs/despliegue.md para comandos y variables actuales. Las guías deben distinguir estado implementado, migración pendiente y objetivos de aceptación.
+
+El [ADR-06](docs/adr/ADR-06-infraestructura-como-codigo-modular.md) es la fuente de la selección de recursos, módulos, estados, secretos, permisos, protección de datos y criterios INF-01 a INF-12. El [plan](docs/plan-implementacion.md) organiza su ejecución. Terraform para Docker y AWS sigue pendiente; Compose se conserva durante la transición y ningún volumen existente se recrea para forzar su adopción. Los RTO/RPO del ADR-12 siguen propuestos y pendientes de medición.
+
+En AWS los servicios y consumidores permanentes se ejecutarán en ECS Fargate. Reservar Lambda para caducidad de reservas, detección de mantenimiento y propuestas de recolocación. Probar las mismas imágenes de función en Docker mediante adaptadores locales. La ingesta continua de Analítica conserva RabbitMQ.

@@ -1,12 +1,13 @@
 # Documentación de UrbanMove
 
-Revisión arquitectónica: 2026-12-14. Esta documentación describe el estado del repositorio; no presupone que los servicios previstos estén implementados.
+Revisión documental del 16 de diciembre de 2026. El [registro ADR](adr/README.md) distingue decisiones vigentes y propuestas. El [plan](plan-implementacion.md) separa las entregas pendientes de los resultados verificados.
 
 ## Dónde consultar cada cosa
 
 | Documento | Contenido |
 | --- | --- |
 | [README raíz](../README.md) | Entrada al proyecto y arranque con Compose |
+| [Piloto de Estaciones](../services/stations/README.md) | Estado y contrato propuesto, [entregas](plan-implementacion.md#piloto-de-estaciones) y [pruebas](pruebas-y-demostracion.md#piloto-de-estaciones) |
 | [README de Identidad](../services/users/README.md) | API, persistencia, sesiones y operación de Identidad |
 | [Persistencia de Identidad](../services/users/docs/persistencia-identidad.md) | Detalle técnico vinculado a los ADR comunes |
 | [README de Viajes](../services/rentals/README.md) | Ejecución, API, ejemplos, pruebas y operación |
@@ -15,6 +16,8 @@ Revisión arquitectónica: 2026-12-14. Esta documentación describe el estado de
 | [Arquitectura global](arquitectura.md) | Contexto del monorepo y entorno común |
 | [Arquitectura de Viajes](../services/rentals/docs/arquitectura.md) | Componentes, datos, flujos, límites y pendientes de la demo |
 | [Registro ADR](adr/README.md) | Decisiones, motivación, alternativas y consecuencias |
+| [ADR-06 aceptado](adr/ADR-06-infraestructura-como-codigo-modular.md) | Recursos Docker/AWS, módulos Terraform, estados, seguridad y criterios de aceptación; implementación pendiente |
+| [Plan de implementación](plan-implementacion.md) | Entregas, dependencias, coordinación y evidencia de cierre |
 | [OpenAPI](../services/rentals/src/main/resources/static/openapi.yaml) | Contrato HTTP de Viajes |
 | [Esquema de eventos](../services/rentals/docs/events.schema.json) | Contrato de RideStarted y RideFinished |
 
@@ -43,4 +46,4 @@ La revisión inicial se realizó leyendo código, configuración, migraciones, c
 
 ## Referencia de diseño
 
-El registro ADR tiene prioridad para el diseño objetivo. ADR-01, ADR-02 y ADR-17 están aceptados; los demás ADR entre ADR-03 y ADR-18 siguen propuestos, ADR-19 está aprobado y ADR-20/21 conservan decisiones de Viajes. La arquitectura y las guías de datos, estados, eventos, seguridad, despliegue y verificación documentan la migración desde la implementación actual.
+El registro ADR tiene prioridad para el diseño objetivo. ADR-01, ADR-02, ADR-06 y ADR-17 están aceptados; ADR-03 a ADR-05, ADR-07 a ADR-16 y ADR-18 siguen propuestos, ADR-19 está aprobado y ADR-20/21 conservan decisiones aceptadas de Viajes. La aceptación de ADR-06 no acredita que Terraform ni los recursos y adaptadores pendientes estén implementados. La arquitectura y las guías de datos, estados, eventos, seguridad, despliegue y verificación documentan la migración desde la implementación actual.

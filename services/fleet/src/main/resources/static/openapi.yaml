@@ -1,0 +1,170 @@
+openapi: 3.0.3
+info:
+  title: UrbanMove Fleet API
+  version: 1.0.0
+  description: >-
+    Local atomic assignment authority. Persist operationId before sending a claim.
+    Repeated successful commands return the stored current state, including RELEASED.
+    Unknown resources and conflicts do not create an assignment. No authentication is
+    implemented in this development API. Reservation and rental coordination is pending.
+servers:
+  - url: http://localhost:8103
+paths:
+  /api/v1/fleet/vehicles/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      operationId: registerVehicle
+      summary: Register a vehicle without changing an existing vehicle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vehicleType]
+              properties:
+                vehicleType: {type: string, enum: [BICYCLE, SCOOTER]}
+      responses:
+        '201':
+          description: Vehicle registered
+          headers:
+            Location: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vehicle'}
+        '200':
+          description: Existing vehicle with matching type; current state preserved
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vehicle'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    get:
+      operationId: getVehicle
+      responses:
+        '200':
+          description: Current vehicle state
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vehicle'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/fleet/assignments/{operationId}:
+    parameters:
+      - $ref: '#/components/parameters/OperationId'
+    put:
+      operationId: claimVehicle
+      summary: Assign an available vehicle once for this operation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vehicleId]
+              properties:
+                vehicleId: {type: string, format: uuid}
+      responses:
+        '201':
+          description: Assigned exclusively
+          headers:
+            Location: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Assignment'}
+        '200':
+          description: Same vehicle and operation; current ACTIVE or terminal RELEASED state
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Assignment'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    get:
+      operationId: getAssignment
+      responses:
+        '200':
+          $ref: '#/components/responses/Assignment'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/fleet/assignments/{operationId}/release:
+    parameters:
+      - $ref: '#/components/parameters/OperationId'
+    put:
+      operationId: releaseVehicle
+      summary: Release this assignment; repeating never releases a later assignment
+      responses:
+        '200':
+          $ref: '#/components/responses/Assignment'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  parameters:
+    OperationId:
+      name: operationId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  schemas:
+    Vehicle:
+      type: object
+      required: [id, vehicleType, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        vehicleType: {type: string, enum: [BICYCLE, SCOOTER]}
+        status: {type: string, description: 'AVAILABLE or ASSIGNED; other existing states cannot be claimed'}
+        version: {type: integer, format: int64}
+    Assignment:
+      type: object
+      required: [operationId, vehicleId, status, releasedAt]
+      properties:
+        operationId: {type: string, format: uuid}
+        vehicleId: {type: string, format: uuid}
+        status: {type: string, enum: [ACTIVE, RELEASED]}
+        releasedAt: {type: string, format: date-time, nullable: true}
+    Problem:
+      type: object
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        instance: {type: string}
+        code: {type: string, description: Present for domain failures}
+  responses:
+    Assignment:
+      description: Persistent assignment state
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Assignment'}
+    BadRequest:
+      description: Invalid UUID, JSON or required fields
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: Vehicle or assignment not found
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: Vehicle unavailable, mismatched type or operation reused for another vehicle
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: Transient database or lock failure; retry or query the same operation
+      headers:
+        Retry-After: {schema: {type: integer}, description: Delay in seconds}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

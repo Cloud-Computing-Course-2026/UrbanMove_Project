@@ -1,6 +1,6 @@
 # Lambda: Expiración Automática de Reservas (`reservation_expiry`)
 
-Handler HTTP preparado para ejecución bajo demanda. La programación con EventBridge cada minuto es una opción de despliegue pendiente.
+El handler HTTP admite invocación bajo demanda. El [modelo híbrido del ADR-06](../../docs/adr/ADR-06-infraestructura-como-codigo-modular.md#ejecución-híbrida-de-servicios-y-funciones) prevé un planificador en Docker y EventBridge Scheduler con AWS Lambda en AWS. La frecuencia de un minuto es una propuesta. Quedan pendientes el despliegue y la propagación de fallos transitorios al adaptador de ejecución. Actualmente el handler devuelve un código de error en el cuerpo de la respuesta.
 
 ### Responsabilidad objetivo
 - Conectarse al microservicio de reservas a través de su endpoint protegido interno:

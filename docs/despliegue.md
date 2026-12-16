@@ -26,23 +26,37 @@ DATA_LAKE_BUCKET=urbanmove-lake y S3_ENDPOINT_URL seleccionan el lago. analytics
 
 ## Portabilidad y recuperación
 
-ADR-19 exige probar los mismos casos con otros adaptadores. La lógica analítica se ejecuta localmente con DATA_LAKE_DIRECTORY y FileStore. Los módulos Terraform, OIDC y la recuperación con RTO/RPO del ADR-12 siguen pendientes.
+ADR-19 exige probar los mismos casos con otros adaptadores. La lógica analítica se ejecuta localmente con DATA_LAKE_DIRECTORY y FileStore. El [ADR-06](adr/ADR-06-infraestructura-como-codigo-modular.md), aceptado el 15 de diciembre de 2026, fija Terraform para Docker local y AWS. Su implementación, OIDC y las pruebas de recuperación siguen pendientes. Los RTO/RPO del ADR-12 son objetivos propuestos, no garantías verificadas.
+
+## Objetivo Terraform aceptado y pendiente
+
+El [inventario canónico del ADR-06](adr/ADR-06-infraestructura-como-codigo-modular.md#recursos-seleccionados-por-entorno) define recursos y configuraciones local, aws-dev y aws-prod. El [plan de implementación](plan-implementacion.md) organiza las entregas E0 a E7; los criterios INF-01 a INF-12 se mantienen en el ADR.
+
+El [modelo híbrido del ADR-06](adr/ADR-06-infraestructura-como-codigo-modular.md#ejecución-híbrida-de-servicios-y-funciones) requiere imágenes de función compatibles con ambos entornos. Antes de activar la programación o la suscripción a Amazon MQ, verificar permisos de invocación, conectividad privada con las APIs, existencia de la cola y recuperación ante fallos. El Compose actual no activa estas tres integraciones.
+
+Los comandos anteriores siguen ejecutando Compose. No existe todavía un procedimiento Terraform ejecutable. La transición conservará volúmenes y datos mediante importación verificada o migración explícita, con estados y permisos separados por entorno y ciclo de vida. La inicialización, Flyway y las topologías de consumidores conservan las responsabilidades fijadas en el ADR.
+
+### Aislamiento y promoción del piloto
+
+El objetivo es operar Docker y AWS de forma autónoma, con redes, datos, identidades, secretos y estados independientes. No se prevé tráfico ni replicación automática entre destinos. El perfil local debe funcionar sin credenciales AWS reales y usar únicamente los endpoints locales configurados para emulación. Se propone rechazar al arrancar configuraciones obligatorias incompletas o destinos cloud reales en ese perfil.
+
+Construir una vez para la misma arquitectura de CPU y promover por digest OCI. Antes de aprovisionar, revisar contexto Docker o cuenta y región AWS, inventario, puertos, permisos y coste de red, balanceador, cómputo, datos, mensajería y registros. Los datos se trasladan mediante un [procedimiento explícito](migracion-dominios.md#traslado-entre-entornos).
 
 ## Matriz de sustitución tecnológica
 
-Candidatos de implementación de los ADR. Su selección requiere ratificación y pruebas de compatibilidad.
+Esta tabla conserva candidatos de los ADR para sustituciones futuras; no constituye la selección del despliegue inicial. Prevalece el inventario aceptado de ADR-06: en particular, mantiene MongoDB en EC2 para Telemetría y selecciona Amazon MQ para RabbitMQ. DynamoDB, EventBridge/SQS y otros productos no seleccionados requieren decisión, adaptadores y pruebas antes de sustituir recursos.
 
-| Capacidad | AWS inicial | Alternativa independiente |
+| Capacidad | Candidato AWS | Alternativa independiente |
 |---|---|---|
 | Ejecución de contenedores | ECS Fargate | Kubernetes / Docker |
 | Registro OCI | ECR | Harbor / GHCR |
 | Base relacional | RDS PostgreSQL | PostgreSQL |
-| Telemetría | DynamoDB | TimescaleDB / MongoDB |
+| Telemetría | MongoDB en EC2 según ADR-06. DynamoDB como alternativa | MongoDB / TimescaleDB |
 | Objetos | S3 | MinIO / Ceph |
 | Data Lake | S3 | MinIO + Parquet |
 | Transformaciones | Glue | Spark / dbt |
 | Consultas analíticas | Athena | Trino / DuckDB |
-| Mensajería | EventBridge + SQS | Kafka / RabbitMQ |
+| Mensajería | Amazon MQ para RabbitMQ según ADR-06. EventBridge + SQS como alternativa | RabbitMQ / Kafka |
 | API Gateway | AWS API Gateway | Kong / APISIX |
 | Identidad | Cognito | Keycloak |
 | Descubrimiento | ECS Service Connect | Consul / DNS |

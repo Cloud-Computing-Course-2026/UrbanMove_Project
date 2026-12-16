@@ -28,5 +28,6 @@ ADR-01, ADR-02 y ADR-17 fijan 13 dominios, persistencia según la carga, aislami
 | Persistencia políglota | Contratos de consulta y consistencia preservados por cada adaptador |
 | Integración REST/eventos | Contratos versionados, correlación y recuperación de fallos |
 | Portabilidad | Mismos casos en dos entornos y migración de datos verificable |
+| Infraestructura como código | Criterios INF-01 a INF-12 del [ADR-06 aceptado](adr/ADR-06-infraestructura-como-codigo-modular.md); entregas y verificación pendientes según el [plan](plan-implementacion.md#trazabilidad-de-los-criterios-de-infraestructura) |
 
 Los puertos de la demo independiente conservan compatibilidad. El entorno común define 12 bases PostgreSQL y un almacén MongoDB. La [propiedad de datos](propiedad-datos.md) guía su transición. El cierre se acredita conforme a las [pruebas](pruebas-y-demostracion.md) y el estado de cada [ADR](adr/README.md).

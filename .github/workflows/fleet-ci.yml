@@ -1,0 +1,35 @@
+name: Fleet CI
+on:
+  pull_request:
+    paths: ['services/fleet/**', 'pom.xml', '.github/workflows/fleet-ci.yml']
+  push:
+    branches: [develop, main]
+    paths: ['services/fleet/**', 'pom.xml', '.github/workflows/fleet-ci.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: fleet_test
+          POSTGRES_USER: fleet_test
+          POSTGRES_PASSWORD: fleet_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U fleet_test -d fleet_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      FLEET_TEST_DB_URL: jdbc:postgresql://localhost:5432/fleet_test
+      FLEET_TEST_DB_USER: fleet_test
+      FLEET_TEST_DB_PASSWORD: fleet_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: bash services/users/mvnw -B -pl services/fleet -am verify

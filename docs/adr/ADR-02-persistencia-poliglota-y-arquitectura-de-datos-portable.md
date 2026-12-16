@@ -30,6 +30,8 @@ Seleccionar tecnologías de almacenamiento según las características de los da
 | Consultas analíticas | Athena | Trino o DuckDB |
 | Data Marts | PostgreSQL o motor analítico | PostgreSQL o ClickHouse |
 
+La tabla reúne opciones técnicas. Para los primeros destinos Docker/AWS, el [ADR-06 aceptado](ADR-06-infraestructura-como-codigo-modular.md) fija la selección de recursos que materializa esta decisión. DynamoDB y otros productos no seleccionados no sustituyen automáticamente los adaptadores actuales; requieren decisión y verificación de sus garantías.
+
 Se adoptan tres Data Marts de **Movilidad**, **Economía** y **Mantenimiento**. Los siete conjuntos de indicadores de la planificación previa se distribuyen entre ellos según la [guía analítica](../analitica.md).
 
 El Data Lake conserva raw/, trusted/ y curated/. Los marts se derivan de curated/ y pueden servirse desde PostgreSQL o un motor analítico sustituible. Analítica es propietaria de sus almacenes de consulta, alimentados por eventos y transformaciones. Las consultas analíticas usan datos derivados y conservan el aislamiento de las bases operacionales.

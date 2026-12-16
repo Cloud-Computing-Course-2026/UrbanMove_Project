@@ -27,7 +27,7 @@ Primera iteración **cerrada como demo local el 2026-10-31**. El [registro de ci
 
 Los recursos siguen en `src/main/resources`: configuración YAML, migraciones en `db/` y bienvenida/contrato en `static/`. Las pruebas de integración permanecen en `src/test/java/com/urbanmove/rides`, porque verifican el servicio completo. Esta distribución no cambia las rutas HTTP, el JSON ni el esquema SQL. Véase [ADR-21](../../docs/adr/ADR-21-organizacion-de-viajes-por-responsabilidad.md).
 
-El servicio mantiene Java 21 y un POM independiente; el reactor raíz usa Java 17 y todavía no incluye Viajes. El puerto 8082 es exclusivo de esta demo; 8107 es el puerto previsto para su futura integración en el entorno común. El adaptador demo no se comunica con el servicio de Reservas incluido en el monorepo.
+El servicio mantiene Java 21 y un POM propio; el reactor raíz requiere JDK 21 e incluye rentals entre sus trece módulos. La demo independiente escucha en 8082; el perfil rentals-demo del Compose común la incorpora en 8107. En ambos casos conserva el adaptador demo, que todavía no se comunica con los servicios reales de Reservas y Flota.
 
 ## Ejecutar sin Docker
 
@@ -207,7 +207,7 @@ El cuerpo del error incluye `detail` y `correlationId`. Los comandos de prueba s
 
 ## Relación con la arquitectura objetivo
 
-El [registro ADR](../../docs/adr/README.md) conserva ADR-01, ADR-02 y ADR-17 como aceptados y los demás ADR entre ADR-03 y ADR-18 como propuestas y ADR-19 como principio aprobado. La guía describe la implementación actual. La federación OIDC, coordinación distribuida, adopción completa de puertos y adaptadores y portabilidad requieren iteraciones y pruebas. ADR-20 y ADR-21 documentan decisiones específicas de Viajes.
+El [registro ADR](../../docs/adr/README.md) conserva los estados y fuentes canónicas de las decisiones. ADR-06 está aceptado para infraestructura Docker/AWS; Terraform y su verificación siguen pendientes y los otros ADR propuestos no cambian de estado. La guía describe la implementación actual. La federación OIDC, coordinación distribuida, adopción completa de puertos y adaptadores y portabilidad requieren iteraciones y pruebas. ADR-20 y ADR-21 documentan decisiones específicas de Viajes.
 
 ## Dominio adoptado
 
