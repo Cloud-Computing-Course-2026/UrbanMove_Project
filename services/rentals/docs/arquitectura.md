@@ -63,15 +63,15 @@ Las pruebas de integración cubren ciclo de viaje, idempotencia, restricciones c
 
 | Pendiente | Motivo / siguiente decisión |
 | --- | --- |
-| Claims y liberaciones remotos | Acordar contratos, idempotencia por `rideId`, responsabilidades y recuperación; [ADR-08](../../../docs/adr/ADR-08-consistencia-y-transacciones-distribuidas.md) es una propuesta |
+| Asignaciones y liberaciones remotas | Implementar el traspaso de control conservando el UUID de operación de Flota. Vincular el viaje y verificar la recuperación. ADR-08 sigue propuesto. |
 | Autenticación y autorización | Resolver identidad del token y propiedad del viaje; actualmente se acepta `userId` del cliente |
-| Consumo de reservas y disponibilidad | Acordar quién actualiza cada estado y cómo evita dobles efectos por eventos repetidos |
-| Evolución de contratos | Acordar compatibilidad y migración de consumidores; hoy los eventos llevan `schemaVersion: 1` |
+| Consumo de reservas y disponibilidad | Aplicar ADR-14 y probar caducidad concurrente, compensación y acuses ambiguos. |
+| Evolución de contratos | Preservar el formato actual con `schemaVersion: 1` hasta validar la transición conforme a ADR-13. |
 | Escala y operación de outbox | Definir lotes/particiones, retención, alertas y tratamiento de fallos persistentes; no hay DLQ automática |
 | Despliegue fuera de la demo | Definir infraestructura, secretos y controles de acceso; Compose es local |
 
-Estos pendientes no son funcionalidades ni decisiones aceptadas. Deben resolverse y documentarse conforme se aborden, sin asumir que una transacción local abarca servicios remotos.
+El [registro ADR](../../../docs/adr/README.md) fija las decisiones vigentes. Los trabajos anteriores siguen pendientes de ejecución.
 
 ## Relación con la arquitectura objetivo
 
-El [registro ADR](../../../docs/adr/README.md) conserva los estados y fuentes canónicas de las decisiones. ADR-06 está aceptado para infraestructura Docker/AWS; Terraform y su verificación siguen pendientes y los otros ADR propuestos no cambian de estado. La guía describe la implementación actual. La federación OIDC, coordinación distribuida, adopción completa de puertos y adaptadores y portabilidad requieren iteraciones y pruebas. ADR-20 y ADR-21 documentan decisiones específicas de Viajes.
+ADR-20 y ADR-21 conservan la tarifa inicial y la organización de la demo. Aplicar [ADR-16](../../../docs/adr/ADR-16-arquitectura-hexagonal.md) de forma incremental, aislando las dependencias heredadas de Spring y JPA. [ADR-14](../../../docs/adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) define el ciclo objetivo y [ADR-13](../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) la evolución del contrato. Terraform y la portabilidad de ADR-06 y ADR-19 siguen pendientes de evidencia.

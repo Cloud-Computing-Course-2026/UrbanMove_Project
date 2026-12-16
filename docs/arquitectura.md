@@ -40,7 +40,7 @@ Los tres clientes previstos son usuarios, mantenimiento y dashboard. El ADR-01 e
 
 Esta es la descomposición adoptada. Las bases previas pueden migrarse conservando las fuentes según la guía de migración.
 
-## Diseño objetivo propuesto
+## Diseño objetivo y transición
 
 ~~~mermaid
 flowchart TB
@@ -55,15 +55,17 @@ flowchart TB
     LAKE --> MART["Marts y consultas"]
 ~~~
 
-Conforme al ADR-17, cada servicio posee sus datos y migraciones. Los demás acceden mediante APIs o eventos (ADR-17). REST y eventos se combinan según contratos y garantías (ADR-03). Las sagas coordinan operaciones distribuidas mediante transacciones locales, compensación y recuperación persistente (ADR-08). Outbox conserva cambio y evento en la misma transacción, con consumidores idempotentes.
+Los servicios mantienen los límites de datos de ADR-17. [ADR-13](adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) fija los contratos y [ADR-16](adr/ADR-16-arquitectura-hexagonal.md) la dirección de las dependencias. La combinación de REST y eventos de ADR-03 y las sagas con Outbox e Inbox de ADR-08 siguen propuestas.
 
-El ADR-14 propone estados explícitos. Flota asume la asignación del recurso según ADR-01 y la tabla de propiedad. Reservas y Alquileres deben integrar esa autoridad con contratos y recuperación persistente. El ADR-15 propone retenciones y liquidación del monedero. Viajes conserva la tarifa al iniciar y calcula coste preliminar conforme al ADR-20.
+[ADR-14](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) fija la exclusión en Flota, el control del vencimiento en Reservas y la apertura y cierre en Viajes. La [guía de estados](estados.md) explica la migración. La liquidación de ADR-15 sigue propuesta. Viajes conserva la tarifa de ADR-20.
 
 ### Límites del piloto
 
-[Estaciones](../services/stations/README.md) es el caso propuesto para comprobar la portabilidad de una escritura y su evento. Gestiona ubicación fija, capacidad y estado operativo. Puede proyectar recuentos de Flota, que conserva la autoridad exclusiva para asignar vehículos. Administración solicita los cambios mediante la API del propietario.
+[Flota](../services/fleet/README.md#criterios-de-cierre-de-flota) es el [primer piloto de portabilidad](plan-implementacion.md#piloto-de-flota). La prueba sigue una asignación desde la petición autorizada hasta el efecto persistido en un consumidor, incluida la recuperación ante fallos. El núcleo se verifica antes de integrar los demás dominios.
 
-Se propone mantener reglas y casos de uso en Java independiente de Spring. La configuración de Spring conecta los puertos con HTTP, JDBC, mensajería, seguridad y SDK externos. Una caché de lectura como Valkey solo se evaluará si las mediciones lo justifican y se verifica la consulta a PostgreSQL durante una caída.
+[Estaciones](../services/stations/README.md) será el segundo caso. Gestiona ubicación fija, capacidad y estado operativo. Puede proyectar recuentos de Flota, que conserva la autoridad exclusiva para asignar vehículos. Administración solicita los cambios mediante la API del propietario.
+
+Las reglas y casos de uso deben ser independientes de Spring. En [Flota](../services/fleet/README.md#arquitectura-y-pruebas-del-núcleo), el dominio decide las transiciones y la aplicación coordina las operaciones mediante un puerto de persistencia. La configuración de Spring conecta los puertos con HTTP, JDBC, mensajería, seguridad y SDK externos. Una caché de lectura como Valkey solo se evaluará si las mediciones lo justifican y se verifica la consulta a PostgreSQL durante una caída.
 
 ## Estado observado
 
@@ -93,6 +95,6 @@ El [modelo híbrido del ADR-06](adr/ADR-06-infraestructura-como-codigo-modular.m
 
 ADR-02 adopta persistencia políglota y tres marts. Las alternativas no seleccionadas por ADR-06 siguen requiriendo decisión y pruebas. Las capas y marts se detallan en [analítica](analitica.md). MinIO sigue como alternativa; LocalStack es el emulador local seleccionado e implementado. El transporte implementado es RabbitMQ y la selección inicial AWS es Amazon MQ para RabbitMQ; EventBridge/SQS conserva su condición de alternativa del ADR-03.
 
-Los [eventos](eventos.md) y [estados](estados.md) documentan contratos actuales y modelos propuestos. CloudEvents, OIDC, MQTT, OpenTelemetry, descubrimiento y recuperación se introducirán conforme a ADR-05, 10, 11, 12, 13 y 18.
+Los [eventos](eventos.md) requieren una migración compatible a CloudEvents para los nuevos contratos según ADR-13. OIDC, MQTT, instrumentación, descubrimiento y recuperación conservan el alcance y estado de sus respectivos ADR.
 
 La [guía de pruebas](pruebas-y-demostracion.md) recoge escenarios de aceptación. Esta revisión contrasta documentación con código. Las pruebas de portabilidad, sagas, restauración y flujos completos requieren ejecución y evidencias propias.

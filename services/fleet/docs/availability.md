@@ -6,8 +6,8 @@ Responsabilidad prevista en el catálogo actual. El diseño objetivo y la migrac
 
 - **Puerto de desarrollo**: 8104
 - **Base de datos**: `urbanmove_availability` (PostgreSQL)
-- **Responsabilidad**: Máquina de estados operativa en tiempo real de los recursos y su ubicación/zona actual. Su responsabilidad se consolida en Flota conforme a ADR-01. La coordinación con Reservas y Alquileres requiere implementar contratos y recuperación según ADR-08 y ADR-14.
+- **Responsabilidad actual**. Flota controla la asignación y la disponibilidad operativa. Geolocalización gestiona la posición y las zonas. ADR-14 fija los ciclos de movilidad. La saga de ADR-08 sigue propuesta.
 
 ## Dominio adoptado
 
-Esta carpeta se integra en **Flota** conforme al ADR-01. Los nombres, puertos y comandos anteriores describen la implementación existente. La [tabla de propiedad](../../../docs/propiedad-datos.md) guía la migración de responsabilidades y datos al catálogo de 13 dominios.
+Esta ficha histórica se conserva para trazabilidad. La [tabla de propiedad](../../../docs/propiedad-datos.md) indica los límites vigentes.

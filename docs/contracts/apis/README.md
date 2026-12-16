@@ -5,7 +5,8 @@ Los contratos actuales se mantienen junto al servicio propietario.
 | Servicio | Fuente |
 | --- | --- |
 | Identidad | [OpenAPI](../../../services/users/src/main/resources/static/openapi.yaml) |
+| Flota | [OpenAPI](../../../services/fleet/src/main/resources/static/openapi.yaml) para las cinco operaciones actuales. [Ampliaciones pendientes](../../../services/fleet/docs/especificacion.md) |
 | Viajes | [OpenAPI](../../../services/rentals/src/main/resources/static/openapi.yaml) |
 | Reservas | [Controlador esqueleto](../../../services/reservations/src/main/java/com/urbanmove/reservations/infrastructure/controller/ReservationController.java), con respuestas 501 |
 
-ADR-13 propone contratos abiertos, versionados y comprobados en CI. Los contratos de nuevos servicios se incorporarán conforme se implementen. El catálogo de dominios se consulta en la [arquitectura](../../arquitectura.md).
+[ADR-13](../../adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) exige definir el contrato antes de implementar y comprobar su compatibilidad en CI. Este índice enlaza las fuentes vigentes. Los controles automáticos completos siguen pendientes.

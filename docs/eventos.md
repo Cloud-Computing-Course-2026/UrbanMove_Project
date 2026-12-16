@@ -1,6 +1,6 @@
 # Eventos y contratos
 
-ADR-03 y ADR-13 proponen APIs y eventos con contratos abiertos, versionado semántico, JSON Schema y CloudEvents. La adopción de un sobre común requiere migración compatible de productores y consumidores. Véase el [registro ADR](adr/README.md).
+[ADR-13](adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) exige contratos abiertos y versionados. Los nuevos eventos usan CloudEvents 1.0, AsyncAPI y JSON Schema. Conservar los formatos existentes mediante traducción compatible durante la transición. La estrategia de comunicación de ADR-03 y la recuperación distribuida de ADR-08 siguen propuestas.
 
 ## Entrega fiable propuesta
 
@@ -21,16 +21,19 @@ El catálogo previo usaba nombres snake_case. Estos formatos requieren traducci�
 Entrega, orden, reintentos, retención y deduplicación se especificarán por canal. Cada consumidor tendrá suscripción propia. SQS requiere topología de distribución si varios consumidores deben recibir el mismo evento. CloudEvents y la intercambiabilidad de transportes siguen pendientes de verificación.
 
 ## Catálogo funcional previsto
+
+Para Flota se detallan el [sobre, los tipos y la recuperación](../services/fleet/docs/especificacion.md#eventos-y-recuperación). Mantenimiento solicita la intervención y Flota publica el cambio efectivo de disponibilidad. Una liberación con retirada pendiente se comunica como un único `VehicleReleased` con estado `WITHDRAWN`. La confirmación de reserva corresponde a Reservas y se distingue de la asignación del activo.
+
 1. `UserRegistered`: Alta de usuario y creación de perfil.
-2. `VehiclePurchased`: Incorporación de nuevo vehículo (acquisitions).
+2. `VehiclePurchased` incorpora un activo de un lote de compra (Flota).
 3. `VehicleReserved`: Creación de reserva sobre recurso disponible (reservations).
 4. `ReservationCancelled`: Cancelación voluntaria por el usuario (reservations).
 5. `ReservationExpired`: Reserva liberada automáticamente por timeout (reservations).
 6. `RideStarted`: Inicio de viaje (rides).
 7. `RideFinished`: Fin de trayecto y cálculo de coste (rides).
 8. `VehicleBatteryLow`: Alerta de batería baja (<20%) (telemetry).
-9. `VehicleWithdrawnForMaintenance`: Recurso retirado a taller (maintenance).
-10. `VehicleReturnedToService`: Recurso devuelto a la calle en estado AVAILABLE (maintenance).
+9. `VehicleWithdrawnForMaintenance` registra una retirada inmediata (Flota).
+10. `VehicleReturnedToService` confirma la reincorporación autorizada (Flota).
 11. `DemandHotspotDetected`: Alerta de sobredemanda en una zona (analytics).
-12. `RelocationOrderCreated`: Orden de traslado creada (relocations).
-13. `RelocationOrderCompleted`: Traslado de vehículos finalizado (relocations).
+12. `RelocationOrderCreated` comunica una orden de traslado (Flota).
+13. `RelocationOrderCompleted` comunica el cierre del traslado (Flota).

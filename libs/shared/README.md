@@ -1,6 +1,6 @@
 # Módulo Compartido (`shared`)
 
-Componentes compartidos previstos para los microservicios Java. ADR-13 propone contratos abiertos y versionados. La unificación debe preservar compatibilidad con los formatos de cada productor. Consultar [eventos](../../docs/eventos.md).
+Componentes compartidos previstos para los microservicios Java. ADR-13 exige contratos abiertos y versionados. La unificación debe preservar compatibilidad con los formatos de cada productor. Consultar [eventos](../../docs/eventos.md).
 
 Responsabilidades previstas
 
