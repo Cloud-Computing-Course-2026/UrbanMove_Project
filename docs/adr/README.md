@@ -1,6 +1,6 @@
 # Registro de decisiones arquitectónicas de UrbanMove
 
-Cada fichero ADR es la fuente de su decisión. Este índice reúne los ADR-01 a ADR-21 y sus estados. ADR-01, ADR-02, ADR-06 y ADR-17 están aceptados; ADR-03 a ADR-05, ADR-07 a ADR-16 y ADR-18 siguen propuestos y ADR-19 está aprobado.
+Cada fichero ADR es la fuente de su decisión. El registro reúne 21 decisiones. Están aceptados ADR-01, ADR-02, ADR-06, ADR-13, ADR-14, ADR-16, ADR-17, ADR-20 y ADR-21. ADR-19 está aprobado. Siguen propuestos ADR-03 a ADR-05, ADR-07 a ADR-12, ADR-15 y ADR-18.
 
 Los ADR-20 y ADR-21 conservan decisiones específicas de Viajes adicionales a las decisiones ADR-01 a ADR-19. La reorganización documental se realizó el 14 de diciembre de 2026.
 
@@ -22,10 +22,10 @@ El 15 de diciembre de 2026 se acepta ADR-06 para Docker local y AWS, con ECS Far
 | [ADR-10](ADR-10-autenticacion-y-autorizacion-federadas.md) | Autenticación y autorización federadas | Propuesto, pendiente de ratificación |
 | [ADR-11](ADR-11-integracion-iot-y-simulacion-de-vehiculos.md) | Integración IoT y simulación de vehículos | Propuesto, pendiente de ratificación |
 | [ADR-12](ADR-12-alta-disponibilidad-y-recuperacion-ante-desastres.md) | Alta disponibilidad y recuperación ante desastres | Propuesto, pendiente de ratificación |
-| [ADR-13](ADR-13-versionado-de-apis-y-contratos-abiertos.md) | Versionado de APIs y contratos abiertos | Propuesto, pendiente de ratificación |
-| [ADR-14](ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) | Ciclo de vida de reservas y alquileres | Propuesto, pendiente de ratificación |
+| [ADR-13](ADR-13-versionado-de-apis-y-contratos-abiertos.md) | Versionado de APIs y contratos abiertos | Aceptado el 16 de diciembre de 2026. Implantación y verificación pendientes |
+| [ADR-14](ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) | Ciclo de vida de reservas y alquileres | Aceptado el 16 de diciembre de 2026. Implantación y verificación pendientes |
 | [ADR-15](ADR-15-monedero-con-retencion-y-liquidacion.md) | Monedero con retención y liquidación | Propuesto, pendiente de ratificación |
-| [ADR-16](ADR-16-arquitectura-hexagonal.md) | Arquitectura hexagonal | Propuesto, pendiente de ratificación |
+| [ADR-16](ADR-16-arquitectura-hexagonal.md) | Arquitectura hexagonal | Aceptado el 16 de diciembre de 2026. Implantación y verificación pendientes |
 | [ADR-17](ADR-17-propiedad-y-aislamiento-de-datos.md) | Propiedad y aislamiento de datos | Aceptado, implementación y verificación pendientes |
 | [ADR-18](ADR-18-descubrimiento-y-comunicacion-interna-portable.md) | Descubrimiento y comunicación interna portable | Propuesto, pendiente de ratificación |
 | [ADR-19](ADR-19-independencia-del-proveedor-cloud.md) | Independencia del proveedor cloud | Aprobado |
@@ -39,6 +39,8 @@ Se adoptan los 13 dominios del ADR-01, persistencia políglota y tres marts del 
 
 ADR-06 adopta módulos Terraform por destino y configuraciones local, aws-dev y aws-prod. El inventario de recursos, los límites de propiedad y los criterios de aceptación permanecen en su fichero canónico. El [plan de implementación](../plan-implementacion.md) secuencia las entregas y sus dependencias.
 
+El 16 de diciembre de 2026 se aceptan [ADR-13](ADR-13-versionado-de-apis-y-contratos-abiertos.md) para contratos y evolución compatible, [ADR-14](ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) para exclusión y ciclos de movilidad y [ADR-16](ADR-16-arquitectura-hexagonal.md) para límites de dominio, aplicación y adaptadores. La [evidencia exigida](../pruebas-y-demostracion.md#verificación-de-contratos-estados-y-dependencias) se recogerá por incremento. La aceptación de estas decisiones no ratifica la estrategia de sagas, los permisos concretos ni los contratos de servicio aún propuestos.
+
 ## Mantenimiento
 
 El registro canónico contiene un único fichero por identificador ADR. Las guías y notas técnicas enlazan esa fuente. Las notas específicas de servicios describen la implementación y se mantienen vinculadas a las decisiones comunes.
@@ -51,4 +53,4 @@ Asignar el siguiente número libre a cada nueva decisión. Registrar contexto, e
 - [Matriz de sustitución tecnológica](../despliegue.md#matriz-de-sustitución-tecnológica).
 - [Entornos y comprobaciones de portabilidad](../pruebas-y-demostracion.md#entornos-de-referencia-para-validar-portabilidad).
 
-Siguen propuestos ADR-03 a ADR-05, ADR-07 a ADR-16 y ADR-18. Su ratificación comprende contratos, patrones distribuidos, seguridad, observabilidad, CI/CD, objetivos RTO/RPO y reglas detalladas de movilidad y monedero. Las selecciones de infraestructura de ADR-06 no ratifican esas propuestas completas. Los productos alternativos de ADR-01/02 que ADR-06 no selecciona requieren decisión y verificación al implementar sus adaptadores.
+La tabla de decisiones identifica las propuestas que quedan por ratificar. La adopción del diseño y la evidencia de ejecución se registran por separado.

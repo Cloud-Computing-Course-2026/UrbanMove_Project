@@ -1,6 +1,6 @@
 # Pruebas y demostración
 
-Escenarios de aceptación y verificación derivados del [registro ADR](adr/README.md). Cada ejecución debe indicar revisión, entorno, datos, resultado y evidencia. ADR-01/02/17 fijan dominios, persistencia y marts; ADR-06, aceptado el 15 de diciembre de 2026, fija infraestructura Docker/AWS. Los escenarios verifican su implementación pendiente; los otros criterios propuestos conservan el estado indicado en el registro.
+Escenarios de aceptación derivados del [registro ADR](adr/README.md). Cada ejecución debe indicar revisión, entorno, datos, resultado y evidencia. El estado de una decisión se registra por separado del resultado de sus pruebas.
 
 | Escenario | Comprobación | ADR |
 | --- | --- | --- |
@@ -35,6 +35,36 @@ Keycloak, Cognito, Mosquitto, AWS IoT Core y otros productos de los ADR propuest
 
 Los [criterios INF-01 a INF-12](adr/ADR-06-infraestructura-como-codigo-modular.md#criterios-de-aceptación-y-evidencia-pendiente) están pendientes y se enlazan desde las entregas del [plan](plan-implementacion.md). Registrar por entorno las versiones, imágenes, casos ejecutados, fallos y dependencias bloqueantes. Las pruebas de mensajería, notificaciones, recuperación y flujos completos requieren funcionalidades disponibles; no se acreditan con health checks o un despliegue vacío. Las evidencias históricas siguientes conservan su alcance y no acreditan Terraform o AWS.
 
+## Verificación de contratos, estados y dependencias
+
+Decisiones aceptadas el 16 de diciembre de 2026. La tabla define la evidencia exigida por incremento. La [verificación local de Flota](#verificación-de-la-primera-entrega-de-flota) cubre el núcleo actual. Quedan pendientes los demás servicios y la validación completa en CI.
+
+| Entrega | Control | Evidencia mínima |
+| --- | --- | --- |
+| E1 y cada cambio de interfaz | [ADR-13](adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) | Un ejemplo compatible pasa y una ruptura deliberada en la misma versión mayor falla. Comprobar HTTP, eventos, identidad en traducciones y comportamiento de consumidores antiguos. |
+| E1 y cada cambio del núcleo | [ADR-16](adr/ADR-16-arquitectura-hexagonal.md) | ArchUnit o control equivalente detecta una dependencia prohibida introducida en un caso de prueba. Los casos de uso funcionan sin Spring ni infraestructura. Repetir con adaptadores reales y registrar excepciones heredadas. |
+| F05 y E3 | [ADR-14](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) | Ejecutar la batería de Flota y, después, las carreras de reserva e inicio con reloj controlado. Interrumpir la transferencia de control y reiniciar. Verificar que la expiración y liberación tardías no afectan al viaje. Simular falta de acuse de apertura y cierre. |
+
+El éxito de la PR #21 precede a estos controles. Solo sirve como línea base de regresión.
+
+## Piloto de Flota
+
+Para cerrar el núcleo en Compose, ejecutar los casos 1 a 4 con dos procesos o réplicas y un cliente que pueda dirigir peticiones a ambos. La comprobación del balanceador gestionado, el emisor del otro entorno y la infraestructura del caso 5 corresponden a la comparación de portabilidad.
+
+Batería pendiente para el [primer piloto](plan-implementacion.md#piloto-de-flota). Ejecutar los mismos casos [F01–F08](../services/fleet/README.md#núcleo-funcional) con datos equivalentes en Docker local y aws-dev. Mantener el digest OCI, la arquitectura de CPU y las capas de dominio y aplicación. Externalizar endpoints, credenciales y configuración. Usar cuentas y datos de prueba aislados.
+
+1. **Preparación.** Aplicar las migraciones a una base limpia y a una copia V1 con una asignación activa. Verificar integridad y permisos. Probar que otro servicio no puede acceder a la base. Validar contratos y aislamiento del núcleo en CI.
+2. **Inventario y permisos.** Registrar bicicleta y patinete, comprobar filtros y paginación, editar con versiones concurrentes y probar retirada, reincorporación y baja. Repetir con permisos insuficientes y token de otro entorno. Comparar códigos HTTP, versiones, historial y ausencia de efectos ante rechazo. Comprobar los [permisos de Flota](../services/fleet/docs/especificacion.md#permisos-propuestos) por separado. Tras editar, cambiar de nuevo el activo y reenviar la primera edición. Verificar respuesta original, 409 con contenido diferente y 412 con otra clave sobre versión antigua. Revocar el permiso y exigir 403 incluso al repetir la petición original.
+3. **Exclusión y recuperación.** Partir de un vehículo disponible en versión 0. Enviar dos asignaciones distintas a través de dos réplicas. Verificar un 201, un 409 y una sola asignación activa en versión 1. Perder la respuesta ganadora y retirar una réplica. Consultar y repetir por identificador a través del balanceador. Liberar dos veces, comprobar versión 2 y demostrar que una liberación tardía no modifica la siguiente asignación.
+4. **Entrega fiable.** Inyectar un fallo antes de confirmar la transacción y verificar rollback completo. Detener el broker, confirmar un cambio y reiniciar el publicador. Recuperar la entrega, duplicarla y parar el consumidor tras persistir antes del acuse. Exigir un único efecto y el identificador original. Probar desorden, mensaje inválido, DLQ y reproceso según la [guía de eventos](eventos.md#entrega-fiable-propuesta).
+5. **Operación.** Comprobar TLS, balanceo, retirada y reincorporación de réplicas, correlación entre petición y consumo y alarmas. Restaurar en PostgreSQL vacío, reconciliar activos, versiones, asignaciones, historial y eventos pendientes. Medir recuperación y repetir una operación anterior. Verificar que el siguiente plan Terraform no propone cambios inesperados.
+
+**Caso adicional de F05, incluido en las pruebas locales y de ambos destinos.** Asignar un vehículo y registrar una orden de retirada mientras sigue asignado. Esperar 202 y comprobar que el reintento no avanza versión. Tras confirmar la orden pendiente, competir por liberar y reasignar. Debe quedar `WITHDRAWN`, sin asignación activa ni evento intermedio de disponibilidad. Verificar que la orden anterior no permite reincorporar el vehículo tras una nueva retirada. Probar también el orden inverso de confirmación según las [transiciones de Flota](estados.md#transiciones-de-flota).
+
+Registrar por caso revisión, digest, entorno, fecha, resultado esperado y observado, omisiones y enlace a evidencia sin secretos. Comparar estados y efectos de negocio excluyendo metadatos de transporte. Un caso fallido, bloqueado u omitido en cualquiera de los dos entornos mantiene abierto el piloto. Repetir para F09–F11 al ampliar el servicio.
+
+Esta evidencia contribuye a INF-01–06 e INF-08–12 solo en lo aplicable a Flota. El [ADR-06](adr/ADR-06-infraestructura-como-codigo-modular.md#criterios-de-aceptación-y-evidencia-pendiente) conserva las comprobaciones globales de los demás servicios, funciones, correo y almacenes.
+
 ## Piloto de Estaciones
 
 **Antecedente externo.** El informe de UrbanMove_Estaciones_0.1.0.zip describe compilación con javac, arranque y pruebas HTTP con H2, dos pruebas JUnit/ArchUnit, Outbox y AsyncAPI. Declara inicialización y formato de Terraform con validación bloqueada por sockets Unix. Docker con PostgreSQL y CI quedaron sin ejecutar y AWS era parcial. El paquete no está en esta copia. Estos resultados no acreditan el [módulo actual](../services/stations/README.md).
@@ -67,7 +97,7 @@ Registrar evidencia antes de marcar una comprobación como superada.
 - [ ] Terraform reproduce la infraestructura.
 - [ ] Las pruebas de aceptación funcionan en local y AWS.
 - [ ] Los microservicios se despliegan independientemente.
-- [ ] ArchUnit valida las reglas de dependencia.
+- [ ] ArchUnit valida las reglas de dependencia en todos los servicios Java. Flota cuenta con verificación local para su núcleo actual.
 
 ## Verificación de la reorganización del 14 de diciembre de 2026
 
@@ -85,6 +115,10 @@ Durante la integración se corrigieron los scripts Linux con finales LF, la incl
 La imagen de producción de Analítica se construyó desde POM y fuentes, sin usar target del host. En el consumidor real, un evento con importe inválido se envió a la DLQ y el siguiente evento válido actualizó el mart.
 
 ## Verificación de la primera entrega de Flota
+
+**Adaptación local al ADR-16, 16 de diciembre de 2026.** Sobre la base `4213b6d`, las diez pruebas de integración pasaron antes y después de separar el núcleo de JDBC. Con JDK 21 y PostgreSQL 17 Alpine en contenedor desechable, la [verificación limpia del módulo](../services/fleet/README.md#pruebas-con-postgresql-real) completó 26 pruebas sin fallos, errores ni omisiones. Seis cubren dominio, seis aplicación y cuatro arquitectura, incluido un control negativo con JDBC. Este resultado corresponde al módulo de Flota en local. La CI de esta revisión y la portabilidad AWS siguen pendientes.
+
+La [PR #21](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/pull/21) se integró el 16 de diciembre de 2026 mediante `4213b6d`. En la revisión `7b801f2` pasaron [Fleet CI](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/49851471877) con diez pruebas de PostgreSQL sin omisiones, [Domains](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/49851471742), [Identity CI](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/49851471696) y [Rides CI](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/49851471947) tras reintentar la descarga de Maven. Es la referencia de regresión para E0. La comparación Docker/AWS sigue pendiente.
 
 El 14 de diciembre de 2026 se ejecutaron las diez pruebas de integración de Flota con PostgreSQL 17 desechable: todas pasaron sin omisiones. Cubren contratos HTTP, asignaciones concurrentes, reintentos idénticos y contradictorios, liberación concurrente, liberaciones antiguas y rollback al fallar escrituras de asignación o liberación. El reactor de los 13 módulos completó verify con 92 pruebas superadas y cinco pruebas condicionales existentes omitidas.
 

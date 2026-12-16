@@ -4,6 +4,8 @@ Monorepo de 13 dominios conforme al [registro ADR](docs/adr/README.md), con Java
 
 El [ADR-06](docs/adr/ADR-06-infraestructura-como-codigo-modular.md), aceptado el 15 de diciembre de 2026, define la infraestructura Terraform para Docker local y AWS. El diseño combina ECS Fargate para cargas permanentes y AWS Lambda para tres funciones puntuales. Su implementación y verificación siguen pendientes; los comandos de este README utilizan Compose. El [plan de implementación](docs/plan-implementacion.md) organiza las entregas y sus dependencias.
 
+El diseño adoptado incluye [ADR-13](docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) sobre contratos, [ADR-14](docs/adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) sobre movilidad y [ADR-16](docs/adr/ADR-16-arquitectura-hexagonal.md) sobre arquitectura hexagonal. [Flota](services/fleet/docs/especificacion.md) es el primer piloto previsto para verificar estas decisiones.
+
 ## Dominios
 
 ~~~text

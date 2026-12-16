@@ -1,6 +1,6 @@
 # Contenedores del dominio de Reservas
 
-Vista objetivo propuesta por ADR-03, ADR-08, ADR-14, ADR-17 y ADR-19 del [registro](../adr/README.md). El controlador actual responde 501. Las relaciones de persistencia y publicación requieren implementación.
+La vista aplica ADR-14, ADR-17 y ADR-19. ADR-03 y ADR-08 siguen propuestos en el [registro](../adr/README.md). El controlador responde 501. Persistencia operativa, coordinación y publicación siguen pendientes.
 
 ~~~mermaid
 C4Container

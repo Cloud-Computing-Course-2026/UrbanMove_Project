@@ -8,6 +8,8 @@ Compose activa `stations-service` con el perfil `domains` y publica el puerto 81
 
 ## Piloto propuesto
 
+Segundo caso de portabilidad tras el [piloto de Flota](../../docs/plan-implementacion.md#piloto-de-flota).
+
 Un administrador cambia la capacidad, un usuario consulta el resultado y un consumidor de prueba actualiza su proyección. Conservar los UUID y V1. Añadir estado operativo y versión mediante migración incremental. V1 admite capacidad cero, por lo que habrá que revisar los registros existentes antes de endurecer la restricción. Mantener la ocupación entre cero y la capacidad.
 
 | Contrato por acordar | Comportamiento esperado |

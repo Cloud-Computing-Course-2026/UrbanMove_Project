@@ -1,16 +1,26 @@
 # Estados del recurso, reservas y viajes
 
-ADR-14 propone máquinas de estados explícitas y asignación con propietario autoritativo. Sus estados orientativos requieren ratificación. La tabla siguiente conserva el catálogo de recursos previsto por el repositorio. La disponibilidad distribuida sigue pendiente de integración. Véase el [registro ADR](adr/README.md).
+La fuente de las transiciones, estados terminales e invariantes es [ADR-14](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md). Esta guía describe la diferencia con el código actual y cómo interpretar el catálogo funcional anterior.
+
+## Transiciones de Flota
+
+Hoy Flota expone `AVAILABLE` y `ASSIGNED` para el vehículo y `ACTIVE` y `RELEASED` para la asignación. La [tabla de transiciones aceptada](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md#flota) añade la retirada inmediata o diferida, reincorporación y baja. El adaptador actual siempre libera a `AVAILABLE`. Debe actualizarse antes de activar la retirada pendiente.
+
+Si la liberación se confirma primero y la orden de retirada pierde la carrera por versión, volver a leer el estado y aplicar la orden sobre la versión vigente. Si la orden se confirmó primero, comprobar en la misma transacción de liberación que no se genera disponibilidad intermedia.
+
+La retirada requiere una orden de Mantenimiento. El cierre de una intervención y la reincorporación requieren la misma referencia vigente. La baja de un vehículo retirado exige confirmar el cierre técnico sin reincorporarlo. Los reintentos se rigen por la [especificación de Flota](../services/fleet/docs/especificacion.md#concurrencia-y-reintentos).
 
 ## Catálogo de recursos
 
+El catálogo siguiente orienta la integración futura. Las fases de reserva y viaje, las señales de batería y el progreso de taller proceden de sus respectivos dominios. No se presupone que sustituyan a `ASSIGNED` ni que todo el catálogo esté implementado en la API de Flota.
+
 | Estado | Significado | Transición disparada por |
 | :--- | :--- | :--- |
-| `AVAILABLE` | Se puede reservar o usar | Devolución de viaje, cancelación/expiración o fin de mantenimiento |
+| `AVAILABLE` | Recurso asignable | Alta, reincorporación o liberación sin retirada pendiente |
 | `RESERVED` | Bloqueado temporalmente por reserva | `VehicleReserved` |
 | `IN_USE` | Viaje activo en curso | `RideStarted` |
 | `LOW_BATTERY` | Batería baja (<20%) pendiente de retirada | `VehicleBatteryLow` |
-| `WITHDRAWN` | Retirado temporalmente de la vía pública | `VehicleWithdrawnForMaintenance` |
+| `WITHDRAWN` | Retirado temporalmente | Retirada inmediata o liberación con orden de retirada pendiente |
 | `CHARGING` | En proceso de recarga eléctrica | Orden de recarga en taller |
 | `REPAIRING` | En reparación de avería mecánica | Orden de reparación |
 | `READY_FOR_SERVICE` | Revisión técnica superada, listo para calle | Fin de intervención en taller |
@@ -18,8 +28,8 @@ ADR-14 propone máquinas de estados explícitas y asignación con propietario au
 
 ## Reservas y viajes
 
-El SQL de Reservas usa PENDING, CONFIRMED, CANCELLED y EXPIRED. Su controlador actual devuelve 501 y debe implementar las transiciones. ADR-14 propone Pendiente, Confirmada, Consumida, Cancelada y Caducada. Acordar equivalencias y el consumo de la reserva antes de cambiar contratos.
+El SQL de Reservas usa PENDING, CONFIRMED, CANCELLED y EXPIRED. Los índices parciales de usuario y recurso solo cubren PENDING. El controlador devuelve 501. Antes de activar la [máquina de Reservas](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md#reservas), reconciliar duplicados y ampliar la protección a CONFIRMED y STARTING. Conservar la clave interna numérica y su correspondencia con el UUID público.
 
-La demo de Viajes usa IN_PROGRESS y FINISHED en su contrato. ADR-14 propone además fases de inicio, finalización y fallo para la coordinación distribuida. Su introducción requiere migración de estado, recuperación y pruebas.
+La demo de Viajes expone IN_PROGRESS y FINISHED. Introducir STARTING, FINISHING y FAILED en la integración remota según la [máquina de Viajes](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md#viajes). Validar la transición de los consumidores conforme a [ADR-13](adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) antes de ampliar el conjunto de estados expuestos.
 
 La tarifa se fija al inicio conforme al ADR-20. Los estados de retención y liquidación del ADR-15 pertenecen al dominio económico y requieren especificación propia.

@@ -7,7 +7,8 @@ Revisión documental del 16 de diciembre de 2026. El [registro ADR](adr/README.m
 | Documento | Contenido |
 | --- | --- |
 | [README raíz](../README.md) | Entrada al proyecto y arranque con Compose |
-| [Piloto de Estaciones](../services/stations/README.md) | Estado y contrato propuesto, [entregas](plan-implementacion.md#piloto-de-estaciones) y [pruebas](pruebas-y-demostracion.md#piloto-de-estaciones) |
+| [Flota](../services/fleet/README.md#criterios-de-cierre-de-flota) | [Especificación de fase 1](../services/fleet/docs/especificacion.md), criterios de cierre, [primer piloto de portabilidad](plan-implementacion.md#piloto-de-flota) y [pruebas](pruebas-y-demostracion.md#piloto-de-flota) |
+| [Estaciones, segundo piloto](../services/stations/README.md) | Estado y contrato propuesto, [entregas](plan-implementacion.md#piloto-de-estaciones) y [pruebas](pruebas-y-demostracion.md#piloto-de-estaciones) |
 | [README de Identidad](../services/users/README.md) | API, persistencia, sesiones y operación de Identidad |
 | [Persistencia de Identidad](../services/users/docs/persistencia-identidad.md) | Detalle técnico vinculado a los ADR comunes |
 | [README de Viajes](../services/rentals/README.md) | Ejecución, API, ejemplos, pruebas y operación |
@@ -46,4 +47,4 @@ La revisión inicial se realizó leyendo código, configuración, migraciones, c
 
 ## Referencia de diseño
 
-El registro ADR tiene prioridad para el diseño objetivo. ADR-01, ADR-02, ADR-06 y ADR-17 están aceptados; ADR-03 a ADR-05, ADR-07 a ADR-16 y ADR-18 siguen propuestos, ADR-19 está aprobado y ADR-20/21 conservan decisiones aceptadas de Viajes. La aceptación de ADR-06 no acredita que Terraform ni los recursos y adaptadores pendientes estén implementados. La arquitectura y las guías de datos, estados, eventos, seguridad, despliegue y verificación documentan la migración desde la implementación actual.
+El [registro ADR](adr/README.md) distingue decisiones y propuestas. Desde el 16 de diciembre de 2026 rigen [ADR-13](adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) para contratos, [ADR-14](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) para movilidad y [ADR-16](adr/ADR-16-arquitectura-hexagonal.md) para arquitectura hexagonal. Consultar el [plan](plan-implementacion.md) y las [pruebas](pruebas-y-demostracion.md#verificación-de-contratos-estados-y-dependencias) para separar el diseño aceptado de los resultados verificados.

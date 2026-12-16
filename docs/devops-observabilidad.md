@@ -6,6 +6,6 @@ Identidad y Viajes incorporan correlación, logs estructurados y métricas Actua
 
 Propagar contexto HTTP y asíncrono, observar latencia, errores, duplicados y antigüedad de outbox. Evitar credenciales y datos personales en logs. Los contratos actuales emplean nombres distintos para correlación y requieren traducción acordada.
 
-Los criterios propuestos relacionados incluyen detectar incompatibilidades de OpenAPI/AsyncAPI/JSON Schema, construir fuera de CI, desplegar la misma imagen y observar una operación en dos destinos mediante configuración de exportadores. Su verificación y el estado de cada decisión se consultan en el registro ADR.
+[ADR-13](adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) exige detectar automáticamente incompatibilidades en OpenAPI, AsyncAPI y JSON Schema. [ADR-16](adr/ADR-16-arquitectura-hexagonal.md) exige verificar las dependencias del núcleo. Incorporar controles negativos para probar ambos mecanismos. La [guía de verificación](pruebas-y-demostracion.md#verificación-de-contratos-estados-y-dependencias) identifica la evidencia pendiente. ADR-05 y ADR-07 siguen propuestos.
 
 El [plan](plan-implementacion.md) incorpora validaciones Terraform desde E1 y despliegues revisados por PR, con separación de estados, permisos y entornos y aprobación explícita para producción conforme al ADR-06. Los workflows actuales no acreditan un pipeline Terraform implementado. Los criterios INF-09 e INF-12 se verifican con evidencia propia; el arranque de colectores o la mera existencia del workflow no los da por superados.
