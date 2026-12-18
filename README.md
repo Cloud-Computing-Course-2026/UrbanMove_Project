@@ -28,7 +28,16 @@ services/
 El POM raíz agrega los 13 módulos. Compilar desde la raíz con JDK 21, manteniendo Java 17 como nivel de los módulos compatibles.
 
 ~~~powershell
-./services/users/mvnw.cmd -B -ntp verify
+./mvnw.cmd -B -ntp clean verify
+~~~
+
+En Linux y macOS se usa `./mvnw -B -ntp clean verify`. La CI utiliza el wrapper raíz con Maven 3.9.16. Los wrappers de cada servicio se mantienen para los flujos locales existentes.
+
+[Domains](.github/workflows/domains.yml) comprueba en paralelo el reactor Java, los marts de Python 3.12 y la configuración de Compose. El control `verify` exige que pasen los tres. Si falla la descarga de Maven, revisar el paso «Preparar Maven Wrapper». Solo se reintenta el arranque de Maven. Para reproducir las otras dos comprobaciones desde la raíz, ejecutar
+
+~~~sh
+python -m unittest discover -s lambdas/data_marts -v
+docker compose --profile domains --profile rentals-demo config --quiet
 ~~~
 
 Usuarios conserva /auth, /admin, los paquetes y contratos de Identidad. Alquileres conserva /rides, outbox, migraciones y tarifa de Viajes. Los artefactos identity y rides mantienen sus identificadores para compatibilidad.
