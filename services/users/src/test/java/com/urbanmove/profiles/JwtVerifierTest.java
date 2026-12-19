@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.urbanmove.profiles.model.AuthenticatedUser;
 import com.urbanmove.profiles.model.AuthenticationFailedException;
 import com.urbanmove.profiles.model.Role;
-import com.urbanmove.profiles.tasks.JwtVerifier;
+import com.urbanmove.profiles.io.JwtVerifier;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 

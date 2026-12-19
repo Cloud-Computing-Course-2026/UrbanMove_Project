@@ -1,8 +1,9 @@
-package com.urbanmove.identity.tasks;
+package com.urbanmove.identity.io;
 
 import com.urbanmove.identity.model.AuthenticatedUser;
 import com.urbanmove.identity.model.Role;
 import com.urbanmove.identity.model.UserCredential;
+import com.urbanmove.identity.tasks.ports.AccessTokens;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -16,8 +17,9 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
 
+/** Adaptador del puerto AccessTokens: firma y verifica JWT HS256 con jjwt. */
 @Component
-public class JwtManager {
+public class JwtManager implements AccessTokens {
     /** HS256 exige una clave de al menos 256 bits (32 bytes). */
     static final int MIN_SECRET_BYTES = 32;
 
@@ -43,10 +45,12 @@ public class JwtManager {
     }
 
     /** Vida del access token: corta, porque no se puede revocar (el logout solo invalida el refresh token). */
+    @Override
     public Duration accessTokenTtl() {
         return accessTokenTtl;
     }
 
+    @Override
     public String generateToken(UserCredential user) {
         Instant now = clock.instant();
         return Jwts.builder()
@@ -63,6 +67,7 @@ public class JwtManager {
      * Comprueba firma y expiración; lanza una excepción si el token no es válido
      * (también si el sub no es un UUID, p. ej. tokens antiguos que llevaban el email en sub).
      */
+    @Override
     public AuthenticatedUser validate(String token) {
         Claims claims = Jwts.parser()
                 .verifyWith(key)

@@ -1,5 +1,6 @@
 package com.urbanmove.identity.tasks;
 
+import com.urbanmove.identity.tasks.ports.AccessTokens;
 import com.urbanmove.identity.tasks.ports.UserRepository;
 import com.urbanmove.identity.tasks.ports.EventPublisher;
 import com.urbanmove.identity.model.AuthenticatedUser;
@@ -29,7 +30,7 @@ public class IdentityTask {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtManager jwtManager;
+    private final AccessTokens accessTokens;
     private final SessionTask sessionTask;
     private final EventPublisher eventPublisher;
     private final TransactionTemplate transactions;
@@ -38,13 +39,13 @@ public class IdentityTask {
     /** Hash con el que se compara cuando el email no existe, para que ambos casos tarden lo mismo (BCrypt es lento a propósito). */
     private final String dummyHash;
 
-    public IdentityTask(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtManager jwtManager,
+    public IdentityTask(UserRepository userRepository, PasswordEncoder passwordEncoder, AccessTokens accessTokens,
                         SessionTask sessionTask,
                         EventPublisher eventPublisher, TransactionTemplate transactions, Clock clock,
                         IdentityMetrics metrics) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
-        this.jwtManager = jwtManager;
+        this.accessTokens = accessTokens;
         this.sessionTask = sessionTask;
         this.eventPublisher = eventPublisher;
         this.transactions = transactions;
@@ -139,7 +140,7 @@ public class IdentityTask {
     /** @throws AuthenticationFailedException si el token está manipulado, caducado o mal formado (401) */
     public AuthenticatedUser verify(String token) {
         try {
-            return jwtManager.validate(token);
+            return accessTokens.validate(token);
         } catch (RuntimeException e) {
             // JwtException (firma, caducidad, formato) o IllegalArgumentException (sub no UUID, rol desconocido).
             throw new AuthenticationFailedException(INVALID_TOKEN);

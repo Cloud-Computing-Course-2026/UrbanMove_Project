@@ -1,6 +1,7 @@
 package com.urbanmove.identity.tasks;
 
 import com.urbanmove.identity.tasks.ports.RefreshTokenRepository;
+import com.urbanmove.identity.tasks.ports.AccessTokens;
 import com.urbanmove.identity.tasks.ports.UserRepository;
 import com.urbanmove.identity.model.AuthenticationFailedException;
 import com.urbanmove.identity.model.RefreshToken;
@@ -37,19 +38,19 @@ public class SessionTask {
 
     private final RefreshTokenRepository refreshTokens;
     private final UserRepository users;
-    private final JwtManager jwtManager;
+    private final AccessTokens accessTokens;
     private final TransactionTemplate transactions;
     private final Clock clock;
     private final IdentityMetrics metrics;
     private final Duration refreshTokenTtl;
     private final SecureRandom random = new SecureRandom();
 
-    public SessionTask(RefreshTokenRepository refreshTokens, UserRepository users, JwtManager jwtManager,
+    public SessionTask(RefreshTokenRepository refreshTokens, UserRepository users, AccessTokens accessTokens,
                        TransactionTemplate transactions, Clock clock, IdentityMetrics metrics,
                        @Value("${identity.tokens.refresh-ttl:P7D}") Duration refreshTokenTtl) {
         this.refreshTokens = refreshTokens;
         this.users = users;
-        this.jwtManager = jwtManager;
+        this.accessTokens = accessTokens;
         this.transactions = transactions;
         this.clock = clock;
         this.metrics = metrics;
@@ -62,7 +63,7 @@ public class SessionTask {
         Instant now = clock.instant();
         refreshTokens.save(new RefreshToken(UUID.randomUUID(), user.getId(), hash(rawToken),
                 now.plus(refreshTokenTtl), null, null));
-        return new Session(jwtManager.generateToken(user), rawToken, jwtManager.accessTokenTtl().toSeconds());
+        return new Session(accessTokens.generateToken(user), rawToken, accessTokens.accessTokenTtl().toSeconds());
     }
 
     /** @throws AuthenticationFailedException si el refresh token no existe, caducó o ya se usó (401) */

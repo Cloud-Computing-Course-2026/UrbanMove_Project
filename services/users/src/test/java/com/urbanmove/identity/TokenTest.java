@@ -10,7 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.urbanmove.identity.model.AuthenticatedUser;
 import com.urbanmove.identity.model.Role;
-import com.urbanmove.identity.tasks.JwtManager;
+import com.urbanmove.identity.io.JwtManager;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
