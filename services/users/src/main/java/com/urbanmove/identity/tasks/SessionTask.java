@@ -2,17 +2,17 @@ package com.urbanmove.identity.tasks;
 
 import com.urbanmove.identity.tasks.ports.RefreshTokenRepository;
 import com.urbanmove.identity.tasks.ports.AccessTokens;
+import com.urbanmove.identity.tasks.ports.AuthenticationMetrics;
 import com.urbanmove.identity.tasks.ports.RefreshTokenSecrets;
+import com.urbanmove.identity.tasks.ports.UnitOfWork;
 import com.urbanmove.identity.tasks.ports.UserRepository;
 import com.urbanmove.identity.model.AuthenticationFailedException;
 import com.urbanmove.identity.model.RefreshToken;
 import com.urbanmove.identity.model.RevocationReason;
 import com.urbanmove.identity.model.Session;
 import com.urbanmove.identity.model.UserCredential;
-import com.urbanmove.identity.observability.IdentityMetrics;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -32,20 +32,20 @@ public class SessionTask {
     private final RefreshTokenRepository refreshTokens;
     private final UserRepository users;
     private final AccessTokens accessTokens;
-    private final TransactionTemplate transactions;
+    private final UnitOfWork unitOfWork;
     private final Clock clock;
-    private final IdentityMetrics metrics;
+    private final AuthenticationMetrics metrics;
     private final Duration refreshTokenTtl;
     private final RefreshTokenSecrets secrets;
 
     public SessionTask(RefreshTokenRepository refreshTokens, UserRepository users, AccessTokens accessTokens,
-                       RefreshTokenSecrets secrets, TransactionTemplate transactions, Clock clock, IdentityMetrics metrics,
+                       RefreshTokenSecrets secrets, UnitOfWork unitOfWork, Clock clock, AuthenticationMetrics metrics,
                        @Value("${identity.tokens.refresh-ttl:P7D}") Duration refreshTokenTtl) {
         this.refreshTokens = refreshTokens;
         this.users = users;
         this.accessTokens = accessTokens;
         this.secrets = secrets;
-        this.transactions = transactions;
+        this.unitOfWork = unitOfWork;
         this.clock = clock;
         this.metrics = metrics;
         this.refreshTokenTtl = refreshTokenTtl;
@@ -63,7 +63,7 @@ public class SessionTask {
     /** @throws AuthenticationFailedException si el refresh token no existe, caducó o ya se usó (401) */
     public Session refresh(String rawToken) {
         // Dentro de una transacción para que la revocación por reutilización se confirme aunque luego se responda 401.
-        Optional<Session> session = transactions.execute(status -> rotate(rawToken));
+        Optional<Session> session = unitOfWork.call(() -> rotate(rawToken));
         if (session == null || session.isEmpty()) {
             throw new AuthenticationFailedException(INVALID_SESSION);
         }
