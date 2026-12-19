@@ -2,6 +2,7 @@ package com.urbanmove.identity.tasks;
 
 import com.urbanmove.identity.tasks.ports.RefreshTokenRepository;
 import com.urbanmove.identity.tasks.ports.AccessTokens;
+import com.urbanmove.identity.tasks.ports.RefreshTokenSecrets;
 import com.urbanmove.identity.tasks.ports.UserRepository;
 import com.urbanmove.identity.model.AuthenticationFailedException;
 import com.urbanmove.identity.model.RefreshToken;
@@ -13,15 +14,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,8 +28,6 @@ import java.util.UUID;
 @Service
 public class SessionTask {
     public static final String INVALID_SESSION = "Sesión inválida o caducada";
-    /** 256 bits aleatorios: imposible de adivinar, por eso basta SHA-256 (BCrypt no permitiría buscar por hash). */
-    private static final int REFRESH_TOKEN_BYTES = 32;
 
     private final RefreshTokenRepository refreshTokens;
     private final UserRepository users;
@@ -43,14 +36,15 @@ public class SessionTask {
     private final Clock clock;
     private final IdentityMetrics metrics;
     private final Duration refreshTokenTtl;
-    private final SecureRandom random = new SecureRandom();
+    private final RefreshTokenSecrets secrets;
 
     public SessionTask(RefreshTokenRepository refreshTokens, UserRepository users, AccessTokens accessTokens,
-                       TransactionTemplate transactions, Clock clock, IdentityMetrics metrics,
+                       RefreshTokenSecrets secrets, TransactionTemplate transactions, Clock clock, IdentityMetrics metrics,
                        @Value("${identity.tokens.refresh-ttl:P7D}") Duration refreshTokenTtl) {
         this.refreshTokens = refreshTokens;
         this.users = users;
         this.accessTokens = accessTokens;
+        this.secrets = secrets;
         this.transactions = transactions;
         this.clock = clock;
         this.metrics = metrics;
@@ -59,9 +53,9 @@ public class SessionTask {
 
     /** Abre una sesión nueva para un usuario ya autenticado. */
     public Session start(UserCredential user) {
-        String rawToken = newRawToken();
+        String rawToken = secrets.generate();
         Instant now = clock.instant();
-        refreshTokens.save(new RefreshToken(UUID.randomUUID(), user.getId(), hash(rawToken),
+        refreshTokens.save(new RefreshToken(UUID.randomUUID(), user.getId(), secrets.hash(rawToken),
                 now.plus(refreshTokenTtl), null, null));
         return new Session(accessTokens.generateToken(user), rawToken, accessTokens.accessTokenTtl().toSeconds());
     }
@@ -79,11 +73,11 @@ public class SessionTask {
 
     /** Cierra la sesión revocando su refresh token. Idempotente: un token desconocido no da error (no se revela nada). */
     public void logout(String rawToken) {
-        refreshTokens.revokeActiveByHash(hash(rawToken), clock.instant(), RevocationReason.LOGOUT);
+        refreshTokens.revokeActiveByHash(secrets.hash(rawToken), clock.instant(), RevocationReason.LOGOUT);
     }
 
     private Optional<Session> rotate(String rawToken) {
-        Optional<RefreshToken> stored = refreshTokens.findByHashForUpdate(hash(rawToken));
+        Optional<RefreshToken> stored = refreshTokens.findByHashForUpdate(secrets.hash(rawToken));
         if (stored.isEmpty()) {
             metrics.tokenRefresh("failure");
             return Optional.empty();
@@ -101,20 +95,5 @@ public class SessionTask {
         }
         refreshTokens.revoke(token.id(), now, RevocationReason.ROTATED);
         return users.findById(token.userId()).map(this::start);
-    }
-
-    private String newRawToken() {
-        byte[] bytes = new byte[REFRESH_TOKEN_BYTES];
-        random.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    static String hash(String rawToken) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 no disponible en la JVM", e);
-        }
     }
 }
