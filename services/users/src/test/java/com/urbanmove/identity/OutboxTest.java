@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.urbanmove.identity.io.EventPublisher;
+import com.urbanmove.identity.tasks.ports.EventPublisher;
 import com.urbanmove.identity.model.Role;
 import com.urbanmove.identity.model.UserAlreadyExistsException;
 import com.urbanmove.identity.tasks.IdentityTask;

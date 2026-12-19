@@ -2,7 +2,7 @@ package com.urbanmove.profiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.urbanmove.profiles.io.ProfileRepository;
+import com.urbanmove.profiles.tasks.ports.ProfileRepository;
 import com.urbanmove.profiles.io.events.UserRegisteredReader;
 import com.urbanmove.profiles.model.ProfileDetails;
 import com.urbanmove.profiles.model.UserProfile;

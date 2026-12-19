@@ -2,7 +2,7 @@ package com.urbanmove.identity.io.events;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.urbanmove.identity.io.EventPublisher;
+import com.urbanmove.identity.tasks.ports.EventPublisher;
 import com.urbanmove.identity.model.Role;
 import java.sql.Timestamp;
 import java.time.Clock;

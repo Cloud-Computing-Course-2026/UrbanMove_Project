@@ -1,4 +1,4 @@
-package com.urbanmove.profiles.io.events;
+package com.urbanmove.profiles.tasks.ports;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -6,6 +6,6 @@ import java.util.UUID;
 public interface ProcessedEventRepository {
     boolean exists(UUID eventId);
 
-    /** @throws org.springframework.dao.DuplicateKeyException si otro consumidor lo registró a la vez */
+    /** Falla (clave primaria duplicada) si otro consumidor lo registró a la vez: la transacción se deshace. */
     void record(UUID eventId, String eventType, Instant processedAt);
 }

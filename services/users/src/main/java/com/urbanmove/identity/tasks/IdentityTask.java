@@ -1,7 +1,7 @@
 package com.urbanmove.identity.tasks;
 
-import com.urbanmove.identity.io.UserRepository;
-import com.urbanmove.identity.io.EventPublisher;
+import com.urbanmove.identity.tasks.ports.UserRepository;
+import com.urbanmove.identity.tasks.ports.EventPublisher;
 import com.urbanmove.identity.model.AuthenticatedUser;
 import com.urbanmove.identity.model.AuthenticationFailedException;
 import com.urbanmove.identity.model.ForbiddenException;

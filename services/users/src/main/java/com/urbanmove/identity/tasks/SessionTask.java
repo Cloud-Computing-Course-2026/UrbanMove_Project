@@ -1,7 +1,7 @@
 package com.urbanmove.identity.tasks;
 
-import com.urbanmove.identity.io.RefreshTokenRepository;
-import com.urbanmove.identity.io.UserRepository;
+import com.urbanmove.identity.tasks.ports.RefreshTokenRepository;
+import com.urbanmove.identity.tasks.ports.UserRepository;
 import com.urbanmove.identity.model.AuthenticationFailedException;
 import com.urbanmove.identity.model.RefreshToken;
 import com.urbanmove.identity.model.RevocationReason;

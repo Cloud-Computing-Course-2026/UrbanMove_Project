@@ -1,4 +1,4 @@
-package com.urbanmove.profiles.io;
+package com.urbanmove.profiles.tasks.ports;
 
 import com.urbanmove.profiles.model.ProfileDetails;
 import com.urbanmove.profiles.model.UserProfile;
@@ -10,7 +10,7 @@ public interface ProfileRepository {
     /** Inserta el perfil si no existe (fuera de transacción). @return true si lo ha creado, false si ya existía */
     boolean createIfAbsent(UserProfile profile);
 
-    /** Inserta el perfil. @throws org.springframework.dao.DuplicateKeyException si ya existe */
+    /** Inserta el perfil. Falla si ya existe (clave primaria duplicada). */
     void insert(UserProfile profile);
 
     Optional<UserProfile> findById(UUID userId);

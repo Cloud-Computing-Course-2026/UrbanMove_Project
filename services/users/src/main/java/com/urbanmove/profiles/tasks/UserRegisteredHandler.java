@@ -1,8 +1,7 @@
 package com.urbanmove.profiles.tasks;
 
-import com.urbanmove.profiles.io.ProfileRepository;
-import com.urbanmove.profiles.io.events.ProcessedEventRepository;
-import com.urbanmove.profiles.io.events.UserRegisteredReader;
+import com.urbanmove.profiles.tasks.ports.ProfileRepository;
+import com.urbanmove.profiles.tasks.ports.ProcessedEventRepository;
 import com.urbanmove.profiles.model.ProfileDetails;
 import com.urbanmove.profiles.model.UserProfile;
 import com.urbanmove.profiles.model.UserRegisteredEvent;
@@ -42,7 +41,7 @@ public class UserRegisteredHandler {
                 return Outcome.DUPLICATE;
             }
             Instant now = clock.instant();
-            processedEvents.record(event.eventId(), UserRegisteredReader.TYPE, now);
+            processedEvents.record(event.eventId(), UserRegisteredEvent.TYPE, now);
             if (profiles.findById(event.userId()).isEmpty()) {
                 profiles.insert(UserProfile.newProfile(event.userId(), ProfileDetails.empty(), now));
             }

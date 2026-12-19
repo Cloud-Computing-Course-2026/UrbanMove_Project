@@ -1,6 +1,6 @@
 package com.urbanmove.profiles.tasks;
 
-import com.urbanmove.profiles.io.ProfileRepository;
+import com.urbanmove.profiles.tasks.ports.ProfileRepository;
 import com.urbanmove.profiles.model.AuthenticatedUser;
 import com.urbanmove.profiles.model.ForbiddenException;
 import com.urbanmove.profiles.model.ProfileDeactivatedException;

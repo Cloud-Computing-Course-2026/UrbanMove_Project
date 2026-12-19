@@ -1,5 +1,6 @@
 package com.urbanmove.profiles.io;
 
+import com.urbanmove.profiles.tasks.ports.ProfileRepository;
 import com.urbanmove.profiles.model.ContactMethod;
 import com.urbanmove.profiles.model.ProfileDetails;
 import com.urbanmove.profiles.model.ProfileStatus;

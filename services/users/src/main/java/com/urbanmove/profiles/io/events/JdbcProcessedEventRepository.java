@@ -1,5 +1,6 @@
 package com.urbanmove.profiles.io.events;
 
+import com.urbanmove.profiles.tasks.ports.ProcessedEventRepository;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;

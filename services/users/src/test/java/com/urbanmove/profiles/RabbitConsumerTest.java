@@ -6,7 +6,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import com.urbanmove.profiles.io.ProfileRepository;
+import com.urbanmove.profiles.tasks.ports.ProfileRepository;
 import com.urbanmove.profiles.io.events.RabbitTopology;
 import com.urbanmove.profiles.tasks.UserRegisteredHandler;
 import java.nio.charset.StandardCharsets;
