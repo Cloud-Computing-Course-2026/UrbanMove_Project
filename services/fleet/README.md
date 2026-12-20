@@ -10,7 +10,9 @@ Base: `/api/v1/fleet`. El [contrato OpenAPI](src/main/resources/static/openapi.y
 | --- | --- |
 | `PUT /vehicles/{id}` | Alta con UUID estable y `{"vehicleType":"BICYCLE"}` o `SCOOTER`. 201 al crear; 200 al repetir; 409 si cambia el tipo. Repetir el alta conserva el estado actual. |
 | `GET /vehicles` | [Catálogo paginado](#catálogo-de-vehículos) con búsqueda por UUID y filtros combinables. |
-| `GET /vehicles/{id}` | Devuelve id, vehicleType, status y version. Estado inicial AVAILABLE; ASSIGNED mientras esté asignado. |
+| `GET /vehicles/{id}` | Devuelve el vehículo, sus metadatos y un ETag fuerte. Permite consultar las bajas por UUID. |
+| `PATCH /vehicles/{id}` | [Edita metadatos](#edición-y-baja-lógica) y conserva los campos omitidos. |
+| `PUT /vehicles/{id}/retirement` | Baja definitiva con motivo obligatorio. |
 | `PUT /assignments/{operationId}` | Cuerpo `{"vehicleId":"<uuid>"}`. 201 al asignar; 200 al repetir; 409 si está ocupado o el identificador pertenece a otro vehículo. |
 | `GET /assignments/{operationId}` | Consulta persistente del resultado: operationId, vehicleId, status ACTIVE/RELEASED y releasedAt. |
 | `PUT /assignments/{operationId}/release` | Libera esa asignación; 200 también al repetir. Una liberación antigua nunca libera una asignación posterior. |
@@ -20,6 +22,27 @@ UUID o cuerpos inválidos producen 400; recursos ausentes, 404; conflictos de ne
 El consumidor genera `operationId` antes de enviar la asignación y lo conserva para reintentos y consultas. Tras una respuesta perdida, puede consultar o repetir la misma petición. Si ya fue liberada, recibe RELEASED y no vuelve a adquirir el recurso; una nueva asignación requiere otro identificador. Los errores 404/409 no crean asignaciones y pueden reevaluarse en otra petición.
 
 Cada mutación se confirma en una transacción local. El adaptador JDBC bloquea por operación mediante advisory locks transaccionales y por vehículo mediante `SELECT FOR UPDATE`; el índice parcial de V1 impide dos asignaciones activas. La asignación persistida mantiene la identidad de la operación incluso después de liberarla. El bloqueo entre operaciones del mismo vehículo se resuelve en PostgreSQL, también con varias réplicas del servicio. El dominio y el puerto de aplicación no dependen de Spring ni de PostgreSQL. Otro motor requiere un adaptador con garantías equivalentes.
+
+## Edición y baja lógica
+
+Leer el vehículo por UUID y guardar el `ETag` completo, incluidas las comillas. Cada escritura exige ese valor en `If-Match` y un UUID nuevo en `Idempotency-Key`. Ejemplo en PowerShell para una bicicleta disponible de una base de pruebas. Sustituir el UUID por uno del catálogo.
+
+```powershell
+$uri = 'http://localhost:8103/api/v1/fleet/vehicles/00000000-0000-4000-8000-000000000001'
+$current = Invoke-WebRequest -Uri $uri
+$headers = @{ 'If-Match' = [string]$current.Headers.ETag; 'Idempotency-Key' = [guid]::NewGuid().ToString() }
+$patch = '{"model":"Urbana 2","manufacturer":"Acme","purchaseDate":"2024-01-15"}'
+$updated = Invoke-WebRequest -Method Patch -Uri $uri -Headers $headers -ContentType application/json -Body $patch
+$updated.Content
+```
+
+Para dar de baja el vehículo, enviar `PUT` a la misma URL con sufijo `/retirement`, el ETag actualizado, otra clave y un cuerpo como `{"reason":"Daño estructural"}`. **La baja es irreversible.** El catálogo excluye ese UUID. Repetir el alta original devuelve el estado actual sin reactivarlo y una nueva asignación falla con 409.
+
+- Se puede editar un activo `AVAILABLE` o `WITHDRAWN`. Enviar al menos un campo. Modelo y fabricante admiten hasta 120 caracteres y el motivo hasta 500. Se recortan espacios exteriores. La fecha es ISO de calendario y no puede superar el día UTC actual. Un cambio efectivo incrementa la versión una vez. Una edición idéntica conserva el ETag.
+- Ante una respuesta perdida, repetir la acción con la misma clave, precondición y cuerpo equivalente. PostgreSQL conserva el resultado original y su versión, incluso si después hubo otra edición. Consultar el GET para leer el estado más reciente.
+- La falta de `If-Match` produce 428. Un formato incorrecto, clave ausente, nulos, campos ajenos o inmutables producen 400. Texto vacío o demasiado largo y fecha futura producen 422. Una versión obsoleta produce 412. Una clave reutilizada con otra intención o una transición incompatible producen 409.
+- La baja exige ausencia de asignación, traslado e intervención abiertos. Desde `WITHDRAWN` se exige además `workOrderId` y cierre técnico para baja de esa misma orden. La migración [V2](src/main/resources/db/migration/V2__inventory.sql) añade estas referencias locales. F05 y F10 incorporarán los flujos que las mantienen. El cliente de inventario no puede certificar el cierre.
+- El adaptador usa la identidad del servidor si existe y, en el piloto sin autenticación, comparte el ámbito `local`. Usar solo en entornos aislados hasta F07. El motivo se guarda en Flota y queda fuera de las respuestas públicas. F06 completará la auditoría y los eventos.
 
 ## Catálogo de vehículos
 
@@ -71,7 +94,7 @@ Invoke-RestMethod -Method Put -Uri "$base/assignments/$operation/release"
 
 ## Arquitectura y pruebas del núcleo
 
-El controlador usa [FleetOperations](src/main/java/com/urbanmove/fleet/application/FleetOperations.java). [FleetService](src/main/java/com/urbanmove/fleet/application/FleetService.java) coordina las seis operaciones y delimita cada escritura atómica mediante el puerto [FleetStore](src/main/java/com/urbanmove/fleet/application/FleetStore.java). El [dominio](src/main/java/com/urbanmove/fleet/domain/Fleet.java) valida identidad, tipo y transiciones. [JdbcFleetStore](src/main/java/com/urbanmove/fleet/infrastructure/JdbcFleetStore.java) aplica la transacción, toma los bloqueos en orden de operación y vehículo y obtiene de PostgreSQL el instante de liberación.
+El controlador usa [FleetOperations](src/main/java/com/urbanmove/fleet/application/FleetOperations.java). [FleetService](src/main/java/com/urbanmove/fleet/application/FleetService.java) coordina las ocho operaciones y delimita cada escritura atómica mediante el puerto [FleetStore](src/main/java/com/urbanmove/fleet/application/FleetStore.java). El [dominio](src/main/java/com/urbanmove/fleet/domain/Fleet.java) valida identidad, tipo y transiciones. [JdbcFleetStore](src/main/java/com/urbanmove/fleet/infrastructure/JdbcFleetStore.java) aplica la transacción, toma los bloqueos en orden de operación y vehículo y obtiene de PostgreSQL el instante de liberación.
 
 Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externos desde la raíz con JDK 21 en PowerShell, usar `./mvnw.cmd -B -pl services/fleet "-Dtest=VehicleTest,FleetServiceTest,CatalogQueryTest,FleetArchitectureTest" clean test`. La compilación limpia elimina clases obsoletas de la versión anterior del adaptador. El control negativo de ArchUnit importa expresamente una clase de prueba con una dependencia SQL prohibida. Las reglas ordinarias analizan únicamente clases de producción.
 
@@ -103,7 +126,7 @@ El [plan](../../docs/plan-implementacion.md#piloto-de-flota) prioriza este servi
 | --- | --- | --- |
 | F01 | Alta y consulta individual implementadas | Mantener los cinco contratos originales. Repetir un alta con el mismo UUID y tipo conserva versión, estado y asignación. Cambiar el tipo devuelve 409. Validar 400 y 404 según OpenAPI. |
 | F02 | Catálogo implementado | Buscar por UUID, filtrar por tipo y estado y combinar filtros. Con datos estables, recorrer páginas con orden determinista y desempate por UUID sin duplicar ni perder activos. Un filtro válido sin resultados devuelve una colección vacía. Rechazar límites inválidos. |
-| F03 | Edición y baja lógica pendientes | Editar modelo, fabricante y fecha de compra con versión esperada. Mantener UUID y tipo inmutables. Dos ediciones distintas sobre la misma versión producen una sola escritura. La baja conserva historial, excluye del catálogo disponible e impide nuevas asignaciones y reactivación por alta repetida. |
+| F03 | Edición y baja lógica implementadas | Editar modelo, fabricante y fecha de compra con versión esperada. Mantener UUID y tipo inmutables. Dos ediciones distintas sobre la misma versión producen una sola escritura. La baja conserva historial, excluye del catálogo disponible e impide nuevas asignaciones y reactivación por alta repetida. |
 | F04 | Asignación y liberación implementadas | Con dos solicitantes y un vehículo disponible, solo uno obtiene la asignación y el otro recibe 409. Una clave reutilizada para otro vehículo falla. Tras perder la respuesta y reiniciar, consultar o repetir recupera el resultado. Una liberación antigua nunca afecta a la nueva asignación. |
 | F05 | Inmovilización y reincorporación pendientes | Aplicar las [transiciones de Flota](../../docs/estados.md#transiciones-de-flota). Conservar motivo, referencia de intervención y autor. Probar competición entre asignación, retirada y baja. Solo una operación incompatible puede ganar. Repetir una orden antigua nunca anula otra posterior. |
 | F06 | Historial y eventos pendientes | Registrar por vehículo operación, instante, actor autorizado, versión y cambio. Persistir cambio, resultado idempotente y evento Outbox en una transacción. Un fallo revierte todo. Un reintento sin cambio no avanza versión ni genera eventos adicionales. Publicar altas, modificaciones, asignaciones, liberaciones, retiradas, reincorporaciones y bajas con esquema versionado. |

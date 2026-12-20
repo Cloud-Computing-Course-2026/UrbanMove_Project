@@ -1,6 +1,8 @@
 package com.urbanmove.fleet.application;
 
 import com.urbanmove.fleet.domain.Fleet.*;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 public final class FleetService implements FleetOperations {
@@ -17,6 +19,32 @@ public final class FleetService implements FleetOperations {
             Vehicle current = vehicle(vehicleId);
             current.requireType(type);
             return new Result<>(current, created);
+        });
+    }
+
+    @Override
+    public Vehicle changeInventory(InventoryCommand command) {
+        return store.atomic(() -> {
+            store.lockOperation(command.key());
+            var previous = store.replay(command);
+            if (previous.isPresent()) return previous.get();
+
+            Vehicle current = store.lockVehicle(command.vehicleId()).orElseThrow(FleetService::missingVehicle);
+            if (!current.id().equals(command.expectedId()) || current.version() != command.expectedVersion()) {
+                throw new Failure("STALE_VERSION", "Read the current vehicle before editing");
+            }
+            Vehicle result;
+            if (command.change() instanceof Edit edit) {
+                if (edit.purchaseDate() != null && edit.purchaseDate().isAfter(LocalDate.now(ZoneOffset.UTC))) {
+                    throw new Failure("INVALID_CONTENT", "Purchase date cannot be in the future");
+                }
+                result = current.edit(edit);
+            } else {
+                result = current.retire((Retirement) command.change(), store.activity(current.id()));
+            }
+            if (!result.equals(current)) store.updateVehicle(result);
+            store.recordChange(command, result);
+            return result;
         });
     }
 

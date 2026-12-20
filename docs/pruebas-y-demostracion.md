@@ -120,7 +120,15 @@ F02 se verificó en la rama `feature/fleet-catalog` sobre `5a8f9b1`. Maven con J
 
 Los casos nuevos comprueban búsqueda por UUID, intersección de filtros, cambios de disponibilidad, exclusión de bajas, límites y errores 400. La paginación cubre identificadores a ambos lados del bit de signo, reintento de página, cambios de tamaño, última página completa y rechazo del cursor alterado o aplicado a otros filtros.
 
-La comparación local de OpenAPI 1.1.0 con 1.0.0 verificó las rutas y componentes previos y resolvió las referencias internas. La ejecución remota de CI y la comparación entre Docker y AWS quedan pendientes.
+La comparación local de OpenAPI 1.1.0 con 1.0.0 verificó las rutas y componentes previos y resolvió las referencias internas. La PR #43 superó la CI. La comparación entre Docker y AWS queda pendiente.
+
+## Verificación del inventario de Flota
+
+La rama `feature/fleet-inventory` parte de `8ff6474`. Ejecutar [las pruebas con PostgreSQL desechable](../services/fleet/README.md#pruebas-con-postgresql-real) con JDK 21. El comando de CI desde la raíz es `./mvnw.cmd -B -ntp -pl services/fleet -am clean verify` en PowerShell. Sin `FLEET_TEST_DB_URL` se omiten las pruebas con base real.
+
+La ejecución local sobre PostgreSQL 17 Alpine pasó 46 pruebas sin omisiones. Los 35 casos previos se amplían con dos de dominio, ocho de integración y una migración. Se verifican edición parcial, conservación de metadatos, validación, reintento tras otra escritura, aislamiento de claves por actor, concurrencia, reversión ante un fallo y baja irreversible. Las referencias de traslado, orden y cierre se simulan en tablas de Flota hasta F05 y F10.
+
+`InventoryMigrationTest` crea un esquema temporal con V1, un activo asignado, una asignación activa, otra liberada y una operación previa. Tras migrar a V2 comprueba identidad, versión, metadatos sin inventar, operaciones y exclusión de una segunda asignación. La suite HTTP también arranca sobre una base vacía. La CI remota de F03 y AWS quedan pendientes.
 
 ## Verificación de la primera entrega de Flota
 

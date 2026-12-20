@@ -13,6 +13,30 @@ class VehicleTest {
     private final UUID id = UUID.randomUUID();
 
     @Test
+    void metadataSurvivesAssignmentReleaseAndRetirement() {
+        var date = java.time.LocalDate.of(2022, 1, 1);
+        Vehicle edited = Vehicle.register(id, VehicleType.BICYCLE).edit(new Edit(" A ", "B", date));
+        assertThat(edited.edit(new Edit("A", null, null))).isSameAs(edited);
+        Vehicle retired = edited.assign().release().retire(new Retirement("Damage", null),
+                new Activity(false, false, null, null));
+        assertThat(retired).isEqualTo(new Vehicle(id, VehicleType.BICYCLE, "RETIRED", 4, "A", "B", date));
+        assertThatThrownBy(() -> retired.edit(new Edit("C", null, null))).isInstanceOf(Failure.class);
+        assertThatThrownBy(retired::assign).isInstanceOf(Failure.class);
+    }
+
+    @Test
+    void withdrawalRequiresClearanceForTheCurrentOrder() {
+        UUID order = UUID.randomUUID();
+        var request = new Retirement("Damage", order);
+        var vehicle = new Vehicle(id, VehicleType.SCOOTER, "WITHDRAWN", 3);
+        assertThatThrownBy(() -> vehicle.retire(request, new Activity(false, false, order, null)))
+                .isInstanceOf(Failure.class);
+        assertThatThrownBy(() -> vehicle.retire(request, new Activity(false, false, order, UUID.randomUUID())))
+                .isInstanceOf(Failure.class);
+        assertThat(vehicle.retire(request, new Activity(false, false, order, order)).status()).isEqualTo("RETIRED");
+    }
+
+    @Test
     void changesStateAndVersionWithoutMutatingEarlierSnapshots() {
         Vehicle original = Vehicle.register(id, VehicleType.SCOOTER);
         Vehicle assigned = original.assign();

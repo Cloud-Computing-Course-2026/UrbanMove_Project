@@ -2,6 +2,10 @@ package com.urbanmove.fleet;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.urbanmove.fleet.application.FleetOperations;
+import com.urbanmove.fleet.application.FleetService;
+import com.urbanmove.fleet.application.FleetStore;
+import com.urbanmove.fleet.application.InventoryCommand;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import com.urbanmove.fleet.domain.Fleet.*;
 import java.util.UUID;
 import java.util.List;
@@ -286,6 +290,176 @@ class FleetIntegrationTest {
         mvc.perform(put("/api/v1/fleet/assignments/" + UUID.randomUUID()).contentType(APPLICATION_JSON).content("{\"vehicleId\":\"" + vehicle + "\"}"))
                 .andExpect(status().isConflict());
         assertThat(fleet.vehicle(other).status()).isEqualTo("AVAILABLE");
+    }
+
+    private static final String MODEL = "{\"model\":\"City\"}";
+    private static final String REASON = "{\"reason\":\"Frame damage\"}";
+
+    private String tag(UUID id) throws Exception {
+        return mvc.perform(get(CATALOG + "/" + id)).andExpect(status().isOk())
+                .andExpect(header().exists("ETag")).andReturn().getResponse().getHeader("ETag");
+    }
+
+    private MockHttpServletRequestBuilder change(UUID id, String tag, UUID key, String body, boolean retire) {
+        String path = CATALOG + "/" + id;
+        return (retire ? put(path + "/retirement") : patch(path)).contentType(APPLICATION_JSON)
+                .header("If-Match", tag).header("Idempotency-Key", key.toString()).content(body);
+    }
+
+    @Test
+    void partialEditNoOpAndDurableReplayAfterLaterWrites(@Autowired FleetStore store) throws Exception {
+        UUID id = vehicle(), key = UUID.randomUUID();
+        String original = tag(id);
+        var first = mvc.perform(change(id, original, key,
+                        "{\"manufacturer\":\" ACME \",\"model\":\"City\",\"purchaseDate\":\"2020-03-01\"}", false))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.manufacturer").value("ACME")).andReturn().getResponse();
+        String next = tag(id);
+        assertThat(next).isEqualTo(first.getHeader("ETag")).isNotEqualTo(original);
+        mvc.perform(change(id, next, UUID.randomUUID(), MODEL, false))
+                .andExpect(status().isOk()).andExpect(header().string("ETag", next));
+        mvc.perform(change(id, next, UUID.randomUUID(), "{\"model\":\"Road\"}", false))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2))
+                .andExpect(jsonPath("$.purchaseDate").value("2020-03-01"));
+        mvc.perform(change(id, original, key,
+                        "{\"model\":\"City\",\"purchaseDate\":\"2020-03-01\",\"manufacturer\":\"ACME\"}", false))
+                .andExpect(status().isOk()).andExpect(header().string("ETag", next))
+                .andExpect(content().string(first.getContentAsString()));
+        Vehicle replay = new FleetService(store).changeInventory(new InventoryCommand("local", key, id, id, 0,
+                new Edit("City", "ACME", java.time.LocalDate.of(2020, 3, 1))));
+        assertThat(replay.version()).isOne();
+        assertThat(fleet.vehicle(id).model()).isEqualTo("Road");
+        mvc.perform(get(CATALOG)).andExpect(jsonPath("$.items[0].manufacturer").value("ACME"));
+    }
+
+    @Test
+    void keyBindsActorTargetActionBodyAndVersion() throws Exception {
+        UUID id = vehicle(), other = vehicle(), key = UUID.randomUUID();
+        String initial = tag(id);
+        mvc.perform(change(id, initial, key, MODEL, false)).andExpect(status().isOk());
+        mvc.perform(change(id, initial, key, REASON, true)).andExpect(status().isConflict());
+        mvc.perform(change(id, initial, key, "{\"model\":\"Other\"}", false)).andExpect(status().isConflict());
+        mvc.perform(change(id, tag(id), key, MODEL, false)).andExpect(status().isConflict());
+        mvc.perform(change(other, tag(other), key, MODEL, false)).andExpect(status().isConflict());
+        mvc.perform(change(other, tag(other), key, MODEL, false).principal(() -> "second")).andExpect(status().isOk());
+        mvc.perform(change(id, initial, UUID.randomUUID(), MODEL, false))
+                .andExpect(status().isPreconditionFailed()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
+        mvc.perform(change(id, tag(other), UUID.randomUUID(), MODEL, false)).andExpect(status().isPreconditionFailed());
+        mvc.perform(change(UUID.randomUUID(), initial, UUID.randomUUID(), MODEL, false)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void invalidFieldsHeadersAndContentDoNotConsumeKey() throws Exception {
+        UUID id = vehicle(), key = UUID.randomUUID();
+        String etag = tag(id);
+        mvc.perform(patch(CATALOG + "/" + id).contentType(APPLICATION_JSON).content(MODEL))
+                .andExpect(status().is(428)).andExpect(jsonPath("$.correlationId").exists());
+        mvc.perform(patch(CATALOG + "/" + id).header("If-Match", etag).contentType(APPLICATION_JSON).content(MODEL))
+                .andExpect(status().isBadRequest());
+        mvc.perform(change(id, "W/" + etag, key, MODEL, false)).andExpect(status().isBadRequest());
+        for (String body : List.of("{}", "[]", "{\"id\":\"x\"}", "{\"vehicleType\":\"SCOOTER\"}",
+                "{\"version\":2}", "{\"status\":\"AVAILABLE\"}", "{\"model\":null}",
+                "{\"manufacturer\":45}", "{\"purchaseDate\":\"2024-02-31\"}")) {
+            mvc.perform(change(id, etag, key, body, false)).andExpect(status().isBadRequest());
+        }
+        for (String body : List.of("{\"model\":\"   \"}", "{\"manufacturer\":\"" + "x".repeat(121) + "\"}",
+                "{\"purchaseDate\":\"2999-01-01\"}")) {
+            mvc.perform(change(id, etag, key, body, false)).andExpect(status().is(422));
+        }
+        mvc.perform(change(id, etag, key, "{}", true)).andExpect(status().isBadRequest());
+        mvc.perform(change(id, etag, key, "{\"reason\":\"\"}", true)).andExpect(status().is(422));
+        mvc.perform(change(id, etag, key, MODEL, false)).andExpect(status().isOk());
+    }
+
+    @Test
+    void competingEditsAndConcurrentRetriesSerialize() throws Exception {
+        UUID id = vehicle(), key = UUID.randomUUID();
+        String initial = tag(id);
+        Callable<Integer> same = () -> mvc.perform(change(id, initial, key, MODEL, false))
+                .andReturn().getResponse().getStatus();
+        assertThat(parallel(same, same)).containsExactly(200, 200);
+        assertThat(fleet.vehicle(id).version()).isOne();
+        String next = tag(id);
+        var results = parallel(
+                () -> mvc.perform(change(id, next, UUID.randomUUID(), "{\"model\":\"A\"}", false))
+                        .andReturn().getResponse().getStatus(),
+                () -> mvc.perform(change(id, next, UUID.randomUUID(), "{\"model\":\"B\"}", false))
+                        .andReturn().getResponse().getStatus());
+        assertThat(results).containsExactlyInAnyOrder(200, 412);
+        assertThat(fleet.vehicle(id).version()).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM inventory_changes", Integer.class)).isEqualTo(2);
+    }
+
+    @Test
+    void retirementPreservesHistoryAndCannotBeUndone() throws Exception {
+        UUID id = vehicle(), op = UUID.randomUUID(), key = UUID.randomUUID();
+        fleet.claim(op, id);
+        mvc.perform(change(id, tag(id), key, REASON, true)).andExpect(status().isConflict());
+        mvc.perform(change(id, tag(id), key, MODEL, false)).andExpect(status().isConflict());
+        fleet.release(op);
+        String initial = tag(id);
+        for (int retry = 0; retry < 2; retry++) {
+            mvc.perform(change(id, initial, key, REASON, true)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("RETIRED")).andExpect(jsonPath("$.version").value(3));
+        }
+        assertThat(fleet.register(id, VehicleType.BICYCLE).value().status()).isEqualTo("RETIRED");
+        assertThat(fleet.assignment(op).released()).isTrue();
+        assertThatThrownBy(() -> fleet.claim(UUID.randomUUID(), id)).isInstanceOf(Failure.class);
+        mvc.perform(change(id, tag(id), UUID.randomUUID(), REASON, true)).andExpect(status().isConflict());
+        mvc.perform(get(CATALOG)).andExpect(jsonPath("$.items").isEmpty());
+        assertThat(jdbc.queryForObject("SELECT request_body->>'reason' FROM inventory_changes", String.class))
+                .isEqualTo("Frame damage");
+    }
+
+    @Test
+    void localActivityBlocksRetirementUntilMatchingTechnicalClosure() throws Exception {
+        UUID id = vehicle(), order = UUID.randomUUID(), key = UUID.randomUUID();
+        String etag = tag(id);
+        jdbc.update("UPDATE assets SET transfer_id = ? WHERE id = ?", UUID.randomUUID(), id);
+        mvc.perform(change(id, etag, key, REASON, true)).andExpect(status().isConflict());
+        jdbc.update("UPDATE assets SET transfer_id = NULL, work_order_id = ? WHERE id = ?", order, id);
+        mvc.perform(change(id, etag, key, REASON, true)).andExpect(status().isConflict());
+        jdbc.update("UPDATE assets SET status = 'WITHDRAWN' WHERE id = ?", id);
+        String body = "{\"reason\":\"Damage\",\"workOrderId\":\"" + order + "\"}";
+        mvc.perform(change(id, etag, key, body, true)).andExpect(status().isConflict());
+        jdbc.update("UPDATE assets SET retirement_clearance = ? WHERE id = ?", order, id);
+        mvc.perform(change(id, etag, key, REASON, true)).andExpect(status().isConflict());
+        mvc.perform(change(id, etag, key, body, true)).andExpect(status().isOk());
+    }
+
+    @Test
+    void failedReceiptInsertRollsBackAssetAndAllowsRetry() {
+        UUID id = vehicle();
+        var command = new InventoryCommand("local", UUID.randomUUID(), id, id, 0, new Edit("City", null, null));
+        jdbc.execute("ALTER TABLE inventory_changes ADD CONSTRAINT injected_failure CHECK (false) NOT VALID");
+        try {
+            assertThatThrownBy(() -> fleet.changeInventory(command))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        } finally {
+            jdbc.execute("ALTER TABLE inventory_changes DROP CONSTRAINT injected_failure");
+        }
+        assertThat(fleet.vehicle(id).version()).isZero();
+        assertThat(fleet.changeInventory(command).version()).isOne();
+    }
+
+    @Test
+    void assignmentAndRetirementCannotBothWin() throws Exception {
+        UUID id = vehicle(), op = UUID.randomUUID();
+        String etag = tag(id);
+        var results = parallel(
+                () -> mvc.perform(change(id, etag, UUID.randomUUID(), REASON, true))
+                        .andReturn().getResponse().getStatus(),
+                () -> mvc.perform(put("/api/v1/fleet/assignments/" + op).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("vehicleId", id))))
+                        .andReturn().getResponse().getStatus());
+        if (results.get(0) == 200) {
+            assertThat(results.get(1)).isEqualTo(409);
+            assertThat(fleet.vehicle(id).status()).isEqualTo("RETIRED");
+        } else {
+            assertThat(results).containsExactly(412, 201);
+            assertThat(fleet.vehicle(id).status()).isEqualTo("ASSIGNED");
+        }
+        assertThat(fleet.vehicle(id).version()).isOne();
     }
 
     private <T> List<T> parallel(Callable<T> first, Callable<T> second) throws Exception {

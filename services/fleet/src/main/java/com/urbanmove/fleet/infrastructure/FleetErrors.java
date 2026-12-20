@@ -21,8 +21,16 @@ public class FleetErrors extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Failure.class)
     ProblemDetail domain(Failure failure) {
-        var detail = ProblemDetail.forStatusAndDetail("NOT_FOUND".equals(failure.code()) ? HttpStatus.NOT_FOUND : HttpStatus.CONFLICT,
-                failure.getMessage());
+        var status = switch (failure.code()) {
+            case "NOT_FOUND" -> HttpStatus.NOT_FOUND;
+            case "BAD_REQUEST" -> HttpStatus.BAD_REQUEST;
+            case "INVALID_CONTENT" -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case "STALE_VERSION" -> HttpStatus.PRECONDITION_FAILED;
+            case "PRECONDITION_REQUIRED" -> HttpStatus.PRECONDITION_REQUIRED;
+            default -> HttpStatus.CONFLICT;
+        };
+        var detail = ProblemDetail.forStatusAndDetail(status, failure.getMessage());
+        detail.setProperty("correlationId", java.util.UUID.randomUUID());
         detail.setProperty("code", failure.code());
         return detail;
     }
