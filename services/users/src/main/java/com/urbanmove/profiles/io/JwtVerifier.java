@@ -1,8 +1,9 @@
-package com.urbanmove.profiles.tasks;
+package com.urbanmove.profiles.io;
 
 import com.urbanmove.profiles.model.AuthenticatedUser;
 import com.urbanmove.profiles.model.AuthenticationFailedException;
 import com.urbanmove.profiles.model.Role;
+import com.urbanmove.profiles.tasks.ports.AccessTokenVerifier;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Component;
  * Identidad esté caída (teorema CAP: "durante el corte, ¿esperar o responder?", Bases de datos p. 90-93).
  */
 @Component
-public class JwtVerifier {
+public class JwtVerifier implements AccessTokenVerifier {
     /** HS256 exige una clave de al menos 256 bits (32 bytes); el mismo mínimo que en Identidad. */
     static final int MIN_SECRET_BYTES = 32;
     static final String INVALID_TOKEN = "Token manipulado o expirado";
@@ -37,6 +38,7 @@ public class JwtVerifier {
     }
 
     /** @throws AuthenticationFailedException si la firma, la caducidad, el sub o el rol no son válidos (401) */
+    @Override
     public AuthenticatedUser verify(String token) {
         try {
             Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();

@@ -1,0 +1,5 @@
+Class <com.urbanmove.identity.tasks.IdentityTask> is annotated with <org.springframework.stereotype.Service> in (IdentityTask.java:0)
+Class <com.urbanmove.identity.tasks.SessionTask> is annotated with <org.springframework.stereotype.Service> in (SessionTask.java:0)
+Class <com.urbanmove.profiles.tasks.ProfileTask> is annotated with <org.springframework.stereotype.Service> in (ProfileTask.java:0)
+Class <com.urbanmove.profiles.tasks.UserRegisteredHandler> is annotated with <org.springframework.stereotype.Service> in (UserRegisteredHandler.java:0)
+Parameter <java.time.Duration> of constructor <com.urbanmove.identity.tasks.SessionTask.<init>(com.urbanmove.identity.tasks.ports.RefreshTokenRepository, com.urbanmove.identity.tasks.ports.UserRepository, com.urbanmove.identity.tasks.ports.AccessTokens, com.urbanmove.identity.tasks.ports.RefreshTokenSecrets, com.urbanmove.identity.tasks.ports.UnitOfWork, java.time.Clock, com.urbanmove.identity.tasks.ports.AuthenticationMetrics, java.time.Duration)> is annotated with <org.springframework.beans.factory.annotation.Value> in (SessionTask.java:0)

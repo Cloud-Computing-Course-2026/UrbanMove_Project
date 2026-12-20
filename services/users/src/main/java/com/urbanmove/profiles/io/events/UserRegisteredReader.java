@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class UserRegisteredReader {
-    public static final String TYPE = "UserRegistered";
+    public static final String TYPE = UserRegisteredEvent.TYPE;
     static final int SUPPORTED_SCHEMA_VERSION = 1;
 
     private final ObjectMapper json;

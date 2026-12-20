@@ -1,0 +1,4 @@
+#
+#Sat Dec 19 16:25:21 WET 2026
+classes\ that\ reside\ in\ any\ package\ ['com.urbanmove.identity.tasks..',\ 'com.urbanmove.profiles.tasks..']\ should\ only\ depend\ on\ classes\ that\ reside\ in\ any\ package\ ['com.urbanmove.identity.tasks..',\ 'com.urbanmove.profiles.tasks..',\ 'com.urbanmove.identity.model..',\ 'com.urbanmove.profiles.model..',\ 'java.lang..',\ 'java.util..',\ 'java.time..']=5e5ae608-36f4-4649-a74b-219015d72d98
+slices\ matching\ 'com.urbanmove.(*).(*)..'\ should\ be\ free\ of\ cycles=479bfed0-7d50-42ed-b87f-07c8400549e8

@@ -1,26 +1,22 @@
 package com.urbanmove.identity.tasks;
 
-import com.urbanmove.identity.io.RefreshTokenRepository;
-import com.urbanmove.identity.io.UserRepository;
+import com.urbanmove.identity.tasks.ports.RefreshTokenRepository;
+import com.urbanmove.identity.tasks.ports.AccessTokens;
+import com.urbanmove.identity.tasks.ports.AuthenticationMetrics;
+import com.urbanmove.identity.tasks.ports.RefreshTokenSecrets;
+import com.urbanmove.identity.tasks.ports.UnitOfWork;
+import com.urbanmove.identity.tasks.ports.UserRepository;
 import com.urbanmove.identity.model.AuthenticationFailedException;
 import com.urbanmove.identity.model.RefreshToken;
 import com.urbanmove.identity.model.RevocationReason;
 import com.urbanmove.identity.model.Session;
 import com.urbanmove.identity.model.UserCredential;
-import com.urbanmove.identity.observability.IdentityMetrics;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionTemplate;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,25 +28,24 @@ import java.util.UUID;
 @Service
 public class SessionTask {
     public static final String INVALID_SESSION = "Sesión inválida o caducada";
-    /** 256 bits aleatorios: imposible de adivinar, por eso basta SHA-256 (BCrypt no permitiría buscar por hash). */
-    private static final int REFRESH_TOKEN_BYTES = 32;
 
     private final RefreshTokenRepository refreshTokens;
     private final UserRepository users;
-    private final JwtManager jwtManager;
-    private final TransactionTemplate transactions;
+    private final AccessTokens accessTokens;
+    private final UnitOfWork unitOfWork;
     private final Clock clock;
-    private final IdentityMetrics metrics;
+    private final AuthenticationMetrics metrics;
     private final Duration refreshTokenTtl;
-    private final SecureRandom random = new SecureRandom();
+    private final RefreshTokenSecrets secrets;
 
-    public SessionTask(RefreshTokenRepository refreshTokens, UserRepository users, JwtManager jwtManager,
-                       TransactionTemplate transactions, Clock clock, IdentityMetrics metrics,
+    public SessionTask(RefreshTokenRepository refreshTokens, UserRepository users, AccessTokens accessTokens,
+                       RefreshTokenSecrets secrets, UnitOfWork unitOfWork, Clock clock, AuthenticationMetrics metrics,
                        @Value("${identity.tokens.refresh-ttl:P7D}") Duration refreshTokenTtl) {
         this.refreshTokens = refreshTokens;
         this.users = users;
-        this.jwtManager = jwtManager;
-        this.transactions = transactions;
+        this.accessTokens = accessTokens;
+        this.secrets = secrets;
+        this.unitOfWork = unitOfWork;
         this.clock = clock;
         this.metrics = metrics;
         this.refreshTokenTtl = refreshTokenTtl;
@@ -58,17 +53,17 @@ public class SessionTask {
 
     /** Abre una sesión nueva para un usuario ya autenticado. */
     public Session start(UserCredential user) {
-        String rawToken = newRawToken();
+        String rawToken = secrets.generate();
         Instant now = clock.instant();
-        refreshTokens.save(new RefreshToken(UUID.randomUUID(), user.getId(), hash(rawToken),
+        refreshTokens.save(new RefreshToken(UUID.randomUUID(), user.getId(), secrets.hash(rawToken),
                 now.plus(refreshTokenTtl), null, null));
-        return new Session(jwtManager.generateToken(user), rawToken, jwtManager.accessTokenTtl().toSeconds());
+        return new Session(accessTokens.generateToken(user), rawToken, accessTokens.accessTokenTtl().toSeconds());
     }
 
     /** @throws AuthenticationFailedException si el refresh token no existe, caducó o ya se usó (401) */
     public Session refresh(String rawToken) {
         // Dentro de una transacción para que la revocación por reutilización se confirme aunque luego se responda 401.
-        Optional<Session> session = transactions.execute(status -> rotate(rawToken));
+        Optional<Session> session = unitOfWork.call(() -> rotate(rawToken));
         if (session == null || session.isEmpty()) {
             throw new AuthenticationFailedException(INVALID_SESSION);
         }
@@ -78,11 +73,11 @@ public class SessionTask {
 
     /** Cierra la sesión revocando su refresh token. Idempotente: un token desconocido no da error (no se revela nada). */
     public void logout(String rawToken) {
-        refreshTokens.revokeActiveByHash(hash(rawToken), clock.instant(), RevocationReason.LOGOUT);
+        refreshTokens.revokeActiveByHash(secrets.hash(rawToken), clock.instant(), RevocationReason.LOGOUT);
     }
 
     private Optional<Session> rotate(String rawToken) {
-        Optional<RefreshToken> stored = refreshTokens.findByHashForUpdate(hash(rawToken));
+        Optional<RefreshToken> stored = refreshTokens.findByHashForUpdate(secrets.hash(rawToken));
         if (stored.isEmpty()) {
             metrics.tokenRefresh("failure");
             return Optional.empty();
@@ -100,20 +95,5 @@ public class SessionTask {
         }
         refreshTokens.revoke(token.id(), now, RevocationReason.ROTATED);
         return users.findById(token.userId()).map(this::start);
-    }
-
-    private String newRawToken() {
-        byte[] bytes = new byte[REFRESH_TOKEN_BYTES];
-        random.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    static String hash(String rawToken) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 no disponible en la JVM", e);
-        }
     }
 }

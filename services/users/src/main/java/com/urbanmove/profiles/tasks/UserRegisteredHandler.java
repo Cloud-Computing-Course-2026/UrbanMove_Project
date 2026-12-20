@@ -1,15 +1,14 @@
 package com.urbanmove.profiles.tasks;
 
-import com.urbanmove.profiles.io.ProfileRepository;
-import com.urbanmove.profiles.io.events.ProcessedEventRepository;
-import com.urbanmove.profiles.io.events.UserRegisteredReader;
+import com.urbanmove.profiles.tasks.ports.ProfileRepository;
+import com.urbanmove.profiles.tasks.ports.UnitOfWork;
+import com.urbanmove.profiles.tasks.ports.ProcessedEventRepository;
 import com.urbanmove.profiles.model.ProfileDetails;
 import com.urbanmove.profiles.model.UserProfile;
 import com.urbanmove.profiles.model.UserRegisteredEvent;
 import java.time.Clock;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Crea el perfil vacío de cada usuario registrado. Todo en UNA transacción (ACID, Bases de datos p. 12):
@@ -24,25 +23,25 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class UserRegisteredHandler {
     private final ProcessedEventRepository processedEvents;
     private final ProfileRepository profiles;
-    private final TransactionTemplate transactions;
+    private final UnitOfWork unitOfWork;
     private final Clock clock;
 
     public UserRegisteredHandler(ProcessedEventRepository processedEvents, ProfileRepository profiles,
-                                 TransactionTemplate transactions, Clock clock) {
+                                 UnitOfWork unitOfWork, Clock clock) {
         this.processedEvents = processedEvents;
         this.profiles = profiles;
-        this.transactions = transactions;
+        this.unitOfWork = unitOfWork;
         this.clock = clock;
     }
 
     /** @return PROCESSED si lo ha aplicado ahora, DUPLICATE si ya se había procesado */
     public Outcome handle(UserRegisteredEvent event) {
-        return transactions.execute(status -> {
+        return unitOfWork.call(() -> {
             if (processedEvents.exists(event.eventId())) {
                 return Outcome.DUPLICATE;
             }
             Instant now = clock.instant();
-            processedEvents.record(event.eventId(), UserRegisteredReader.TYPE, now);
+            processedEvents.record(event.eventId(), UserRegisteredEvent.TYPE, now);
             if (profiles.findById(event.userId()).isEmpty()) {
                 profiles.insert(UserProfile.newProfile(event.userId(), ProfileDetails.empty(), now));
             }

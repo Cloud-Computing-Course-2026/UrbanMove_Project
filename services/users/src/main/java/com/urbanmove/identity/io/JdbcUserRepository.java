@@ -1,5 +1,6 @@
 package com.urbanmove.identity.io;
 
+import com.urbanmove.identity.tasks.ports.UserRepository;
 import com.urbanmove.identity.model.Role;
 import com.urbanmove.identity.model.UserAlreadyExistsException;
 import com.urbanmove.identity.model.UserCredential;

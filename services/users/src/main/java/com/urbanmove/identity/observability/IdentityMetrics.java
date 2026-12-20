@@ -1,5 +1,6 @@
 package com.urbanmove.identity.observability;
 
+import com.urbanmove.identity.tasks.ports.AuthenticationMetrics;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Component;
  * - identity_outbox_pending                          (eventos aún no enviados: si crece, el broker no responde)
  */
 @Component
-public class IdentityMetrics {
+public class IdentityMetrics implements AuthenticationMetrics {
     private final MeterRegistry registry;
 
     public IdentityMetrics(MeterRegistry registry, JdbcTemplate jdbc) {
@@ -24,14 +25,17 @@ public class IdentityMetrics {
                 .register(registry);
     }
 
+    @Override
     public void registration(String result) {
         registry.counter("identity.registrations", "result", result).increment();
     }
 
+    @Override
     public void login(String result) {
         registry.counter("identity.logins", "result", result).increment();
     }
 
+    @Override
     public void tokenRefresh(String result) {
         registry.counter("identity.token.refreshes", "result", result).increment();
     }

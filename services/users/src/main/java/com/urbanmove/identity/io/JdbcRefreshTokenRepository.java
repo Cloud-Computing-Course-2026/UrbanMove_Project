@@ -1,5 +1,6 @@
 package com.urbanmove.identity.io;
 
+import com.urbanmove.identity.tasks.ports.RefreshTokenRepository;
 import com.urbanmove.identity.model.RefreshToken;
 import com.urbanmove.identity.model.RevocationReason;
 import org.springframework.jdbc.core.JdbcTemplate;
