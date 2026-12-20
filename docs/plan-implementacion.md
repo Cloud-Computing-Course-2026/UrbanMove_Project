@@ -1,6 +1,6 @@
 # Plan de Implementación y Reparto de Tareas
 
-Actualizado el 16 de diciembre de 2026. El [registro ADR](adr/README.md) conserva el estado de cada decisión. Las entregas requieren evidencia de ejecución para darse por cerradas.
+Actualizado el 17 de diciembre de 2026. El [registro ADR](adr/README.md) conserva el estado de cada decisión. Las entregas requieren evidencia de ejecución para darse por cerradas.
 
 ## Reparto y coordinación
 
@@ -11,6 +11,8 @@ Actualizado el 16 de diciembre de 2026. El [registro ADR](adr/README.md) conserv
 Infraestructura/DevOps es una responsabilidad transversal: módulos Terraform, redes, balanceo, estados, secretos, permisos y pipelines deben tener un coordinador identificado antes de empezar su implementación. Esa asignación individual está pendiente; este plan no atribuye una persona sin acuerdo del equipo. Las personas A, B y C aportarán contratos y requisitos de sus servicios y participarán en las pruebas funcionales. El responsable de cada entrega se registrará en su tarea o PR.
 
 ## Punto de partida
+
+- CI (17 de diciembre de 2026). Preparados el wrapper raíz y los controles independientes de Java, Python y Compose. En una copia parcial se validaron los 13 POM con Maven 3.9.16 en caché, las ocho pruebas de los marts y la configuración de Compose. Quedan pendientes la descarga sin caché, el reactor completo con `clean verify`, las integraciones con PostgreSQL y RabbitMQ y la ejecución en GitHub Actions.
 
 - El reactor agrega los trece dominios; existen aislamiento de datos, persistencia políglota y tres marts conforme a ADR-01/02/17. Las instalaciones anteriores mantienen la [migración de datos](migracion-dominios.md) como tarea propia.
 - La [PR #21](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/pull/21) integró la primera versión de [Flota](../services/fleet/README.md) en develop mediante `4213b6d`. La [evidencia de referencia](pruebas-y-demostracion.md#verificación-de-la-primera-entrega-de-flota) cubre el alta, consulta, asignación exclusiva y liberación idempotente.

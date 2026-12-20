@@ -73,7 +73,7 @@ Invoke-RestMethod -Method Put -Uri "$base/assignments/$operation/release"
 
 El controlador usa [FleetOperations](src/main/java/com/urbanmove/fleet/application/FleetOperations.java). [FleetService](src/main/java/com/urbanmove/fleet/application/FleetService.java) coordina las seis operaciones y delimita cada escritura atómica mediante el puerto [FleetStore](src/main/java/com/urbanmove/fleet/application/FleetStore.java). El [dominio](src/main/java/com/urbanmove/fleet/domain/Fleet.java) valida identidad, tipo y transiciones. [JdbcFleetStore](src/main/java/com/urbanmove/fleet/infrastructure/JdbcFleetStore.java) aplica la transacción, toma los bloqueos en orden de operación y vehículo y obtiene de PostgreSQL el instante de liberación.
 
-Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externos desde la raíz con JDK 21 en PowerShell, usar `./services/users/mvnw.cmd -B -pl services/fleet "-Dtest=VehicleTest,FleetServiceTest,CatalogQueryTest,FleetArchitectureTest" clean test`. La compilación limpia elimina clases obsoletas de la versión anterior del adaptador. El control negativo de ArchUnit importa expresamente una clase de prueba con una dependencia SQL prohibida. Las reglas ordinarias analizan únicamente clases de producción.
+Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externos desde la raíz con JDK 21 en PowerShell, usar `./mvnw.cmd -B -pl services/fleet "-Dtest=VehicleTest,FleetServiceTest,CatalogQueryTest,FleetArchitectureTest" clean test`. La compilación limpia elimina clases obsoletas de la versión anterior del adaptador. El control negativo de ArchUnit importa expresamente una clase de prueba con una dependencia SQL prohibida. Las reglas ordinarias analizan únicamente clases de producción.
 
 ## Pruebas con PostgreSQL real
 
@@ -85,7 +85,7 @@ docker run --name urbanmove-fleet-test --rm -d -e POSTGRES_DB=fleet_test -e POST
 $env:FLEET_TEST_DB_URL='jdbc:postgresql://localhost:55439/fleet_test'
 $env:FLEET_TEST_DB_USER='fleet_test'
 $env:FLEET_TEST_DB_PASSWORD='fleet_test'
-./services/users/mvnw.cmd -B -pl services/fleet clean verify
+./mvnw.cmd -B -pl services/fleet clean verify
 docker stop urbanmove-fleet-test
 ```
 
