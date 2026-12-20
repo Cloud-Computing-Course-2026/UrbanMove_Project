@@ -67,6 +67,16 @@ class RecordUserActivityTest {
         public void save(UserHistoryEntry entry, Instant recordedAt) {
             saved.add(entry);
         }
+
+        @Override
+        public List<UserHistoryEntry> findByUser(UUID userId, int offset, int limit) {
+            return List.of();
+        }
+
+        @Override
+        public long countByUser(UUID userId) {
+            return 0;
+        }
     }
 
     private static final class InMemoryProcessedEvents implements ProcessedEventRepository {

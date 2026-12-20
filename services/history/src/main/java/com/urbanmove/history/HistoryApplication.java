@@ -1,5 +1,6 @@
 package com.urbanmove.history;
 
+import com.urbanmove.history.application.GetUserHistory;
 import com.urbanmove.history.application.ProcessedEventRepository;
 import com.urbanmove.history.application.RecordUserActivity;
 import com.urbanmove.history.application.UnitOfWork;
@@ -24,6 +25,11 @@ public class HistoryApplication {
     RecordUserActivity recordUserActivity(UserHistoryRepository entries, ProcessedEventRepository processedEvents,
                                           UnitOfWork unitOfWork, Clock clock) {
         return new RecordUserActivity(entries, processedEvents, unitOfWork, clock);
+    }
+
+    @Bean
+    GetUserHistory getUserHistory(UserHistoryRepository entries) {
+        return new GetUserHistory(entries);
     }
 
     public static void main(String[] args) {
