@@ -37,6 +37,7 @@
         <module>services/notifications</module>
         <module>services/analytics</module>
         <module>services/administration</module>
+        <module>services/history</module>
     </modules>
 
     <dependencyManagement>
