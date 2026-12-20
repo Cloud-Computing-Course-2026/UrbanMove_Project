@@ -20,7 +20,7 @@ La arquitectura de negocio define reglas, invariantes y casos de uso. La arquite
 
 ## Contexto y dominios
 
-Los tres clientes previstos son usuarios, mantenimiento y dashboard. El ADR-01 establece 13 dominios. El repositorio contiene 13 módulos Maven. La planificación previa se ha integrado en las carpetas receptoras. La [propiedad de datos](propiedad-datos.md) recoge su correspondencia. Monedero, Tarifas y Administración disponen de módulo y esquema inicial. Sus casos de uso y la coordinación entre dominios requieren implementación.
+Los tres clientes previstos son usuarios, mantenimiento y dashboard. El ADR-01 establece 13 dominios y el [ADR-22](adr/ADR-22-historial-como-microservicio-independiente.md) añade Historial como servicio propio. El repositorio contiene 13 módulos Maven; el de Historial está pendiente. La planificación previa se ha integrado en las carpetas receptoras. La [propiedad de datos](propiedad-datos.md) recoge su correspondencia. Monedero, Tarifas y Administración disponen de módulo y esquema inicial. Sus casos de uso y la coordinación entre dominios requieren implementación.
 
 ### Catálogo de dominios
 
@@ -37,6 +37,7 @@ Los tres clientes previstos son usuarios, mantenimiento y dashboard. El ADR-01 e
 11. Notificaciones
 12. Analítica
 13. Administración
+14. Historial
 
 Esta es la descomposición adoptada. Las bases previas pueden migrarse conservando las fuentes según la guía de migración.
 

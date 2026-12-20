@@ -2,7 +2,7 @@
 
 ## Código
 
-Identidad se ubica en services/users y Viajes en services/rentals. Sus paquetes, contratos, nombres de eventos y migraciones existentes se conservan. Perfiles e historial personal tienen migración V4 en Usuarios. Las guías previas se conservan bajo docs/ del dominio receptor. La planificación compartida se ubica en libs/shared.
+Identidad se ubica en services/users y Viajes en services/rentals. Sus paquetes, contratos, nombres de eventos y migraciones existentes se conservan. Perfiles tiene migración V4 en Usuarios. Historial es un servicio propio según el [ADR-22](adr/ADR-22-historial-como-microservicio-independiente.md): la tabla `user_history_events` que creó esa V4 se eliminará de Usuarios con una migración nueva. Las guías previas se conservan bajo docs/ del dominio receptor. La planificación compartida se ubica en libs/shared.
 
 Flota incorpora inventario, disponibilidad, adquisiciones y recolocación. Mantenimiento incorpora incidencias. Estaciones y Geolocalización tienen esquemas propios. Monedero, Tarifas y Administración tienen migraciones iniciales. Sus operaciones de negocio requieren implementación adicional.
 

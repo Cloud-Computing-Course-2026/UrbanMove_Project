@@ -1,6 +1,6 @@
 # Contexto del proyecto UrbanMove
 
-El [registro ADR](docs/adr/README.md) es la fuente de las decisiones arquitectónicas. El 14 de diciembre de 2026 se adoptan ADR-01, ADR-02 y ADR-17 para resolver dominios, persistencia y marts. El 15 de diciembre de 2026 se acepta ADR-06 para infraestructura Terraform en Docker local y AWS, con implementación y verificación pendientes. El 16 de diciembre se aceptan ADR-13, ADR-14 y ADR-16. ADR-19, ADR-20 y ADR-21 conservan su aprobación o aceptación. Siguen propuestos ADR-03 a ADR-05, ADR-07 a ADR-12, ADR-15 y ADR-18.
+El [registro ADR](docs/adr/README.md) es la fuente de las decisiones arquitectónicas. El 14 de diciembre de 2026 se adoptan ADR-01, ADR-02 y ADR-17 para resolver dominios, persistencia y marts. El 15 de diciembre de 2026 se acepta ADR-06 para infraestructura Terraform en Docker local y AWS, con implementación y verificación pendientes. El 16 de diciembre se aceptan ADR-13, ADR-14 y ADR-16. El 20 de diciembre se acepta ADR-22, que hace de Historial un servicio propio. ADR-19, ADR-20 y ADR-21 conservan su aprobación o aceptación. Siguen propuestos ADR-03 a ADR-05, ADR-07 a ADR-12, ADR-15 y ADR-18.
 
 ## Forma de trabajo
 
@@ -13,7 +13,7 @@ El [registro ADR](docs/adr/README.md) es la fuente de las decisiones arquitectó
 
 ## Dominios
 
-Se adoptan 13 dominios conforme al ADR-01. Consultar el [catálogo](docs/arquitectura.md#catálogo-de-dominios) y la [correspondencia de migración](docs/propiedad-datos.md). services/ contiene los 13 módulos del reactor. users conserva Identidad y rentals conserva Viajes. Los datos existentes se migran según docs/migracion-dominios.md.
+Se adoptan 14 dominios: los 13 del ADR-01 y Historial, separado por el [ADR-22](docs/adr/ADR-22-historial-como-microservicio-independiente.md). Consultar el [catálogo](docs/arquitectura.md#catálogo-de-dominios) y la [correspondencia de migración](docs/propiedad-datos.md). services/ contiene los 13 módulos del reactor; Historial irá en services/history, pendiente de crear. users conserva Identidad y rentals conserva Viajes. Los datos existentes se migran según docs/migracion-dominios.md.
 
 ## Código y adaptadores
 
