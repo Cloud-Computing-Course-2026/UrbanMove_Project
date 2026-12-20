@@ -21,7 +21,7 @@ Adoptar una arquitectura de microservicios independientes, preferentemente sin e
 
 ### Alcance de los dominios
 
-Las 15 carpetas previas se migrarán a los 13 dominios adoptados. Perfiles e identidad se agrupan en Usuarios; inventario, disponibilidad, adquisiciones y recolocación en Flota; incidencias en Mantenimiento. Historial se distribuye entre las proyecciones de Usuarios y Flota, con consumo de eventos propios de cada dominio. Estaciones gestiona aparcamientos y capacidad; Geolocalización gestiona zonas, geocercas y posición. La [tabla de propiedad](../propiedad-datos.md) fija la correspondencia operativa de transición. Monedero, Tarifas y Administración tienen dominio propio.
+Las 15 carpetas previas se migrarán a los 13 dominios adoptados. Perfiles e identidad se agrupan en Usuarios; inventario, disponibilidad, adquisiciones y recolocación en Flota; incidencias en Mantenimiento. Historial es un servicio propio, con las proyecciones de usuario y de vehículo, según el [ADR-22](ADR-22-historial-como-microservicio-independiente.md). Estaciones gestiona aparcamientos y capacidad; Geolocalización gestiona zonas, geocercas y posición. La [tabla de propiedad](../propiedad-datos.md) fija la correspondencia operativa de transición. Monedero, Tarifas y Administración tienen dominio propio.
 
 ### Implementaciones posibles
 

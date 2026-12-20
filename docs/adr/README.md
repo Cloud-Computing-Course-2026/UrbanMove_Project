@@ -1,6 +1,6 @@
 # Registro de decisiones arquitectónicas de UrbanMove
 
-Cada fichero ADR es la fuente de su decisión. El registro reúne 21 decisiones. Están aceptados ADR-01, ADR-02, ADR-06, ADR-13, ADR-14, ADR-16, ADR-17, ADR-20 y ADR-21. ADR-19 está aprobado. Siguen propuestos ADR-03 a ADR-05, ADR-07 a ADR-12, ADR-15 y ADR-18.
+Cada fichero ADR es la fuente de su decisión. El registro reúne 22 decisiones. Están aceptados ADR-01, ADR-02, ADR-06, ADR-13, ADR-14, ADR-16, ADR-17, ADR-20, ADR-21 y ADR-22. ADR-19 está aprobado. Siguen propuestos ADR-03 a ADR-05, ADR-07 a ADR-12, ADR-15 y ADR-18.
 
 Los ADR-20 y ADR-21 conservan decisiones específicas de Viajes adicionales a las decisiones ADR-01 a ADR-19. La reorganización documental se realizó el 14 de diciembre de 2026.
 
@@ -31,11 +31,12 @@ El 15 de diciembre de 2026 se acepta ADR-06 para Docker local y AWS, con ECS Far
 | [ADR-19](ADR-19-independencia-del-proveedor-cloud.md) | Independencia del proveedor cloud | Aprobado |
 | [ADR-20](ADR-20-conservar-la-tarifa-al-iniciar-cada-viaje.md) | Conservar la tarifa al iniciar cada viaje | Aceptado, con el alcance del registro original |
 | [ADR-21](ADR-21-organizacion-de-viajes-por-responsabilidad.md) | Organización de Viajes por responsabilidad | Aceptado, con el alcance del registro original |
+| [ADR-22](ADR-22-historial-como-microservicio-independiente.md) | Historial como microservicio independiente | Aceptado el 20 de diciembre de 2026. Implementación y verificación pendientes |
 
 
 ## Criterio adoptado
 
-Se adoptan los 13 dominios del ADR-01, persistencia políglota y tres marts del ADR-02, y propiedad exclusiva de datos del ADR-17. El lago conserva raw/, trusted/ y curated/. Los marts pueden usar almacenamiento relacional o un motor analítico propio de Analítica. El código se organiza en 13 módulos. El inventario previo de 15 carpetas está consolidado en los dominios receptores. La [guía de migración](../migracion-dominios.md) conserva el procedimiento para los almacenes anteriores.
+Se adoptan 14 dominios: los 13 del ADR-01 y Historial, separado por el [ADR-22](ADR-22-historial-como-microservicio-independiente.md). Se adoptan también persistencia políglota y tres marts del ADR-02, y propiedad exclusiva de datos del ADR-17. El lago conserva raw/, trusted/ y curated/. Los marts pueden usar almacenamiento relacional o un motor analítico propio de Analítica. El código se organiza en 13 módulos; el de Historial está pendiente. El inventario previo de 15 carpetas está consolidado en los dominios receptores. La [guía de migración](../migracion-dominios.md) conserva el procedimiento para los almacenes anteriores.
 
 ADR-06 adopta módulos Terraform por destino y configuraciones local, aws-dev y aws-prod. El inventario de recursos, los límites de propiedad y los criterios de aceptación permanecen en su fichero canónico. El [plan de implementación](../plan-implementacion.md) secuencia las entregas y sus dependencias.
 
