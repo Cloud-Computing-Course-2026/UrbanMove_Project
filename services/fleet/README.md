@@ -9,6 +9,7 @@ Base: `/api/v1/fleet`. El [contrato OpenAPI](src/main/resources/static/openapi.y
 | Método y ruta | Comportamiento |
 | --- | --- |
 | `PUT /vehicles/{id}` | Alta con UUID estable y `{"vehicleType":"BICYCLE"}` o `SCOOTER`. 201 al crear; 200 al repetir; 409 si cambia el tipo. Repetir el alta conserva el estado actual. |
+| `GET /vehicles` | [Catálogo paginado](#catálogo-de-vehículos) con búsqueda por UUID y filtros combinables. |
 | `GET /vehicles/{id}` | Devuelve id, vehicleType, status y version. Estado inicial AVAILABLE; ASSIGNED mientras esté asignado. |
 | `PUT /assignments/{operationId}` | Cuerpo `{"vehicleId":"<uuid>"}`. 201 al asignar; 200 al repetir; 409 si está ocupado o el identificador pertenece a otro vehículo. |
 | `GET /assignments/{operationId}` | Consulta persistente del resultado: operationId, vehicleId, status ACTIVE/RELEASED y releasedAt. |
@@ -19,6 +20,35 @@ UUID o cuerpos inválidos producen 400; recursos ausentes, 404; conflictos de ne
 El consumidor genera `operationId` antes de enviar la asignación y lo conserva para reintentos y consultas. Tras una respuesta perdida, puede consultar o repetir la misma petición. Si ya fue liberada, recibe RELEASED y no vuelve a adquirir el recurso; una nueva asignación requiere otro identificador. Los errores 404/409 no crean asignaciones y pueden reevaluarse en otra petición.
 
 Cada mutación se confirma en una transacción local. El adaptador JDBC bloquea por operación mediante advisory locks transaccionales y por vehículo mediante `SELECT FOR UPDATE`; el índice parcial de V1 impide dos asignaciones activas. La asignación persistida mantiene la identidad de la operación incluso después de liberarla. El bloqueo entre operaciones del mismo vehículo se resuelve en PostgreSQL, también con varias réplicas del servicio. El dominio y el puerto de aplicación no dependen de Spring ni de PostgreSQL. Otro motor requiere un adaptador con garantías equivalentes.
+
+## Catálogo de vehículos
+
+`GET /api/v1/fleet/vehicles` devuelve 200 con `items` y `nextCursor`. Cada elemento tiene la misma forma que la consulta individual. Si no hay coincidencias, devuelve `{"items":[],"nextCursor":null}`. La consulta directa por ruta sigue devolviendo 404 para un UUID inexistente.
+
+| Parámetro opcional | Uso |
+| --- | --- |
+| `id` | UUID completo con guiones. Coincidencia exacta. |
+| `vehicleType` | `BICYCLE` o `SCOOTER`. |
+| `status` | `AVAILABLE`, `ASSIGNED` o `WITHDRAWN`. La inmovilización por API sigue pendiente de F05. |
+| `limit` | Entero de 1 a 100. Por defecto, 25. |
+| `cursor` | Valor opaco de la respuesta anterior. Repetir los mismos filtros. El tamaño de página puede variar. |
+
+Los filtros se aplican conjuntamente. Las bajas `RETIRED` se excluyen incluso al buscar por UUID. Se rechazan con 400 las consultas con parámetros desconocidos, repetidos o inválidos y los cursores que no corresponden a los filtros.
+
+Ejemplo en PowerShell con el servicio local iniciado y bicicletas disponibles en la base de desarrollo.
+
+```powershell
+$catalogo = 'http://localhost:8103/api/v1/fleet/vehicles'
+$filtros = 'vehicleType=BICYCLE&status=AVAILABLE&limit=2'
+$pagina = Invoke-RestMethod -Uri "${catalogo}?${filtros}"
+$pagina.items
+if ($pagina.nextCursor) {
+    $siguiente = Invoke-RestMethod -Uri "${catalogo}?${filtros}&cursor=$($pagina.nextCursor)"
+    $siguiente.items
+}
+```
+
+El orden es ascendente por UUID de PostgreSQL. Cada página comienza después del último UUID entregado. El cursor es nulo al terminar, incluso cuando la última página está llena. Con datos estables se recorre el conjunto una sola vez. Las escrituras concurrentes pueden cambiar las coincidencias entre peticiones. Solo una asignación confirmada garantiza exclusividad.
 
 ## Ejecución
 
@@ -41,9 +71,9 @@ Invoke-RestMethod -Method Put -Uri "$base/assignments/$operation/release"
 
 ## Arquitectura y pruebas del núcleo
 
-El controlador usa [FleetOperations](src/main/java/com/urbanmove/fleet/application/FleetOperations.java). [FleetService](src/main/java/com/urbanmove/fleet/application/FleetService.java) coordina las cinco operaciones y delimita cada escritura atómica mediante el puerto [FleetStore](src/main/java/com/urbanmove/fleet/application/FleetStore.java). El [dominio](src/main/java/com/urbanmove/fleet/domain/Fleet.java) valida identidad, tipo y transiciones. [JdbcFleetStore](src/main/java/com/urbanmove/fleet/infrastructure/JdbcFleetStore.java) aplica la transacción, toma los bloqueos en orden de operación y vehículo y obtiene de PostgreSQL el instante de liberación.
+El controlador usa [FleetOperations](src/main/java/com/urbanmove/fleet/application/FleetOperations.java). [FleetService](src/main/java/com/urbanmove/fleet/application/FleetService.java) coordina las seis operaciones y delimita cada escritura atómica mediante el puerto [FleetStore](src/main/java/com/urbanmove/fleet/application/FleetStore.java). El [dominio](src/main/java/com/urbanmove/fleet/domain/Fleet.java) valida identidad, tipo y transiciones. [JdbcFleetStore](src/main/java/com/urbanmove/fleet/infrastructure/JdbcFleetStore.java) aplica la transacción, toma los bloqueos en orden de operación y vehículo y obtiene de PostgreSQL el instante de liberación.
 
-Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externos desde la raíz con JDK 21 en PowerShell, usar `./mvnw.cmd -B -pl services/fleet "-Dtest=VehicleTest,FleetServiceTest,FleetArchitectureTest" clean test`. La compilación limpia elimina clases obsoletas de la versión anterior del adaptador. El control negativo de ArchUnit importa expresamente una clase de prueba con una dependencia SQL prohibida. Las reglas ordinarias analizan únicamente clases de producción.
+Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externos desde la raíz con JDK 21 en PowerShell, usar `./mvnw.cmd -B -pl services/fleet "-Dtest=VehicleTest,FleetServiceTest,CatalogQueryTest,FleetArchitectureTest" clean test`. La compilación limpia elimina clases obsoletas de la versión anterior del adaptador. El control negativo de ArchUnit importa expresamente una clase de prueba con una dependencia SQL prohibida. Las reglas ordinarias analizan únicamente clases de producción.
 
 ## Pruebas con PostgreSQL real
 
@@ -71,8 +101,8 @@ El [plan](../../docs/plan-implementacion.md#piloto-de-flota) prioriza este servi
 
 | ID | Capacidad y punto de partida | Criterio de aceptación |
 | --- | --- | --- |
-| F01 | Alta y consulta individual implementadas | Mantener los cinco contratos actuales. Repetir un alta con el mismo UUID y tipo conserva versión, estado y asignación. Cambiar el tipo devuelve 409. Validar 400 y 404 según OpenAPI. |
-| F02 | Catálogo pendiente | Buscar por UUID, filtrar por tipo y estado y combinar filtros. Con datos estables, recorrer páginas con orden determinista y desempate por UUID sin duplicar ni perder activos. Un filtro válido sin resultados devuelve una colección vacía. Rechazar límites inválidos. |
+| F01 | Alta y consulta individual implementadas | Mantener los cinco contratos originales. Repetir un alta con el mismo UUID y tipo conserva versión, estado y asignación. Cambiar el tipo devuelve 409. Validar 400 y 404 según OpenAPI. |
+| F02 | Catálogo implementado | Buscar por UUID, filtrar por tipo y estado y combinar filtros. Con datos estables, recorrer páginas con orden determinista y desempate por UUID sin duplicar ni perder activos. Un filtro válido sin resultados devuelve una colección vacía. Rechazar límites inválidos. |
 | F03 | Edición y baja lógica pendientes | Editar modelo, fabricante y fecha de compra con versión esperada. Mantener UUID y tipo inmutables. Dos ediciones distintas sobre la misma versión producen una sola escritura. La baja conserva historial, excluye del catálogo disponible e impide nuevas asignaciones y reactivación por alta repetida. |
 | F04 | Asignación y liberación implementadas | Con dos solicitantes y un vehículo disponible, solo uno obtiene la asignación y el otro recibe 409. Una clave reutilizada para otro vehículo falla. Tras perder la respuesta y reiniciar, consultar o repetir recupera el resultado. Una liberación antigua nunca afecta a la nueva asignación. |
 | F05 | Inmovilización y reincorporación pendientes | Aplicar las [transiciones de Flota](../../docs/estados.md#transiciones-de-flota). Conservar motivo, referencia de intervención y autor. Probar competición entre asignación, retirada y baja. Solo una operación incompatible puede ganar. Repetir una orden antigua nunca anula otra posterior. |
@@ -80,7 +110,7 @@ El [plan](../../docs/plan-implementacion.md#piloto-de-flota) prioriza este servi
 | F07 | Acceso protegido pendiente | Separar permisos de consulta, gestión de inventario, asignación por servicios e intervención técnica. Autenticar y autorizar también las repeticiones. Probar cada permiso concedido y denegado, 401 sin token válido y 403 sin autorización, sin efectos ni exposición de resultados ajenos. |
 | F08 | Contratos y operación pendientes de verificación completa | Actualizar OpenAPI y publicar AsyncAPI con ejemplos válidos e inválidos. Detectar cambios incompatibles en CI. Verificar límites del núcleo, migraciones incrementales desde V1 con asignaciones activas, aislamiento de credenciales, salud, métricas y trazas correlacionadas. Superar los casos locales 1 a 4 de la [batería de fallos](../../docs/pruebas-y-demostracion.md#piloto-de-flota). |
 
-El núcleo queda cerrado al superar F01–F08 con PostgreSQL real, mensajería y autorización activas. Se admite un consumidor de prueba para verificar efectos. Los diez casos actuales acreditan parte de esta base. La portabilidad requiere ejecutar los cinco casos en ambos destinos.
+El núcleo queda cerrado al superar F01–F08 con PostgreSQL real, mensajería y autorización activas. Se admite un consumidor de prueba para verificar efectos. Las pruebas actuales acreditan parte de esta base. La portabilidad requiere ejecutar los cinco casos en ambos destinos.
 
 ### Dominio completo
 

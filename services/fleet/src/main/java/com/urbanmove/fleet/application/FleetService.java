@@ -21,6 +21,14 @@ public final class FleetService implements FleetOperations {
     }
 
     @Override
+    public CatalogQuery.Page catalog(CatalogQuery query) {
+        int limit = query.limit();
+        var rows = store.search(query.filters(), query.after(), limit + 1);
+        if (rows.size() <= limit) return new CatalogQuery.Page(rows, null);
+        return new CatalogQuery.Page(rows.subList(0, limit), rows.get(limit - 1).id());
+    }
+
+    @Override
     public Vehicle vehicle(UUID vehicleId) {
         return store.findVehicle(vehicleId).orElseThrow(FleetService::missingVehicle);
     }

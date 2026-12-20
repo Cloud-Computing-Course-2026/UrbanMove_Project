@@ -3,11 +3,15 @@ package com.urbanmove.fleet.application;
 import com.urbanmove.fleet.domain.Fleet.Assignment;
 import com.urbanmove.fleet.domain.Fleet.Vehicle;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 /** Outbound port. Locks last until atomic returns or rolls back. */
 public interface FleetStore {
+    /** Visible matches ordered by UUID after the exclusive boundary, up to fetchSize. */
+    List<Vehicle> search(CatalogQuery.Filters filters, UUID after, int fetchSize);
+
     <T> T atomic(Supplier<T> work);
     boolean insertIfAbsent(Vehicle vehicle);
     Optional<Vehicle> findVehicle(UUID id);

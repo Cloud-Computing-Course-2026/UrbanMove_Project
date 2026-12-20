@@ -7,6 +7,7 @@ import java.util.UUID;
 public interface FleetOperations {
     Result<Vehicle> register(UUID vehicleId, VehicleType type);
     Vehicle vehicle(UUID vehicleId);
+    CatalogQuery.Page catalog(CatalogQuery query);
     Result<Assignment> claim(UUID operationId, UUID vehicleId);
     Assignment assignment(UUID operationId);
     Assignment release(UUID operationId);

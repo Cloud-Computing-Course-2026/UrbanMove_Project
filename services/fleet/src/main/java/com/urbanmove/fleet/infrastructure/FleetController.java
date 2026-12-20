@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.net.URI;
 import java.util.UUID;
+import org.springframework.util.MultiValueMap;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,6 +28,12 @@ public class FleetController {
         var result = fleet.register(id, request.vehicleType());
         return result.created() ? ResponseEntity.created(URI.create("/api/v1/fleet/vehicles/" + id)).body(result.value())
                 : ResponseEntity.ok(result.value());
+    }
+
+    @GetMapping("/vehicles")
+    public CatalogHttp.Response catalog(@RequestParam MultiValueMap<String, String> params) {
+        var query = CatalogHttp.parse(params);
+        return CatalogHttp.response(query.filters(), fleet.catalog(query));
     }
 
     @GetMapping("/vehicles/{id}")
