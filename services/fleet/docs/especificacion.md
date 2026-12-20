@@ -1,6 +1,6 @@
 # Flota · Especificación funcional y técnica
 
-**Fase 1 · 16 de diciembre de 2026 · Diseño aceptado y propuestas de detalle.** Esta guía desarrolla los [criterios F01–F11](../README.md#criterios-de-cierre-de-flota) y el [plan del piloto](../../../docs/plan-implementacion.md#piloto-de-flota). El [OpenAPI 1.0.0](../src/main/resources/static/openapi.yaml) sigue siendo el contrato de las cinco operaciones implementadas. Las rutas, permisos, eventos y migraciones adicionales de esta guía están pendientes. Para cada incremento se actualizarán primero los contratos ejecutables y las pruebas de compatibilidad.
+**Fase 1 · 16 de diciembre de 2026 · Diseño aceptado y propuestas de detalle.** Esta guía desarrolla los [criterios F01–F11](../README.md#criterios-de-cierre-de-flota) y el [plan del piloto](../../../docs/plan-implementacion.md#piloto-de-flota). El [OpenAPI 1.1.0](../src/main/resources/static/openapi.yaml) sigue siendo el contrato de las seis operaciones implementadas. F02 está implementado. Las demás ampliaciones, permisos, eventos y migraciones siguen pendientes. Para cada incremento se actualizarán primero los contratos ejecutables y las pruebas de compatibilidad.
 
 ## Alcance y autoridad
 
@@ -16,7 +16,7 @@ Flota decide si un activo se puede asignar. Un listado es una instantánea infor
 
 F01–F08 forman el núcleo. F09–F11 amplían el servicio tras el piloto. Durante las pruebas locales se admiten consumidores y clientes de prueba identificados como tales. El cierre distribuido exige los propietarios reales.
 
-## Contrato HTTP propuesto
+## Contrato HTTP y ampliaciones previstas
 
 Base actual `/api/v1/fleet`. Los identificadores de vehículo, asignación e intervención son UUID. Se mantiene `BICYCLE` o `SCOOTER`. El adaptador de un consumidor antiguo traduce `BIKE` a `BICYCLE`. Un identificador numérico de reserva se guarda como referencia externa con su origen, nunca se convierte en el UUID de operación.
 
@@ -24,14 +24,16 @@ Conservar las respuestas actuales de alta, consulta, asignación y liberación, 
 
 | Caso | Operación adicional | Entrada y resultado |
 | --- | --- | --- |
-| F02 | `GET /vehicles` | Filtros opcionales `id`, `vehicleType`, `status`, combinados por intersección. 200 con `items` y `nextCursor` nulo al terminar. |
+| F02 implementado | `GET /vehicles` | Filtros opcionales `id`, `vehicleType`, `status`, combinados por intersección. 200 con `items` y `nextCursor` nulo al terminar. |
 | F03 | `PATCH /vehicles/{id}` | Uno o más de `model`, `manufacturer`, `purchaseDate`. 200 con el activo y su ETag. Omitir conserva el valor. |
 | F03 | `PUT /vehicles/{id}/retirement` | `reason` obligatorio. En un activo retirado exigir además `workOrderId` vigente con cierre técnico para baja ya confirmado. 200 con el activo dado de baja. Se conserva la consulta por UUID. |
 | F05 | `PUT /vehicles/{id}/withdrawals/{workOrderId}` | `reason` obligatorio. 200 con retirada efectiva o 202 con `pendingWithdrawal=true` si hay asignación activa. |
 | F05 | `PUT /vehicles/{id}/withdrawals/{workOrderId}/return` | Mantenimiento confirma cierre y aptitud para servicio. 200 con el activo reincorporado. |
 | F06 | `GET /vehicles/{id}/history` | 200 con cambios por versión ascendente y paginación por cursor. Devuelve instante UTC, operación, versión y transición. Restringir actor y motivo a auditoría. |
 
-**Consulta.** Orden ascendente por UUID en catálogo. Límite propuesto de 25, entre 1 y 100. Cursor opaco ligado a filtros, orden y último elemento. Rechazar su reutilización con otros filtros. Excluir bajas salvo filtro explícito `status=RETIRED` con permiso de inventario. Un filtro válido sin coincidencias da 200 con lista vacía. La consulta individual de un UUID inexistente da 404. La paginación garantiza continuidad sobre datos estables.
+**Consulta F02.** El [catálogo](../README.md#catálogo-de-vehículos) busca por UUID exacto. El puerto de aplicación solicita una fila adicional para determinar si existe otra página. JDBC aplica filtros parametrizados, frontera exclusiva y límite en la consulta sobre la clave primaria de activos. El adaptador HTTP codifica el último UUID y una suma de comprobación ligada a los filtros y al orden. El cursor no otorga permisos ni representa una instantánea persistente.
+
+Las bajas están excluidas del catálogo. La consulta administrativa explícita de `RETIRED` requiere F03 y autorización de inventario de F07. Hasta entonces el filtro se rechaza con 400.
 
 **Validación.** En altas existentes se conserva el cuerpo de v1. Para las nuevas operaciones, rechazar campos desconocidos, nulos, texto vacío, cambios de identidad, tipo, versión o estado directo. Propuesta de 120 caracteres como máximo para modelo y fabricante y 500 para motivo. Fecha de compra en formato AAAA-MM-DD, hasta el día actual UTC. Permitir edición de metadatos de activos disponibles o retirados temporalmente. Un cambio sin diferencias responde 200 sin crear otra versión.
 
@@ -70,7 +72,7 @@ El piloto usa una identidad de prueba con permisos explícitos de asignación y 
 
 ## Persistencia y componentes
 
-El módulo conserva Java 17 y el reactor requiere JDK 21. Las cinco operaciones actuales tienen [núcleo y adaptador separados](../README.md#arquitectura-y-pruebas-del-núcleo). El puerto de salida cubre lectura, escritura, bloqueos y ejecución transaccional. Las pruebas de ArchUnit verifican que dominio y aplicación se mantienen independientes de Spring, JDBC y SDK cloud. Introducir puertos adicionales para historial y publicación pendiente al abordar F06.
+El módulo conserva Java 17 y el reactor requiere JDK 21. Las seis operaciones actuales tienen [núcleo y adaptador separados](../README.md#arquitectura-y-pruebas-del-núcleo). El puerto de salida cubre lectura, escritura, bloqueos y ejecución transaccional. Las pruebas de ArchUnit verifican que dominio y aplicación se mantienen independientes de Spring, JDBC y SDK cloud. Introducir puertos adicionales para historial y publicación pendiente al abordar F06.
 
 Ampliar exclusivamente PostgreSQL `urbanmove_fleet` mediante migraciones Flyway posteriores a V1. Los nombres siguientes son lógicos. Conservar UUID, versiones, resultados previos, índice único parcial de asignaciones activas y unicidad de `operation_id`.
 
@@ -128,4 +130,4 @@ El [registro ADR](../../../docs/adr/README.md) conserva la autoridad y los estad
 
 ## Validación de la fase
 
-Revisar con los responsables del dominio y sus consumidores las propuestas anteriores. Los valores de paginación, límites de texto, permisos y nombres de eventos son decisiones de diseño propuestas. Antes de programar cada incremento, registrar los acuerdos y preparar ejemplos positivos, negativos y de repetición. La [batería del piloto](../../../docs/pruebas-y-demostracion.md#piloto-de-flota) y los [criterios de cierre](../README.md#criterios-de-cierre-de-flota) mantienen las condiciones de aceptación.
+Revisar con los responsables del dominio y sus consumidores las propuestas anteriores. Los límites de texto, permisos y nombres de eventos son decisiones de diseño propuestas. Antes de programar cada incremento, registrar los acuerdos y preparar ejemplos positivos, negativos y de repetición. La [batería del piloto](../../../docs/pruebas-y-demostracion.md#piloto-de-flota) y los [criterios de cierre](../README.md#criterios-de-cierre-de-flota) mantienen las condiciones de aceptación.

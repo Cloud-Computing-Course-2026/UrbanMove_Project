@@ -1,5 +1,6 @@
 package com.urbanmove.fleet;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.urbanmove.fleet.application.FleetOperations;
 import com.urbanmove.fleet.domain.Fleet.*;
 import java.util.UUID;
@@ -28,6 +29,8 @@ class FleetIntegrationTest {
     @Autowired FleetOperations fleet;
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    private static final String CATALOG = "/api/v1/fleet/vehicles";
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -38,6 +41,115 @@ class FleetIntegrationTest {
 
     @BeforeEach
     void clean() { jdbc.execute("TRUNCATE assignments, assets, fleet_operations CASCADE"); }
+
+    @Test
+    void emptyCatalogAndMissingIdReturnEmptyPages() throws Exception {
+        mvc.perform(get(CATALOG))
+                .andExpect(status().isOk()).andExpect(content().json("{\"items\":[],\"nextCursor\":null}", true));
+        vehicle();
+        mvc.perform(get(CATALOG).param("id", UUID.randomUUID().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void searchCombinesIdTypeAndCurrentAssignmentStatus() throws Exception {
+        UUID bicycle = vehicle();
+        UUID scooter = UUID.randomUUID();
+        fleet.register(scooter, VehicleType.SCOOTER);
+        UUID operation = UUID.randomUUID();
+        fleet.claim(operation, bicycle);
+
+        mvc.perform(get(CATALOG).param("id", bicycle.toString()).param("vehicleType", "BICYCLE")
+                        .param("status", "ASSIGNED"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(bicycle.toString()))
+                .andExpect(jsonPath("$.items[0].version").value(1))
+                .andExpect(jsonPath("$.items[0].status").value("ASSIGNED"));
+        mvc.perform(get(CATALOG).param("id", scooter.toString()).param("vehicleType", "BICYCLE"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(get(CATALOG).param("vehicleType", "BICYCLE").param("status", "AVAILABLE"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(get(CATALOG).param("status", "AVAILABLE"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].vehicleType").value("SCOOTER"));
+        fleet.release(operation);
+        mvc.perform(get(CATALOG).param("status", "ASSIGNED"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void cursorUsesDatabaseUuidOrderAndPreservesFiltersAcrossPages() throws Exception {
+        UUID first = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID middle = UUID.fromString("80000000-0000-0000-0000-000000000000");
+        UUID last = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        for (UUID id : List.of(last, first, middle)) fleet.register(id, VehicleType.BICYCLE);
+        fleet.register(UUID.fromString("11111111-0000-0000-0000-000000000001"), VehicleType.SCOOTER);
+
+        var page = firstPage();
+        assertThat(page.at("/items/0/id").asText()).isEqualTo(first.toString());
+        String cursor = page.get("nextCursor").asText();
+        var next = get(CATALOG).param("cursor", cursor).param("limit", "2").param("vehicleType", "BICYCLE");
+        for (int repeat = 0; repeat < 2; repeat++) {
+            mvc.perform(next).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(2))
+                    .andExpect(jsonPath("$.items[0].id").value(middle.toString()))
+                    .andExpect(jsonPath("$.items[1].id").value(last.toString()))
+                    .andExpect(jsonPath("$.nextCursor").value(org.hamcrest.Matchers.nullValue()));
+        }
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode firstPage() throws Exception {
+        var result = mvc.perform(get(CATALOG).param("vehicleType", "BICYCLE").param("limit", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.nextCursor").isNotEmpty()).andReturn();
+        return json.readTree(result.getResponse().getContentAsByteArray());
+    }
+
+    @Test
+    void invalidOrMismatchedCursorReturnsBadRequest() throws Exception {
+        vehicle();
+        vehicle();
+        String cursor = firstPage().get("nextCursor").asText();
+        mvc.perform(get(CATALOG).param("cursor", cursor)).andExpect(status().isBadRequest());
+        mvc.perform(get(CATALOG).param("cursor", cursor).param("vehicleType", "SCOOTER"))
+                .andExpect(status().isBadRequest());
+        int end = cursor.length() - 1;
+        String altered = cursor.substring(0, end) + (cursor.charAt(end) == 'A' ? "B" : "A");
+        mvc.perform(get(CATALOG).param("cursor", altered).param("vehicleType", "BICYCLE"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsInvalidFiltersDuplicateParametersAndOutOfRangeLimits() throws Exception {
+        for (String value : List.of("", "0", "-1", "101", "1.5", "2147483648")) {
+            mvc.perform(get(CATALOG).param("limit", value)).andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+        }
+        for (String param : List.of("id", "status", "vehicleType", "cursor", "unknown")) {
+            mvc.perform(get(CATALOG).param(param, "invalid!")).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get(CATALOG).param("id", "1-1-1-1-1")).andExpect(status().isBadRequest());
+        mvc.perform(get(CATALOG).param("limit", "1", "2")).andExpect(status().isBadRequest());
+        mvc.perform(get(CATALOG).param("status", "RETIRED")).andExpect(status().isBadRequest());
+        mvc.perform(get(CATALOG).param("cursor", "a".repeat(129))).andExpect(status().isBadRequest());
+        mvc.perform(get(CATALOG).param("cursor", "AAAA")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void defaultPageIsBoundedAndRetiredAssetsStayHidden() throws Exception {
+        jdbc.update("""
+                INSERT INTO assets (id, vehicle_type, status)
+                SELECT md5(i::text)::uuid, 'SCOOTER', 'AVAILABLE' FROM generate_series(1,26) i
+                """);
+        UUID retired = vehicle();
+        jdbc.update("UPDATE assets SET status = 'RETIRED' WHERE id = ?", retired);
+        mvc.perform(get(CATALOG)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(25)).andExpect(jsonPath("$.nextCursor").isNotEmpty());
+        mvc.perform(get(CATALOG).param("limit", "100")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(26));
+        mvc.perform(get(CATALOG).param("id", retired.toString())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
+    }
 
     UUID vehicle() {
         UUID id = UUID.randomUUID();

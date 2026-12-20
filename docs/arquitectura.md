@@ -72,7 +72,7 @@ Las reglas y casos de uso deben ser independientes de Spring. En [Flota](../serv
 | Componente | Alcance actual |
 | --- | --- |
 | Reservas | Controlador esqueleto con respuestas 501. El SQL define tablas e índices parciales. Lógica de bloqueo y publicación pendientes. |
-| Flota | API de alta/consulta, asignación exclusiva y liberación idempotente en PostgreSQL. Recuperación por identificador persistente; integración con Reservas y Viajes y eventos pendientes. |
+| Flota | API de alta, consulta individual, [catálogo paginado con filtros](../services/fleet/README.md#catálogo-de-vehículos), asignación exclusiva y liberación idempotente en PostgreSQL. Recuperación por identificador persistente; integración con Reservas y Viajes y eventos pendientes. |
 | Identidad | Persistencia JDBC/Flyway, JWT propios, sesiones y outbox. La federación OIDC del ADR-10 requiere integración y migración. |
 | Viajes | Demo Java 21 con Maven Wrapper, H2/PostgreSQL, gateway demo y outbox RabbitMQ. Organización del ADR-21. Integración remota pendiente. |
 | Estaciones | Arranque, salud y esquema PostgreSQL. [Contrato del piloto](../services/stations/README.md#piloto-propuesto) pendiente. |

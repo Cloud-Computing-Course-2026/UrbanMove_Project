@@ -114,6 +114,14 @@ Durante la integración se corrigieron los scripts Linux con finales LF, la incl
 
 La imagen de producción de Analítica se construyó desde POM y fuentes, sin usar target del host. En el consumidor real, un evento con importe inválido se envió a la DLQ y el siguiente evento válido actualizó el mart.
 
+## Verificación del catálogo de Flota
+
+F02 se verificó en la rama `feature/fleet-catalog` sobre `5a8f9b1`. Maven con JDK 21 y PostgreSQL 17 Alpine desechable ejecutó 35 pruebas del módulo sin errores, fallos ni omisiones. Se mantienen los 26 casos anteriores y se incorporan tres de aplicación y seis de integración HTTP con PostgreSQL.
+
+Los casos nuevos comprueban búsqueda por UUID, intersección de filtros, cambios de disponibilidad, exclusión de bajas, límites y errores 400. La paginación cubre identificadores a ambos lados del bit de signo, reintento de página, cambios de tamaño, última página completa y rechazo del cursor alterado o aplicado a otros filtros.
+
+La comparación local de OpenAPI 1.1.0 con 1.0.0 verificó las rutas y componentes previos y resolvió las referencias internas. La ejecución remota de CI y la comparación entre Docker y AWS quedan pendientes.
+
 ## Verificación de la primera entrega de Flota
 
 **Adaptación local al ADR-16, 16 de diciembre de 2026.** Sobre la base `4213b6d`, las diez pruebas de integración pasaron antes y después de separar el núcleo de JDBC. Con JDK 21 y PostgreSQL 17 Alpine en contenedor desechable, la [verificación limpia del módulo](../services/fleet/README.md#pruebas-con-postgresql-real) completó 26 pruebas sin fallos, errores ni omisiones. Seis cubren dominio, seis aplicación y cuatro arquitectura, incluido un control negativo con JDBC. Este resultado corresponde al módulo de Flota en local. La CI de esta revisión y la portabilidad AWS siguen pendientes.

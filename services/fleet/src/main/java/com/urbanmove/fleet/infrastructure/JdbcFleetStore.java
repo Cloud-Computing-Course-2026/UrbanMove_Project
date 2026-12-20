@@ -1,7 +1,10 @@
 package com.urbanmove.fleet.infrastructure;
 
+import com.urbanmove.fleet.application.CatalogQuery;
 import com.urbanmove.fleet.application.FleetStore;
 import com.urbanmove.fleet.domain.Fleet.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -38,6 +41,31 @@ public class JdbcFleetStore implements FleetStore {
                 INSERT INTO assets(id, vehicle_type, status, version) VALUES (?, ?, ?, ?)
                 ON CONFLICT (id) DO NOTHING
                 """, vehicle.id(), vehicle.vehicleType().name(), vehicle.status(), vehicle.version()) == 1;
+    }
+
+    @Override
+    public List<Vehicle> search(CatalogQuery.Filters filters, UUID after, int fetchSize) {
+        var sql = new StringBuilder("SELECT id, vehicle_type, status, version FROM assets WHERE status <> 'RETIRED'");
+        var args = new ArrayList<Object>();
+        if (filters.id() != null) {
+            sql.append(" AND id = ?");
+            args.add(filters.id());
+        }
+        if (filters.vehicleType() != null) {
+            sql.append(" AND vehicle_type = ?");
+            args.add(filters.vehicleType().name());
+        }
+        if (filters.status() != null) {
+            sql.append(" AND status = ?");
+            args.add(filters.status().name());
+        }
+        if (after != null) {
+            sql.append(" AND id > ?");
+            args.add(after);
+        }
+        sql.append(" ORDER BY id ASC LIMIT ?");
+        args.add(fetchSize);
+        return jdbc.query(sql.toString(), VEHICLE, args.toArray());
     }
 
     @Override
