@@ -1,14 +1,15 @@
-# Propiedad y persistencia de los 13 dominios
+# Propiedad y persistencia de los 14 dominios
 
-ADR-01, ADR-02 y ADR-17 fijan catálogo y aislamiento. Cada servicio es propietario de migraciones, datos y credenciales.
+ADR-01, ADR-02, ADR-17 y ADR-22 fijan catálogo y aislamiento. Cada servicio es propietario de migraciones, datos y credenciales.
 
 | Dominio / carpeta | Almacén canónico | Alcance del esquema |
 | --- | --- | --- |
-| Usuarios / users | PostgreSQL urbanmove_users | Identidad, sesiones, outbox, API de perfiles, consumidor idempotente e historial personal |
+| Usuarios / users | PostgreSQL urbanmove_users | Identidad, sesiones, outbox, API de perfiles y consumidor idempotente |
 | Flota / fleet | PostgreSQL urbanmove_fleet | Activos, asignación exclusiva y operaciones |
 | Estaciones / stations | PostgreSQL urbanmove_stations | Capacidad y ocupación |
 | Reservas / reservations | PostgreSQL urbanmove_reservations | Tablas e índices existentes bajo Flyway |
 | Alquileres / rentals | PostgreSQL urbanmove_rentals | Migraciones y outbox existentes de Viajes |
+| Historial / history | PostgreSQL urbanmove_history | Historial de usuario y de vehículo construido con eventos y registro de eventos procesados. Servicio pendiente |
 | Monedero / wallet | PostgreSQL urbanmove_wallet | Ledger y retenciones |
 | Tarifas / pricing | PostgreSQL urbanmove_pricing | Versiones de tarifas |
 | Mantenimiento / maintenance | PostgreSQL urbanmove_maintenance | Incidencias y órdenes |
@@ -22,6 +23,6 @@ Cada base relacional tiene un rol propio y acceso público revocado. La cuenta P
 
 Los dominios previamente planificados tienen esquema y aplicación de arranque. Flota ya implementa [alta, consulta, asignación exclusiva y liberación idempotente](../services/fleet/README.md) sobre sus propias tablas. Las operaciones de los restantes dominios planificados requieren implementación. La integración con Reservas y Viajes y las compensaciones distribuidas siguen pendientes, manteniendo los límites actuales de la demo de Viajes.
 
-Usuarios y Flota absorben las proyecciones personales y de vehículos del antiguo history. Estaciones separa aparcamientos y capacidad de las zonas y geocercas de Geolocalización. Las guías de transición se conservan dentro del dominio receptor.
+Historial es un servicio propio según el [ADR-22](adr/ADR-22-historial-como-microservicio-independiente.md). La auditoría de cambios de cada vehículo se queda en Flota. Estaciones separa aparcamientos y capacidad de las zonas y geocercas de Geolocalización. Las guías de transición se conservan dentro del dominio receptor.
 
 Consultar la [migración](migracion-dominios.md) para conservar las bases existentes. La demo mantiene su configuración independiente. Los nombres fuente identity y rides en eventos y artefactos se conservan para sus consumidores.
