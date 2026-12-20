@@ -4,9 +4,13 @@ Actualizado el 17 de diciembre de 2026. El [registro ADR](adr/README.md) conserv
 
 ## Reparto y coordinación
 
-- **Persona A**: App de usuarios, identidad, perfiles, reservas, viajes y pruebas.
-- **Persona B**: App de mantenimiento, inventario, disponibilidad, incidencias, mantenimiento, recolocación y Lambdas.
-- **Persona C**: Historial, Data Lake, data marts, analítica operacional y dashboard.
+Reparto acordado por el equipo el 19 de diciembre de 2026:
+
+- **Persona A (Alba)**: App de usuarios, identidad, perfiles, historial, reservas y pruebas.
+- **Persona B (Néstor)**: App de mantenimiento, inventario, disponibilidad, incidencias, mantenimiento, recolocación, viajes y Lambdas.
+- **Persona C (Alejandro)**: Data Lake, data marts, analítica operacional, notificaciones y dashboard.
+
+Historial es un servicio propio según el [ADR-22](adr/ADR-22-historial-como-microservicio-independiente.md).
 
 Infraestructura/DevOps es una responsabilidad transversal: módulos Terraform, redes, balanceo, estados, secretos, permisos y pipelines deben tener un coordinador identificado antes de empezar su implementación. Esa asignación individual está pendiente; este plan no atribuye una persona sin acuerdo del equipo. Las personas A, B y C aportarán contratos y requisitos de sus servicios y participarán en las pruebas funcionales. El responsable de cada entrega se registrará en su tarea o PR.
 
