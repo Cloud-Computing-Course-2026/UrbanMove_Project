@@ -1,6 +1,6 @@
 # UrbanMove
 
-Monorepo de 13 dominios conforme al [registro ADR](docs/adr/README.md), con Java/Maven, procesamiento Python, PostgreSQL, MongoDB y lago S3.
+Monorepo de 14 dominios conforme al [registro ADR](docs/adr/README.md), con Java/Maven, procesamiento Python, PostgreSQL, MongoDB y lago S3.
 
 El [ADR-06](docs/adr/ADR-06-infraestructura-como-codigo-modular.md), aceptado el 15 de diciembre de 2026, define la infraestructura Terraform para Docker local y AWS. El diseño combina ECS Fargate para cargas permanentes y AWS Lambda para tres funciones puntuales. Su implementación y verificación siguen pendientes; los comandos de este README utilizan Compose. El [plan de implementación](docs/plan-implementacion.md) organiza las entregas y sus dependencias.
 
@@ -10,7 +10,7 @@ El diseño adoptado incluye [ADR-13](docs/adr/ADR-13-versionado-de-apis-y-contra
 
 ~~~text
 services/
-  users/             Identidad, perfiles e historial personal
+  users/             Identidad y perfiles
   fleet/             Inventario, asignaciones y operaciones de flota
   stations/          Estaciones y capacidad
   reservations/      Reservas
@@ -23,9 +23,10 @@ services/
   notifications/     Entregas
   analytics/         Consulta de los tres marts
   administration/    Auditoría y administración
+  history/           Historial de usuario y de vehículo
 ~~~
 
-El POM raíz agrega los 13 módulos. Compilar desde la raíz con JDK 21, manteniendo Java 17 como nivel de los módulos compatibles.
+El POM raíz agrega los 14 módulos. Compilar desde la raíz con JDK 21, manteniendo Java 17 como nivel de los módulos compatibles.
 
 ~~~powershell
 ./mvnw.cmd -B -ntp clean verify
@@ -50,7 +51,7 @@ Preparar .env desde .env.example y definir JWT_SECRET.
 docker compose up --build -d
 ~~~
 
-Arranca Usuarios mediante la clave compatible identity-service, Reservas, Telemetría, Analítica, el consumidor de eventos y PostgreSQL/RabbitMQ/MongoDB/LocalStack. El perfil domains activa los demás módulos relacionales: Flota tiene [API de asignación y liberación](services/fleet/README.md); los restantes conservan migraciones y arranque, con operaciones de negocio pendientes.
+Arranca Usuarios mediante la clave compatible identity-service, Reservas, Telemetría, Analítica, el consumidor de eventos y PostgreSQL/RabbitMQ/MongoDB/LocalStack. El perfil domains activa los demás módulos relacionales: Flota tiene [API de asignación y liberación](services/fleet/README.md) e Historial la [consulta del historial propio](services/history/README.md); los restantes conservan migraciones y arranque, con operaciones de negocio pendientes.
 
 ~~~powershell
 docker compose --profile domains --profile rentals-demo up --build -d

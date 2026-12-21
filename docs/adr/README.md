@@ -31,12 +31,12 @@ El 15 de diciembre de 2026 se acepta ADR-06 para Docker local y AWS, con ECS Far
 | [ADR-19](ADR-19-independencia-del-proveedor-cloud.md) | Independencia del proveedor cloud | Aprobado |
 | [ADR-20](ADR-20-conservar-la-tarifa-al-iniciar-cada-viaje.md) | Conservar la tarifa al iniciar cada viaje | Aceptado, con el alcance del registro original |
 | [ADR-21](ADR-21-organizacion-de-viajes-por-responsabilidad.md) | Organización de Viajes por responsabilidad | Aceptado, con el alcance del registro original |
-| [ADR-22](ADR-22-historial-como-microservicio-independiente.md) | Historial como microservicio independiente | Aceptado el 20 de diciembre de 2026. Implementación y verificación pendientes |
+| [ADR-22](ADR-22-historial-como-microservicio-independiente.md) | Historial como microservicio independiente | Aceptado el 20 de diciembre de 2026. Primer incremento implementado, historial de vehículo pendiente |
 
 
 ## Criterio adoptado
 
-Se adoptan 14 dominios: los 13 del ADR-01 y Historial, separado por el [ADR-22](ADR-22-historial-como-microservicio-independiente.md). Se adoptan también persistencia políglota y tres marts del ADR-02, y propiedad exclusiva de datos del ADR-17. El lago conserva raw/, trusted/ y curated/. Los marts pueden usar almacenamiento relacional o un motor analítico propio de Analítica. El código se organiza en 13 módulos; el de Historial está pendiente. El inventario previo de 15 carpetas está consolidado en los dominios receptores. La [guía de migración](../migracion-dominios.md) conserva el procedimiento para los almacenes anteriores.
+Se adoptan 14 dominios: los 13 del ADR-01 y Historial, separado por el [ADR-22](ADR-22-historial-como-microservicio-independiente.md). Se adoptan también persistencia políglota y tres marts del ADR-02, y propiedad exclusiva de datos del ADR-17. El lago conserva raw/, trusted/ y curated/. Los marts pueden usar almacenamiento relacional o un motor analítico propio de Analítica. El código se organiza en 14 módulos. El inventario previo de 15 carpetas está consolidado en los dominios receptores. La [guía de migración](../migracion-dominios.md) conserva el procedimiento para los almacenes anteriores.
 
 ADR-06 adopta módulos Terraform por destino y configuraciones local, aws-dev y aws-prod. El inventario de recursos, los límites de propiedad y los criterios de aceptación permanecen en su fichero canónico. El [plan de implementación](../plan-implementacion.md) secuencia las entregas y sus dependencias.
 

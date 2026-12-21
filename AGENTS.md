@@ -13,7 +13,7 @@ El [registro ADR](docs/adr/README.md) es la fuente de las decisiones arquitectó
 
 ## Dominios
 
-Se adoptan 14 dominios: los 13 del ADR-01 y Historial, separado por el [ADR-22](docs/adr/ADR-22-historial-como-microservicio-independiente.md). Consultar el [catálogo](docs/arquitectura.md#catálogo-de-dominios) y la [correspondencia de migración](docs/propiedad-datos.md). services/ contiene los 13 módulos del reactor; Historial irá en services/history, pendiente de crear. users conserva Identidad y rentals conserva Viajes. Los datos existentes se migran según docs/migracion-dominios.md.
+Se adoptan 14 dominios: los 13 del ADR-01 y Historial, separado por el [ADR-22](docs/adr/ADR-22-historial-como-microservicio-independiente.md). Consultar el [catálogo](docs/arquitectura.md#catálogo-de-dominios) y la [correspondencia de migración](docs/propiedad-datos.md). services/ contiene los 14 módulos del reactor. users conserva Identidad y rentals conserva Viajes. Los datos existentes se migran según docs/migracion-dominios.md.
 
 ## Código y adaptadores
 

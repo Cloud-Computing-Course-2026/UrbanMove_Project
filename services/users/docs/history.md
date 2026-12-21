@@ -12,4 +12,4 @@ Base de datos aislada: `urbanmove_history` en PostgreSQL.
 
 ## Migración al catálogo adoptado
 
-Las proyecciones personales se integran en Usuarios y las de flota en Flota. Analítica conserva sus conjuntos agregados. La [tabla de propiedad](../../../docs/propiedad-datos.md) documenta esta distribución conforme al ADR-01.
+Historial es un servicio propio en [services/history](../../history/README.md) según el [ADR-22](../../../docs/adr/ADR-22-historial-como-microservicio-independiente.md), que sustituye el reparto entre Usuarios y Flota del ADR-01.

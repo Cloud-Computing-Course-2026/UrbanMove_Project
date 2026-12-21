@@ -20,7 +20,7 @@ La arquitectura de negocio define reglas, invariantes y casos de uso. La arquite
 
 ## Contexto y dominios
 
-Los tres clientes previstos son usuarios, mantenimiento y dashboard. El ADR-01 establece 13 dominios y el [ADR-22](adr/ADR-22-historial-como-microservicio-independiente.md) añade Historial como servicio propio. El repositorio contiene 13 módulos Maven; el de Historial está pendiente. La planificación previa se ha integrado en las carpetas receptoras. La [propiedad de datos](propiedad-datos.md) recoge su correspondencia. Monedero, Tarifas y Administración disponen de módulo y esquema inicial. Sus casos de uso y la coordinación entre dominios requieren implementación.
+Los tres clientes previstos son usuarios, mantenimiento y dashboard. El ADR-01 establece 13 dominios y el [ADR-22](adr/ADR-22-historial-como-microservicio-independiente.md) añade Historial como servicio propio. El repositorio contiene 14 módulos Maven. La planificación previa se ha integrado en las carpetas receptoras. La [propiedad de datos](propiedad-datos.md) recoge su correspondencia. Monedero, Tarifas y Administración disponen de módulo y esquema inicial. Sus casos de uso y la coordinación entre dominios requieren implementación.
 
 ### Catálogo de dominios
 
@@ -77,6 +77,7 @@ Las reglas y casos de uso deben ser independientes de Spring. En [Flota](../serv
 | Identidad | Persistencia JDBC/Flyway, JWT propios, sesiones y outbox. La federación OIDC del ADR-10 requiere integración y migración. |
 | Viajes | Demo Java 21 con Maven Wrapper, H2/PostgreSQL, gateway demo y outbox RabbitMQ. Organización del ADR-21. Integración remota pendiente. |
 | Estaciones | Arranque, salud y esquema PostgreSQL. [Contrato del piloto](../services/stations/README.md#piloto-propuesto) pendiente. |
+| Historial | Consumidor idempotente de UserRegistered y [API del historial propio](../services/history/README.md). Reservas, viajes e historial de vehículo pendientes. |
 | Otros servicios | Aplicaciones de arranque y migraciones propias. Operaciones de negocio pendientes. |
 | Telemetría | API de mediciones idempotentes en MongoDB. MQTT y publicación de alertas pendientes. |
 | Analítica | API de tres marts y consumidor RabbitMQ hacia S3 y PostgreSQL. |
@@ -84,7 +85,7 @@ Las reglas y casos de uso deben ser independientes de Spring. En [Flota](../serv
 | Clientes | Responsabilidades previstas. Su integración requiere evidencia funcional. |
 | Funciones Python | Expiración HTTP, ingesta S3 y reconstrucción de tres marts. Mantenimiento y recolocación son esqueletos. |
 
-El POM raíz agrega los 13 módulos y requiere JDK 21. Los módulos compatibles conservan nivel Java 17 y rentals usa Java 21. La base actual de desarrollo mantiene Java/Maven y Python/Boto3. El reactor conserva los niveles Java de los servicios existentes y sus adaptadores se evolucionan por dominio.
+El POM raíz agrega los 14 módulos y requiere JDK 21. Los módulos compatibles conservan nivel Java 17 y rentals usa Java 21. La base actual de desarrollo mantiene Java/Maven y Python/Boto3. El reactor conserva los niveles Java de los servicios existentes y sus adaptadores se evolucionan por dominio.
 
 ## Infraestructura y contratos
 
