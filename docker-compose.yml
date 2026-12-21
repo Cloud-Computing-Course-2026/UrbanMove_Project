@@ -18,6 +18,7 @@ services:
       NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-}
       ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-}
       ADMINISTRATION_DB_PASSWORD: ${ADMINISTRATION_DB_PASSWORD:-}
+      HISTORY_DB_PASSWORD: ${HISTORY_DB_PASSWORD:-}
     ports:
     - 5432:5432
     volumes:
@@ -290,6 +291,31 @@ services:
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
       postgres:
+        condition: service_healthy
+    profiles:
+    - domains
+  history-service:
+    build:
+      context: .
+      dockerfile: services/history/Dockerfile
+    ports:
+    - 127.0.0.1:8111:8111
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/urbanmove_history
+      DB_USER: history
+      DB_PASSWORD: ${HISTORY_DB_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      HISTORY_EVENTS_ENABLED: ${HISTORY_EVENTS_ENABLED:-true}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     profiles:
     - domains
