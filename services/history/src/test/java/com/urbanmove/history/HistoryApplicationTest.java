@@ -16,7 +16,8 @@ class HistoryApplicationTest {
 
     @Test
     void migrationsCreateTheHistoryTables() {
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_history_entries", Integer.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM processed_events", Integer.class)).isZero();
+        // Solo que existan: la base se comparte con otros tests y puede tener filas según el orden de ejecución.
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_history_entries", Integer.class)).isNotNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM processed_events", Integer.class)).isNotNull();
     }
 }
