@@ -1,0 +1,122 @@
+name: History CI
+on:
+  push:
+    paths: &paths
+      - 'pom.xml'
+      - 'mvnw'
+      - '.mvn/wrapper/**'
+      - 'services/history/**'
+      - 'services/users/src/main/**'
+      - 'infra/**'
+      - 'docker-compose.yml'
+      - '.env.example'
+      - '.github/workflows/history.yml'
+  pull_request:
+    paths: *paths
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Todos los tests contra PostgreSQL y RabbitMQ reales. Domains ya los ejecuta con H2.
+  verify:
+    runs-on: ubuntu-latest
+    # Contraseñas de los contenedores del CI: en GitHub Secrets, nunca en el repositorio (P12).
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: urbanmove_history
+          POSTGRES_USER: history
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U history -d urbanmove_history"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      rabbitmq:
+        image: rabbitmq:3-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: history
+          RABBITMQ_DEFAULT_PASS: ${{ secrets.CI_RABBIT_PASSWORD }}
+        ports: ['5672:5672']
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            **/pom.xml
+            .mvn/wrapper/maven-wrapper.properties
+      - run: ./mvnw -B -ntp -pl services/history verify
+        env:
+          TEST_DB_URL: jdbc:postgresql://localhost:5432/urbanmove_history
+          TEST_DB_USER: history
+          TEST_DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+          RUN_RABBIT_TESTS: 'true'
+          RABBITMQ_HOST: localhost
+          RABBITMQ_USER: history
+          RABBITMQ_PASSWORD: ${{ secrets.CI_RABBIT_PASSWORD }}
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: history-tests
+          path: services/history/target/surefire-reports
+
+  # Imagen Docker, bootstrap de la base y recorrido real: registro en Identidad -> evento -> GET /history/me.
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Preparar .env con contraseñas aleatorias
+        run: sed "s/cambia-esto.*/$(openssl rand -hex 32)/" .env.example > .env
+      - name: Volumen creado sin HISTORY_DB_PASSWORD y bootstrap relanzado
+        run: |
+          # Por TCP: durante la inicialización PostgreSQL solo escucha en el socket local.
+          wait_postgres() {
+            timeout 120 sh -c 'until docker compose exec -T postgres pg_isready -q -h 127.0.0.1; do sleep 1; done'
+          }
+          databases() {
+            docker compose exec -T postgres psql -U urbanmove -d postgres -Atc "SELECT datname FROM pg_database"
+          }
+          HISTORY_DB_PASSWORD= docker compose up -d --build postgres
+          wait_postgres
+          databases | grep -qx urbanmove_administration
+          if databases | grep -qx urbanmove_history; then echo "No debería existir todavía"; exit 1; fi
+
+          docker compose up -d postgres
+          wait_postgres
+          docker compose exec -T postgres sh /docker-entrypoint-initdb.d/10-domains.sh
+          databases | grep -qx urbanmove_history
+      - name: Arrancar Identidad e Historial
+        run: |
+          docker compose --profile domains up -d --build rabbitmq identity-service history-service
+          for port in 8100 8111; do
+            curl -fsS -o /dev/null --retry 60 --retry-delay 2 --retry-all-errors "http://localhost:$port/openapi.yaml"
+          done
+          # La cola debe existir antes del registro: un evento anterior a ella no llegaría a Historial.
+          timeout 60 sh -c 'until docker compose exec -T rabbitmq rabbitmqctl -q list_queues name | grep -qx urbanmove.history.user-registered; do sleep 1; done'
+      - name: Registro, login e historial propio
+        run: |
+          credentials=$(jq -n --arg password "$(openssl rand -hex 16)" '{email: "history-ci@example.com", password: $password}')
+          post() {
+            curl -fsS -H 'Content-Type: application/json' -d "$credentials" "http://localhost:8100/auth/$1"
+          }
+          post register > /dev/null
+          token=$(post login | jq -r .accessToken)
+          for attempt in $(seq 1 30); do
+            history=$(curl -fsS -H "Authorization: Bearer $token" http://localhost:8111/history/me)
+            [ "$(jq .totalItems <<< "$history")" = 1 ] && break
+            sleep 1
+          done
+          jq -e '.totalItems == 1 and .items[0].activityType == "ACCOUNT_CREATED"' <<< "$history"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8111/history/me)" = 401
+      - name: Registros si algo falla
+        if: failure()
+        run: docker compose --profile domains logs --tail 100 postgres rabbitmq identity-service history-service

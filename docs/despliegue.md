@@ -2,7 +2,7 @@
 
 ## Construcción
 
-JDK 21 permite construir los 13 módulos del reactor. Usuarios conserva release 17 y Alquileres release 21. Los módulos nuevos y Reservas usan nivel 17.
+JDK 21 permite construir los 14 módulos del reactor. Usuarios conserva release 17 y Alquileres release 21. Los módulos nuevos y Reservas usan nivel 17.
 
 ~~~powershell
 ./services/users/mvnw.cmd -B -ntp verify
@@ -12,13 +12,13 @@ JDK 21 permite construir los 13 módulos del reactor. Usuarios conserva release 
 
 Preparar .env desde .env.example y configurar JWT_SECRET. Ejecutar docker compose up --build -d.
 
-El entorno usa PostgreSQL 16, RabbitMQ, MongoDB 7 y S3/SQS de LocalStack. Arrancan identity-service (Usuarios, 8100), reservations-service (8106), telemetry-service (8105), analytics-service (8114) y analytics-worker. El perfil domains activa los otros ocho dominios relacionales. rentals-demo incorpora Alquileres en 8107 con su adaptador demo.
+El entorno usa PostgreSQL 16, RabbitMQ, MongoDB 7 y S3/SQS de LocalStack. Arrancan identity-service (Usuarios, 8100), reservations-service (8106), telemetry-service (8105), analytics-service (8114) y analytics-worker. El perfil domains activa los otros nueve dominios relacionales, entre ellos history-service (8111). rentals-demo incorpora Alquileres en 8107 con su adaptador demo.
 
 La clave identity-service y su alias DNS users-service conservan compatibilidad con los comandos anteriores. compose.rides.yaml conserva la demo independiente de Viajes en 8082 y sus volúmenes.
 
 ## Bases y variables
 
-El bootstrap crea 12 bases relacionales y sus roles. Cada aplicación usa DB_URL/DB_USER/DB_PASSWORD, excepto Reservas que conserva SPRING_DATASOURCE_*. Cada contraseña se configura mediante DOMAIN_DB_PASSWORD según .env.example. Telemetría usa MONGODB_HOST/MONGODB_USER/MONGODB_PASSWORD y su usuario propio.
+El bootstrap crea 13 bases relacionales y sus roles. La de Historial requiere HISTORY_DB_PASSWORD; si falta, se omite con un aviso. Cada aplicación usa DB_URL/DB_USER/DB_PASSWORD, excepto Reservas que conserva SPRING_DATASOURCE_*. Cada contraseña se configura mediante DOMAIN_DB_PASSWORD según .env.example. Telemetría usa MONGODB_HOST/MONGODB_USER/MONGODB_PASSWORD y su usuario propio.
 
 Los volúmenes existentes requieren seguir la [guía de migración](migracion-dominios.md). La inicialización automática de Docker solo se ejecuta en volúmenes nuevos.
 

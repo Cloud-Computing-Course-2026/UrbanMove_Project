@@ -32,7 +32,7 @@ Reglas:
 
 La auditoría de cambios de F06 sigue en Flota, como dato propio. Historial no la sustituye ni la lee.
 
-Estado: no hay nada implementado. El primer incremento crea el servicio, el consumidor de `UserRegistered` y el historial de usuario. El historial de vehículo va en un segundo incremento. Usuarios elimina `user_history_events` con una migración nueva, sin editar la V4 ya aplicada.
+Estado: el primer incremento está en [`services/history`](../../services/history/README.md), con el consumidor de `UserRegistered` y la API del historial propio. Las entradas de reservas y viajes esperan a que esos servicios publiquen sus eventos. El historial de vehículo va en un segundo incremento. Usuarios elimina `user_history_events` con la migración V6, sin editar la V4 ya aplicada.
 
 ## Alternativas
 
@@ -51,7 +51,7 @@ Estado: no hay nada implementado. El primer incremento crea el servicio, el cons
 
 ## Verificación y seguimiento
 
-Pendiente de implementar. Pruebas exigidas en el primer incremento:
+Pruebas del primer incremento, ejecutadas en [History CI](../../.github/workflows/history.yml):
 
 - Reglas de ArchUnit.
 - Reentrega del mismo evento y llegada fuera de orden.

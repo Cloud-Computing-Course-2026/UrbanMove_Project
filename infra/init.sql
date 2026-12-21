@@ -132,3 +132,20 @@ GRANT CONNECT ON DATABASE urbanmove_administration TO administration;
 ALTER SCHEMA public OWNER TO administration;
 GRANT ALL ON ALL TABLES IN SCHEMA public TO administration;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO administration;
+
+-- Historial (ADR-22). HISTORY_DB_PASSWORD es opcional para que un .env anterior siga inicializando el resto.
+SELECT :'history_password' <> '' AS history_enabled \gset
+\if :history_enabled
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'history', :'history_password')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'history') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I', 'urbanmove_history', 'history')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'urbanmove_history') \gexec
+REVOKE ALL ON DATABASE urbanmove_history FROM PUBLIC;
+GRANT CONNECT ON DATABASE urbanmove_history TO history;
+\connect urbanmove_history
+ALTER SCHEMA public OWNER TO history;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO history;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO history;
+\else
+\echo 'AVISO: falta HISTORY_DB_PASSWORD; no se crea urbanmove_history (ver docs/migracion-dominios.md)'
+\endif
