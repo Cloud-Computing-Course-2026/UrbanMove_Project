@@ -1,9 +1,9 @@
 name: Identity CI
 on:
   push:
-    paths: ['mvnw', '.mvn/wrapper/**', 'services/users/**', 'docker-compose.yml', '.github/workflows/identity.yml']
+    paths: ['applications/mvnw', 'applications/.mvn/wrapper/**', 'applications/services/users/**', 'docker-compose.yml', '.github/workflows/identity.yml']
   pull_request:
-    paths: ['mvnw', '.mvn/wrapper/**', 'services/users/**', 'docker-compose.yml', '.github/workflows/identity.yml']
+    paths: ['applications/mvnw', 'applications/.mvn/wrapper/**', 'applications/services/users/**', 'docker-compose.yml', '.github/workflows/identity.yml']
 permissions:
   contents: read
 concurrency:
@@ -42,13 +42,13 @@ jobs:
           cache: maven
           cache-dependency-path: |
             **/pom.xml
-            .mvn/wrapper/maven-wrapper.properties
+            applications/.mvn/wrapper/maven-wrapper.properties
       # Checkstyle + tests rapidos (H2) + empaquetado
       - run: ../../mvnw -B -ntp verify
-        working-directory: services/users
+        working-directory: applications/services/users
       # Mismos tests contra PostgreSQL y RabbitMQ reales
       - run: ../../mvnw -B -ntp test
-        working-directory: services/users
+        working-directory: applications/services/users
         env:
           TEST_DB_URL: jdbc:postgresql://localhost:5432/urbanmove_identity
           TEST_DB_USER: identity
@@ -61,12 +61,12 @@ jobs:
         if: always()
         with:
           name: identity-tests
-          path: services/users/target/surefire-reports
+          path: applications/services/users/target/surefire-reports
       - run: docker compose config --quiet
       # Imagen etiquetada con el SHA del commit: cada imagen corresponde a un commit concreto y un rollback
       # consiste en volver a la etiqueta anterior (P12 p. 12; Contenedores p. 78-82).
-      - run: docker build -t "urbanmove/identity:${GITHUB_SHA}" services/users
+      - run: docker build -t "urbanmove/identity:${GITHUB_SHA}" applications/services/users
       - uses: actions/upload-artifact@v5
         with:
           name: identity-jar
-          path: services/users/target/*.jar
+          path: applications/services/users/target/*.jar

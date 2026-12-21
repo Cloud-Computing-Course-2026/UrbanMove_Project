@@ -9,16 +9,16 @@
 *.env
 !.env.example
 
-# --- Java & Maven (services/) ---
+# --- Java & Maven (applications/services/) ---
 target/
 **/target/
-!.mvn/wrapper/maven-wrapper.jar
+!**/.mvn/wrapper/maven-wrapper.jar
 *.class
 *.war
 *.ear
 *.jar
 
-# --- Frontend & Node.js (clients/) ---
+# --- Frontend & Node.js (applications/clients/) ---
 node_modules/
 **/node_modules/
 npm-debug.log*
@@ -31,7 +31,7 @@ dist/
 build/
 **/build/
 
-# --- Python & Serverless (lambdas/) ---
+# --- Python & Serverless (applications/lambdas/) ---
 __pycache__/
 **/__pycache__/
 *.py[cod]
@@ -47,13 +47,12 @@ ENV/
 wheels/
 *.egg
 
-# --- Terraform & Cloud Infrastructure (infra/) ---
+# --- Terraform & Cloud Infrastructure (applications/infrastructure/) ---
 .terraform/
 **/.terraform/
 *.tfstate
 *.tfstate.*
 *.tfstate.backup
-.terraform.lock.hcl
 crash.log
 
 # --- Almacenamiento y volúmenes locales de Docker ---
@@ -108,3 +107,6 @@ Thumbs.db
 
 # Persistent data for the standalone Rides demo
 **/data/
+
+# Documentos generados y publicables (ADR-23): out/ ya se ignora arriba
+/distribution/

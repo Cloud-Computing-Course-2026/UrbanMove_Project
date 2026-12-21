@@ -1,10 +1,10 @@
 name: Fleet CI
 on:
   pull_request:
-    paths: ['mvnw', '.mvn/wrapper/**', 'services/fleet/**', 'pom.xml', '.github/workflows/fleet-ci.yml']
+    paths: ['applications/mvnw', 'applications/.mvn/wrapper/**', 'applications/services/fleet/**', 'applications/pom.xml', '.github/workflows/fleet-ci.yml']
   push:
     branches: [develop, main]
-    paths: ['mvnw', '.mvn/wrapper/**', 'services/fleet/**', 'pom.xml', '.github/workflows/fleet-ci.yml']
+    paths: ['applications/mvnw', 'applications/.mvn/wrapper/**', 'applications/services/fleet/**', 'applications/pom.xml', '.github/workflows/fleet-ci.yml']
 permissions:
   contents: read
 concurrency:
@@ -51,5 +51,6 @@ jobs:
           cache: maven
           cache-dependency-path: |
             **/pom.xml
-            .mvn/wrapper/maven-wrapper.properties
+            applications/.mvn/wrapper/maven-wrapper.properties
       - run: ./mvnw -B -pl services/fleet -am verify
+        working-directory: applications

@@ -2,12 +2,12 @@ name: History CI
 on:
   push:
     paths: &paths
-      - 'pom.xml'
-      - 'mvnw'
-      - '.mvn/wrapper/**'
-      - 'services/history/**'
-      - 'services/users/src/main/**'
-      - 'infra/**'
+      - 'applications/pom.xml'
+      - 'applications/mvnw'
+      - 'applications/.mvn/wrapper/**'
+      - 'applications/services/history/**'
+      - 'applications/services/users/src/main/**'
+      - 'applications/infrastructure/**'
       - 'docker-compose.yml'
       - '.env.example'
       - '.github/workflows/history.yml'
@@ -52,8 +52,9 @@ jobs:
           cache: maven
           cache-dependency-path: |
             **/pom.xml
-            .mvn/wrapper/maven-wrapper.properties
+            applications/.mvn/wrapper/maven-wrapper.properties
       - run: ./mvnw -B -ntp -pl services/history verify
+        working-directory: applications
         env:
           TEST_DB_URL: jdbc:postgresql://localhost:5432/urbanmove_history
           TEST_DB_USER: history
@@ -66,7 +67,7 @@ jobs:
         if: always()
         with:
           name: history-tests
-          path: services/history/target/surefire-reports
+          path: applications/services/history/target/surefire-reports
 
   # Imagen Docker, bootstrap de la base y recorrido real: registro en Identidad -> evento -> GET /history/me.
   compose:
