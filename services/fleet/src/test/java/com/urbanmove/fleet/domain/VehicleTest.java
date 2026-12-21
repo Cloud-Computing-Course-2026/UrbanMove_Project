@@ -37,6 +37,32 @@ class VehicleTest {
     }
 
     @Test
+    void pendingWithdrawalGoesStraightToWorkshopOnRelease() {
+        var assigned = Vehicle.register(id, VehicleType.SCOOTER).assign();
+        var pending = assigned.withdraw(new Activity(true, false, null, null));
+        assertThat(pending.pendingWithdrawal()).isTrue();
+        assertThat(pending.status()).isEqualTo("ASSIGNED");
+        assertThat(pending.version()).isEqualTo(2);
+        assertThat(pending.release()).isEqualTo(new Vehicle(id, VehicleType.SCOOTER, "WITHDRAWN", 3));
+        assertThatThrownBy(() -> assigned.withdraw(new Activity(false, false, null, null)))
+                .isInstanceOf(Failure.class);
+    }
+
+    @Test
+    void withdrawalRequiresConsistentActivityAndReturnRequiresClearanceForService() {
+        var available = Vehicle.register(id, VehicleType.BICYCLE);
+        var order = UUID.randomUUID();
+        var confirmation = new ReturnToService(order);
+        assertThatThrownBy(() -> available.withdraw(new Activity(false, true, null, null)))
+                .isInstanceOf(Failure.class);
+        var withdrawn = available.withdraw(new Activity(false, false, null, null));
+        assertThatThrownBy(() -> withdrawn.returnToService(confirmation, new Activity(false, false, order, order)))
+                .isInstanceOf(Failure.class);
+        var returned = withdrawn.returnToService(confirmation, new Activity(false, false, order, null));
+        assertThat(returned).isEqualTo(new Vehicle(id, VehicleType.BICYCLE, "AVAILABLE", 2));
+    }
+
+    @Test
     void changesStateAndVersionWithoutMutatingEarlierSnapshots() {
         Vehicle original = Vehicle.register(id, VehicleType.SCOOTER);
         Vehicle assigned = original.assign();

@@ -462,6 +462,180 @@ class FleetIntegrationTest {
         assertThat(fleet.vehicle(id).version()).isOne();
     }
 
+    private MockHttpServletRequestBuilder order(UUID id, UUID work, UUID key, String etag, boolean returning) {
+        String path = CATALOG + "/" + id + "/withdrawals/" + work;
+        var request = put(returning ? path + "/return" : path)
+                .header("If-Match", etag).header("Idempotency-Key", key.toString());
+        return returning ? request : request.contentType(APPLICATION_JSON).content(REASON);
+    }
+
+    @Test
+    void currentOrderOnlyAndClosedOrderCannotBeReused() throws Exception {
+        UUID id = vehicle(), work = UUID.randomUUID(), next = UUID.randomUUID(), key = UUID.randomUUID();
+        mvc.perform(order(id, work, key, tag(id), false).principal(() -> "workshop"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WITHDRAWN"))
+                .andExpect(jsonPath("$.pendingWithdrawal").value(false))
+                .andExpect(jsonPath("$.reason").doesNotExist());
+        assertThat(jdbc.queryForObject("SELECT request_body->>'reason' FROM inventory_changes WHERE actor = ?",
+                String.class, "user:workshop")).isEqualTo("Frame damage");
+        assertThatThrownBy(() -> fleet.claim(UUID.randomUUID(), id)).isInstanceOf(Failure.class);
+        String withdrawn = tag(id);
+        mvc.perform(order(id, next, UUID.randomUUID(), withdrawn, false)).andExpect(status().isConflict());
+        mvc.perform(order(id, next, UUID.randomUUID(), withdrawn, true)).andExpect(status().isConflict());
+        UUID close = UUID.randomUUID();
+        mvc.perform(order(id, work, close, withdrawn, true))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AVAILABLE"));
+        mvc.perform(order(id, work, UUID.randomUUID(), tag(id), false)).andExpect(status().isConflict());
+        mvc.perform(order(id, next, UUID.randomUUID(), tag(id), false)).andExpect(status().isOk());
+        mvc.perform(order(id, work, close, withdrawn, true))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+        mvc.perform(order(id, work, UUID.randomUUID(), tag(id), true)).andExpect(status().isConflict());
+        assertThat(fleet.vehicle(id).status()).isEqualTo("WITHDRAWN");
+        assertThat(fleet.vehicle(id).version()).isEqualTo(3);
+    }
+
+    @Test
+    void deferredWithdrawalReplaysOriginalResponseEvenAfterRelease() throws Exception {
+        UUID id = vehicle(), op = UUID.randomUUID(), work = UUID.randomUUID(), key = UUID.randomUUID();
+        fleet.claim(op, id);
+        String initial = tag(id);
+        var response = mvc.perform(order(id, work, key, initial, false))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.status").value("ASSIGNED"))
+                .andExpect(jsonPath("$.pendingWithdrawal").value(true)).andReturn().getResponse();
+        assertThat(fleet.assignment(op).released()).isFalse();
+        mvc.perform(get(CATALOG)).andExpect(jsonPath("$.items[0].pendingWithdrawal").value(true));
+        mvc.perform(order(id, work, UUID.randomUUID(), tag(id), true)).andExpect(status().isConflict());
+        mvc.perform(order(id, work, key, initial, false).content("{\"reason\":\"Other\"}"))
+                .andExpect(status().isConflict());
+        mvc.perform(order(id, UUID.randomUUID(), key, initial, false)).andExpect(status().isConflict());
+        // Fail even an intermediate UPDATE to AVAILABLE within the release transaction.
+        jdbc.execute("ALTER TABLE assets ADD CONSTRAINT no_window CHECK (status <> 'AVAILABLE') NOT VALID");
+        try {
+            fleet.release(op);
+            fleet.release(op);
+        } finally {
+            jdbc.execute("ALTER TABLE assets DROP CONSTRAINT no_window");
+        }
+        mvc.perform(order(id, work, key, initial, false)).andExpect(status().isAccepted())
+                .andExpect(content().string(response.getContentAsString()))
+                .andExpect(header().string("ETag", response.getHeader("ETag")));
+        mvc.perform(get(CATALOG + "/" + id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("WITHDRAWN"))
+                .andExpect(jsonPath("$.version").value(3)).andExpect(jsonPath("$.pendingWithdrawal").value(false));
+        mvc.perform(order(id, work, UUID.randomUUID(), tag(id), true)).andExpect(status().isOk());
+        UUID later = UUID.randomUUID();
+        fleet.claim(later, id);
+        fleet.release(op);
+        assertThat(fleet.assignment(later).released()).isFalse();
+        assertThat(fleet.vehicle(id).status()).isEqualTo("ASSIGNED");
+    }
+
+    @Test
+    void invalidOrderRequestsAndTerminalRetirement() throws Exception {
+        UUID id = vehicle(), work = UUID.randomUUID(), key = UUID.randomUUID();
+        String initial = tag(id);
+        for (String invalid : List.of("{}", "{\"reason\":null}", "{\"reason\":\"x\",\"status\":\"AVAILABLE\"}")) {
+            mvc.perform(order(id, work, key, initial, false).content(invalid)).andExpect(status().isBadRequest());
+        }
+        mvc.perform(order(id, work, key, initial, false).content("{\"reason\":\" \"}")).andExpect(status().is(422));
+        mvc.perform(order(id, work, key, initial, true).contentType(APPLICATION_JSON).content(REASON))
+                .andExpect(status().isBadRequest());
+        mvc.perform(change(id, initial, UUID.randomUUID(), REASON, true)).andExpect(status().isOk());
+        mvc.perform(order(id, work, key, initial, false)).andExpect(status().isPreconditionFailed());
+        mvc.perform(order(id, work, key, tag(id), false)).andExpect(status().isConflict());
+        mvc.perform(order(id, work, key, tag(id), true)).andExpect(status().isConflict());
+    }
+
+    @Test
+    void sameOrderCannotWithdrawTwoVehiclesConcurrently() throws Exception {
+        UUID a = vehicle(), b = vehicle(), work = UUID.randomUUID();
+        String first = tag(a), second = tag(b);
+        var results = parallel(
+                () -> mvc.perform(order(a, work, UUID.randomUUID(), first, false)).andReturn().getResponse().getStatus(),
+                () -> mvc.perform(order(b, work, UUID.randomUUID(), second, false)).andReturn().getResponse().getStatus());
+        assertThat(results).containsExactlyInAnyOrder(200, 409);
+        assertThat(fleet.vehicle(a).version() + fleet.vehicle(b).version()).isOne();
+    }
+
+    @Test
+    void pendingWithdrawalPreventsReassignmentRacingRelease() throws Exception {
+        UUID id = vehicle(), op = UUID.randomUUID(), next = UUID.randomUUID(), key = UUID.randomUUID();
+        fleet.claim(op, id);
+        UUID work = UUID.randomUUID();
+        String initial = tag(id);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(order(id, work, key, initial, false))
+                    .andExpect(status().isAccepted()).andExpect(jsonPath("$.version").value(2));
+        }
+        var claim = put("/api/v1/fleet/assignments/" + next).contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(java.util.Map.of("vehicleId", id)));
+        var results = parallel(
+                () -> mvc.perform(put("/api/v1/fleet/assignments/" + op + "/release")).andReturn().getResponse().getStatus(),
+                () -> mvc.perform(claim).andReturn().getResponse().getStatus());
+        assertThat(results).containsExactly(200, 409);
+        assertThat(fleet.vehicle(id).status()).isEqualTo("WITHDRAWN");
+        assertThat(fleet.vehicle(id).version()).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM assignments WHERE released_at IS NULL", Integer.class))
+                .isZero();
+    }
+
+    @Test
+    void releaseRacingWithdrawalNeedsAtMostOneFreshPrecondition() throws Exception {
+        UUID id = vehicle(), work = UUID.randomUUID(), op = UUID.randomUUID(), key = UUID.randomUUID();
+        fleet.claim(op, id);
+        String initial = tag(id);
+        var results = parallel(
+                () -> mvc.perform(order(id, work, key, initial, false)).andReturn().getResponse().getStatus(),
+                () -> mvc.perform(put("/api/v1/fleet/assignments/" + op + "/release")).andReturn().getResponse().getStatus());
+        assertThat(results.get(1)).isEqualTo(200);
+        if (results.get(0) == 412) {
+            mvc.perform(order(id, work, key, tag(id), false)).andExpect(status().isOk());
+        } else {
+            assertThat(results.get(0)).isEqualTo(202);
+        }
+        assertThat(fleet.vehicle(id).status()).isEqualTo("WITHDRAWN");
+        assertThat(fleet.vehicle(id).version()).isEqualTo(3);
+        assertThat(fleet.assignment(op).released()).isTrue();
+    }
+
+    @Test
+    void withdrawalCompetesWithClaimAndRetirement() throws Exception {
+        for (boolean retire : List.of(false, true)) {
+            UUID id = vehicle(), work = UUID.randomUUID();
+            String etag = tag(id);
+            var competing = retire ? change(id, etag, UUID.randomUUID(), REASON, true)
+                    : put("/api/v1/fleet/assignments/" + UUID.randomUUID()).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("vehicleId", id)));
+            var results = parallel(
+                    () -> mvc.perform(order(id, work, UUID.randomUUID(), etag, false)).andReturn().getResponse().getStatus(),
+                    () -> mvc.perform(competing).andReturn().getResponse().getStatus());
+            if (results.get(0) == 200) {
+                assertThat(results.get(1)).isEqualTo(retire ? 412 : 409);
+                assertThat(fleet.vehicle(id).status()).isEqualTo("WITHDRAWN");
+            } else {
+                assertThat(results).containsExactly(412, retire ? 200 : 201);
+                assertThat(fleet.vehicle(id).status()).isEqualTo(retire ? "RETIRED" : "ASSIGNED");
+            }
+            assertThat(fleet.vehicle(id).version()).isOne();
+        }
+    }
+
+    @Test
+    void failureRecordingWithdrawalRollsBackOrderAndAsset() {
+        UUID id = vehicle(), work = UUID.randomUUID();
+        var command = new InventoryCommand("local", UUID.randomUUID(), id, id, 0, new Withdrawal(work, "Damage"));
+        jdbc.execute("ALTER TABLE inventory_changes ADD CONSTRAINT reject_withdrawal CHECK (false) NOT VALID");
+        try {
+            assertThatThrownBy(() -> fleet.changeInventory(command))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        } finally {
+            jdbc.execute("ALTER TABLE inventory_changes DROP CONSTRAINT reject_withdrawal");
+        }
+        assertThat(fleet.vehicle(id).version()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM withdrawal_orders", Integer.class)).isZero();
+        assertThat(fleet.changeInventory(command).status()).isEqualTo("WITHDRAWN");
+    }
+
     private <T> List<T> parallel(Callable<T> first, Callable<T> second) throws Exception {
         ExecutorService executor = Executors.newFixedThreadPool(2);
         CountDownLatch start = new CountDownLatch(1);

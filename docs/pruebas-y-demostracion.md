@@ -128,7 +128,17 @@ La rama `feature/fleet-inventory` parte de `8ff6474`. Ejecutar [las pruebas con 
 
 La ejecución local sobre PostgreSQL 17 Alpine pasó 46 pruebas sin omisiones. Los 35 casos previos se amplían con dos de dominio, ocho de integración y una migración. Se verifican edición parcial, conservación de metadatos, validación, reintento tras otra escritura, aislamiento de claves por actor, concurrencia, reversión ante un fallo y baja irreversible. Las referencias de traslado, orden y cierre se simulan en tablas de Flota hasta F05 y F10.
 
-`InventoryMigrationTest` crea un esquema temporal con V1, un activo asignado, una asignación activa, otra liberada y una operación previa. Tras migrar a V2 comprueba identidad, versión, metadatos sin inventar, operaciones y exclusión de una segunda asignación. La suite HTTP también arranca sobre una base vacía. La CI remota de F03 y AWS quedan pendientes.
+`InventoryMigrationTest` crea un esquema temporal con V1, un activo asignado, una asignación activa, otra liberada y una operación previa. Tras migrar a V2 comprueba identidad, versión, metadatos sin inventar, operaciones y exclusión de una segunda asignación. La suite HTTP también arranca sobre una base vacía. La PR #46 superó la CI de F03. La verificación en AWS sigue pendiente.
+
+## Verificación de la retirada de Flota
+
+F05 en `feature/fleet-withdrawal` parte de `895d672`. Con JDK 21 y la [base desechable de PostgreSQL 17](../services/fleet/README.md#pruebas-con-postgresql-real), ejecutar `./mvnw.cmd -B -ntp -pl services/fleet -am clean verify` desde la raíz en PowerShell. Verificar que la URL de prueba apunta al contenedor temporal. Las pruebas vacían sus tablas.
+
+Resultado local de 57 pruebas superadas sin omisiones, incluidas 32 de integración y dos de migración. V3 conserva las órdenes y resultados previos de V2. La comparación de OpenAPI 1.3.0 con 1.2.0 conserva las ocho operaciones y los campos anteriores y resuelve las referencias internas.
+
+Se probó el 202 repetido antes y después de liberar, la reincorporación con la orden vigente, la exclusión de órdenes antiguas y la reversión de la operación ante un fallo de persistencia. Una restricción de prueba prohíbe incluso una escritura transitoria de `AVAILABLE` al liberar con retirada pendiente. Otra prueba hace competir liberación y nueva asignación, con 200 y 409 respectivamente. Las carreras con baja y con retirada también verifican estado y versión finales.
+
+Quedan por verificar la CI remota de F05, los eventos de F06, los permisos de F07, la coordinación con los servicios reales y la equivalencia en AWS.
 
 ## Verificación de la primera entrega de Flota
 
