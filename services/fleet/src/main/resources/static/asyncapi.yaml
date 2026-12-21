@@ -1,0 +1,32 @@
+asyncapi: '2.6.0'
+info:
+  title: UrbanMove Fleet
+  version: 1.0.0
+  description: >-
+    Fleet publishes persistent CloudEvents to the fleet.events topic exchange.
+    Each consumer binds its own durable queue to urbanmove.fleet.*.v1.
+    At least once, no global order. Deduplicate by source and id before ack.
+    Reconcile version gaps via the vehicle API. Quarantine invalid messages in a DLQ.
+    Retry pending deliveries with backoff and preserve identity on replay.
+    No automatic expiry of history, receipts or outbox in the pilot.
+defaultContentType: application/cloudevents+json
+channels:
+  '{eventType}':
+    parameters:
+      eventType:
+        description: AMQP routing key equals the CloudEvent type
+        schema:
+          type: string
+          enum: ["urbanmove.fleet.VehicleRegistered.v1", "urbanmove.fleet.VehicleUpdated.v1", "urbanmove.fleet.VehicleRetired.v1", "urbanmove.fleet.VehicleAssigned.v1", "urbanmove.fleet.VehicleReleased.v1", "urbanmove.fleet.VehicleWithdrawalRequested.v1", "urbanmove.fleet.VehicleWithdrawnForMaintenance.v1", "urbanmove.fleet.VehicleReturnedToService.v1"]
+    subscribe:
+      operationId: publishVehicleChange
+      summary: Fleet sends one snapshot per effective change
+      message:
+        name: VehicleChange
+        correlationId:
+          location: '$message.payload#/correlationid'
+        schemaFormat: 'application/schema+json;version=draft-07'
+        payload:
+          $ref: './vehicle.v1.schema.json'
+        examples:
+          - payload: {"specversion": "1.0", "source": "/urbanmove/fleet", "id": "822b363c-323d-4c64-bc68-c5ec189dea60", "type": "urbanmove.fleet.VehicleRegistered.v1", "time": "2026-12-21T12:00:00Z", "subject": "274437c5-b252-4dcf-97d3-079ea0062439", "correlationid": "274437c5-b252-4dcf-97d3-079ea0062439", "datacontenttype": "application/json", "dataschema": "urn:urbanmove:fleet:vehicle:1.0.0", "data": {"vehicleId": "274437c5-b252-4dcf-97d3-079ea0062439", "vehicleType": "BICYCLE", "version": 0, "status": "AVAILABLE", "pendingWithdrawal": false, "operationId": "274437c5-b252-4dcf-97d3-079ea0062439"}}

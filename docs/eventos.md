@@ -12,6 +12,7 @@ El productor guarda el cambio y el evento en una transacción local (Outbox). El
 
 | Productor | Formato de referencia |
 | --- | --- |
+| Flota | CloudEvents 1.0, [AsyncAPI](../services/fleet/src/main/resources/static/asyncapi.yaml) y [JSON Schema](../services/fleet/src/main/resources/static/vehicle.v1.schema.json). [Publicador y consumidor de prueba](../services/fleet/README.md#historial-y-eventos) |
 | Viajes | eventId, timestamp, source, type, schemaVersion, correlationId y data, según su [JSON Schema](../services/rentals/docs/events.schema.json) |
 | Reservas | eventId y eventType con campos planos, según el [AsyncAPI propuesto](contracts/asyncapi-reservations.yml). Publicación pendiente de implementación |
 | Identidad | UserRegistered mediante outbox, según el [contrato documentado](../services/users/README.md) |

@@ -9,7 +9,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /** Outbound port. Locks last until atomic returns or rolls back. */
-public interface FleetStore {
+public interface FleetStore extends VehicleHistory {
     /** Visible matches ordered by UUID after the exclusive boundary, up to fetchSize. */
     List<Vehicle> search(CatalogQuery.Filters filters, UUID after, int fetchSize);
 

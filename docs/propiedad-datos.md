@@ -5,7 +5,7 @@ ADR-01, ADR-02, ADR-17 y ADR-22 fijan catálogo y aislamiento. Cada servicio es 
 | Dominio / carpeta | Almacén canónico | Alcance del esquema |
 | --- | --- | --- |
 | Usuarios / users | PostgreSQL urbanmove_users | Identidad, sesiones, outbox, API de perfiles y consumidor idempotente |
-| Flota / fleet | PostgreSQL urbanmove_fleet | Activos, asignación exclusiva y operaciones |
+| Flota / fleet | PostgreSQL urbanmove_fleet | Activos, asignación exclusiva, operaciones, auditoría por versión y Outbox |
 | Estaciones / stations | PostgreSQL urbanmove_stations | Capacidad y ocupación |
 | Reservas / reservations | PostgreSQL urbanmove_reservations | Tablas e índices existentes bajo Flyway |
 | Alquileres / rentals | PostgreSQL urbanmove_rentals | Migraciones y outbox existentes de Viajes |

@@ -3,6 +3,8 @@ package com.urbanmove.fleet.application;
 import com.urbanmove.fleet.domain.Fleet.*;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import com.urbanmove.fleet.application.VehicleHistory.ChangeRecord;
+import java.util.List;
 import java.util.UUID;
 
 public final class FleetService implements FleetOperations {
@@ -13,11 +15,13 @@ public final class FleetService implements FleetOperations {
     }
 
     @Override
-    public Result<Vehicle> register(UUID vehicleId, VehicleType type) {
+    public Result<Vehicle> register(UUID vehicleId, VehicleType type, String actor) {
         return store.atomic(() -> {
             boolean created = store.insertIfAbsent(Vehicle.register(vehicleId, type));
             Vehicle current = vehicle(vehicleId);
             current.requireType(type);
+            if (created) store.append(new ChangeRecord("VehicleRegistered", null, current,
+                    vehicleId, null, actor, null));
             return new Result<>(current, created);
         });
     }
@@ -52,7 +56,10 @@ public final class FleetService implements FleetOperations {
             } else {
                 throw new IllegalArgumentException("Unknown inventory change");
             }
-            if (!result.equals(current)) store.updateVehicle(result);
+            if (!result.equals(current)) {
+                store.updateVehicle(result);
+                store.append(ChangeRecord.inventory(command, current, result));
+            }
             store.recordChange(command, result);
             return result;
         });
@@ -67,6 +74,13 @@ public final class FleetService implements FleetOperations {
     }
 
     @Override
+    public List<VehicleHistory.Entry> history(UUID vehicleId, long after, int limit) {
+        if (limit < 1 || limit > 100 || after < -1) throw new Failure("BAD_REQUEST", "Invalid history range");
+        vehicle(vehicleId);
+        return store.history(vehicleId, after, limit + 1);
+    }
+
+    @Override
     public Vehicle vehicle(UUID vehicleId) {
         return store.findVehicle(vehicleId).orElseThrow(FleetService::missingVehicle);
     }
@@ -78,7 +92,7 @@ public final class FleetService implements FleetOperations {
     }
 
     @Override
-    public Result<Assignment> claim(UUID operationId, UUID vehicleId) {
+    public Result<Assignment> claim(UUID operationId, UUID vehicleId, String actor) {
         return store.atomic(() -> {
             store.lockOperation(operationId);
             var existing = store.findAssignment(operationId);
@@ -92,12 +106,13 @@ public final class FleetService implements FleetOperations {
             Assignment assignment = new Assignment(operationId, vehicleId, null);
             store.insertAssignment(assignment);
             store.updateVehicle(assigned);
+            store.append(new ChangeRecord("VehicleAssigned", vehicle, assigned, operationId, null, actor, null));
             return new Result<>(assignment, true);
         });
     }
 
     @Override
-    public Assignment release(UUID operationId) {
+    public Assignment release(UUID operationId, String actor) {
         return store.atomic(() -> {
             store.lockOperation(operationId);
             Assignment current = assignment(operationId);
@@ -107,6 +122,8 @@ public final class FleetService implements FleetOperations {
             Vehicle next = vehicle.release();
             Assignment released = store.markReleased(operationId);
             store.updateVehicle(next);
+            UUID order = vehicle.pendingWithdrawal() ? store.activity(vehicle.id()).workOrderId() : null;
+            store.append(new ChangeRecord("VehicleReleased", vehicle, next, operationId, order, actor, null));
             return released;
         });
     }

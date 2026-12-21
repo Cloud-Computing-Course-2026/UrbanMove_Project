@@ -5,6 +5,7 @@ import com.urbanmove.fleet.domain.Fleet.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.net.URI;
+import java.security.Principal;
 import java.util.UUID;
 import org.springframework.util.MultiValueMap;
 import org.springframework.http.ResponseEntity;
@@ -24,8 +25,8 @@ public class FleetController {
     public FleetController(FleetOperations fleet) { this.fleet = fleet; }
 
     @PutMapping("/vehicles/{id}")
-    public ResponseEntity<Vehicle> register(@PathVariable("id") UUID id, @Valid @RequestBody RegisterVehicle request) {
-        var result = fleet.register(id, request.vehicleType());
+    public ResponseEntity<Vehicle> register(@PathVariable("id") UUID id, @Valid @RequestBody RegisterVehicle request, Principal principal) {
+        var result = fleet.register(id, request.vehicleType(), InventoryHttp.actor(principal));
         return result.created() ? ResponseEntity.created(URI.create("/api/v1/fleet/vehicles/" + id)).body(result.value())
                 : ResponseEntity.ok(result.value());
     }
@@ -42,8 +43,8 @@ public class FleetController {
     }
 
     @PutMapping("/assignments/{operationId}")
-    public ResponseEntity<AssignmentResponse> claim(@PathVariable("operationId") UUID operationId, @Valid @RequestBody ClaimVehicle request) {
-        var result = fleet.claim(operationId, request.vehicleId());
+    public ResponseEntity<AssignmentResponse> claim(@PathVariable("operationId") UUID operationId, @Valid @RequestBody ClaimVehicle request, Principal principal) {
+        var result = fleet.claim(operationId, request.vehicleId(), InventoryHttp.actor(principal));
         var body = AssignmentResponse.from(result.value());
         return result.created() ? ResponseEntity.created(URI.create("/api/v1/fleet/assignments/" + operationId)).body(body)
                 : ResponseEntity.ok(body);
@@ -53,5 +54,7 @@ public class FleetController {
     public AssignmentResponse assignment(@PathVariable("operationId") UUID operationId) { return AssignmentResponse.from(fleet.assignment(operationId)); }
 
     @PutMapping("/assignments/{operationId}/release")
-    public AssignmentResponse release(@PathVariable("operationId") UUID operationId) { return AssignmentResponse.from(fleet.release(operationId)); }
+    public AssignmentResponse release(@PathVariable("operationId") UUID operationId, Principal principal) {
+        return AssignmentResponse.from(fleet.release(operationId, InventoryHttp.actor(principal)));
+    }
 }

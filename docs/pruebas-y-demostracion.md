@@ -138,7 +138,13 @@ Resultado local de 57 pruebas superadas sin omisiones, incluidas 32 de integraci
 
 Se probó el 202 repetido antes y después de liberar, la reincorporación con la orden vigente, la exclusión de órdenes antiguas y la reversión de la operación ante un fallo de persistencia. Una restricción de prueba prohíbe incluso una escritura transitoria de `AVAILABLE` al liberar con retirada pendiente. Otra prueba hace competir liberación y nueva asignación, con 200 y 409 respectivamente. Las carreras con baja y con retirada también verifican estado y versión finales.
 
-Quedan por verificar la CI remota de F05, los eventos de F06, los permisos de F07, la coordinación con los servicios reales y la equivalencia en AWS.
+## Verificación de F06
+
+Seguir las [instrucciones de Flota](../services/fleet/README.md#pruebas-con-postgresql-real) con JDK 21, PostgreSQL 17 y RabbitMQ 4 desechables. Activar RUN_FLEET_RABBIT_TESTS y comprobar que FleetRabbitTest ejecuta cuatro casos. La suite cubre la migración con activos previos, rollback, repetición sin duplicar, historial paginado, contratos, falta de ruta, recuperación de la entrega, duplicados, desorden y reproceso desde DLQ.
+
+Para reproducir el corte real en un entorno aislado con la cola piloto vacía y el envío activo, registrar un vehículo y esperar su confirmación. Detener solo RabbitMQ, editar el vehículo con su ETag y comprobar la versión 1 en la API y una fila pendiente en fleet_outbox. Reiniciar el mismo broker conservando su volumen y puerto. Esperar al siguiente reintento sin repetir la edición.
+
+En la ejecución local las versiones 0 y 1 quedaron confirmadas, con dos mensajes en fleet.pilot y cero en fleet.pilot.dlq. La entrega a consumidores reales, la CI remota de F06, los permisos de F07 y la equivalencia en AWS siguen pendientes.
 
 ## Verificación de la primera entrega de Flota
 

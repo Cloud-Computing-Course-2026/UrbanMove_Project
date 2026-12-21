@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:urbanmove:fleet:vehicle:1.0.0",
+  "type": "object",
+  "required": [
+    "specversion",
+    "source",
+    "id",
+    "type",
+    "time",
+    "subject",
+    "correlationid",
+    "datacontenttype",
+    "dataschema",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "const": "1.0"
+    },
+    "source": {
+      "const": "/urbanmove/fleet"
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "type": {
+      "enum": [
+        "urbanmove.fleet.VehicleRegistered.v1",
+        "urbanmove.fleet.VehicleUpdated.v1",
+        "urbanmove.fleet.VehicleRetired.v1",
+        "urbanmove.fleet.VehicleAssigned.v1",
+        "urbanmove.fleet.VehicleReleased.v1",
+        "urbanmove.fleet.VehicleWithdrawalRequested.v1",
+        "urbanmove.fleet.VehicleWithdrawnForMaintenance.v1",
+        "urbanmove.fleet.VehicleReturnedToService.v1"
+      ]
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "subject": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "correlationid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "const": "urn:urbanmove:fleet:vehicle:1.0.0"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "vehicleId",
+        "vehicleType",
+        "version",
+        "status",
+        "pendingWithdrawal",
+        "operationId"
+      ],
+      "properties": {
+        "vehicleId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "vehicleType": {
+          "enum": [
+            "BICYCLE",
+            "SCOOTER"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "enum": [
+            "AVAILABLE",
+            "ASSIGNED",
+            "WITHDRAWN",
+            "RETIRED"
+          ]
+        },
+        "pendingWithdrawal": {
+          "type": "boolean"
+        },
+        "operationId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "workOrderId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

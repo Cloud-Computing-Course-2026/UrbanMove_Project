@@ -11,6 +11,7 @@ Base: `/api/v1/fleet`. El [contrato OpenAPI](src/main/resources/static/openapi.y
 | `PUT /vehicles/{id}` | Alta con UUID estable y `{"vehicleType":"BICYCLE"}` o `SCOOTER`. 201 al crear; 200 al repetir; 409 si cambia el tipo. Repetir el alta conserva el estado actual. |
 | `GET /vehicles` | [Catálogo paginado](#catálogo-de-vehículos) con búsqueda por UUID y filtros combinables. |
 | `GET /vehicles/{id}` | Devuelve el vehículo, sus metadatos y un ETag fuerte. Permite consultar las bajas por UUID. |
+| `GET /vehicles/{id}/history` | [Historial paginado](#historial-y-eventos) en orden de versión. |
 | `PATCH /vehicles/{id}` | [Edita metadatos](#edición-y-baja-lógica) y conserva los campos omitidos. |
 | `PUT /vehicles/{id}/retirement` | Baja definitiva con motivo obligatorio. |
 | `PUT /vehicles/{id}/withdrawals/{workOrderId}` | [Inmovilización](#inmovilización-y-reincorporación) inmediata (200) o diferida (202). |
@@ -44,7 +45,7 @@ Para dar de baja el vehículo, enviar `PUT` a la misma URL con sufijo `/retireme
 - Ante una respuesta perdida, repetir la acción con la misma clave, precondición y cuerpo equivalente. PostgreSQL conserva el resultado original y su versión, incluso si después hubo otra edición. Consultar el GET para leer el estado más reciente.
 - La falta de `If-Match` produce 428. Un formato incorrecto, clave ausente, nulos, campos ajenos o inmutables producen 400. Texto vacío o demasiado largo y fecha futura producen 422. Una versión obsoleta produce 412. Una clave reutilizada con otra intención o una transición incompatible producen 409.
 - La baja exige ausencia de asignación, traslado e intervención abiertos. Desde `WITHDRAWN` se exige además `workOrderId` y cierre técnico para baja de esa misma orden. La migración [V2](src/main/resources/db/migration/V2__inventory.sql) añade estas referencias locales. F05 mantiene la orden vigente. La comunicación del dictamen de baja desde Mantenimiento y los traslados de F10 siguen pendientes. El cliente de inventario no puede certificar el cierre.
-- El adaptador usa la identidad del servidor si existe y, en el piloto sin autenticación, comparte el ámbito `local`. Usar solo en entornos aislados hasta F07. El motivo se guarda en Flota y queda fuera de las respuestas públicas. F06 completará la auditoría y los eventos.
+- El adaptador usa la identidad del servidor si existe y, en el piloto sin autenticación, comparte el ámbito `local`. Usar solo en entornos aislados hasta F07. El motivo se guarda en Flota y queda fuera de las respuestas públicas.
 
 ## Inmovilización y reincorporación
 
@@ -119,13 +120,26 @@ Invoke-RestMethod -Method Put -Uri "$base/assignments/$operation/release"
 
 ## Arquitectura y pruebas del núcleo
 
-El controlador usa [FleetOperations](src/main/java/com/urbanmove/fleet/application/FleetOperations.java). [FleetService](src/main/java/com/urbanmove/fleet/application/FleetService.java) coordina las diez operaciones y delimita cada escritura atómica mediante el puerto [FleetStore](src/main/java/com/urbanmove/fleet/application/FleetStore.java). El [dominio](src/main/java/com/urbanmove/fleet/domain/Fleet.java) valida identidad, tipo y transiciones. [JdbcFleetStore](src/main/java/com/urbanmove/fleet/infrastructure/JdbcFleetStore.java) aplica la transacción, toma los bloqueos en orden de operación y vehículo y obtiene de PostgreSQL el instante de liberación.
+El controlador usa [FleetOperations](src/main/java/com/urbanmove/fleet/application/FleetOperations.java). [FleetService](src/main/java/com/urbanmove/fleet/application/FleetService.java) coordina las once operaciones y delimita cada escritura atómica mediante el puerto [FleetStore](src/main/java/com/urbanmove/fleet/application/FleetStore.java). El [dominio](src/main/java/com/urbanmove/fleet/domain/Fleet.java) valida identidad, tipo y transiciones. [JdbcFleetStore](src/main/java/com/urbanmove/fleet/infrastructure/JdbcFleetStore.java) aplica la transacción, toma los bloqueos en orden de operación y vehículo y obtiene de PostgreSQL el instante de liberación.
 
 Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externos desde la raíz con JDK 21 en PowerShell, usar `./mvnw.cmd -B -pl services/fleet "-Dtest=VehicleTest,FleetServiceTest,CatalogQueryTest,FleetArchitectureTest" clean test`. La compilación limpia elimina clases obsoletas de la versión anterior del adaptador. El control negativo de ArchUnit importa expresamente una clase de prueba con una dependencia SQL prohibida. Las reglas ordinarias analizan únicamente clases de producción.
 
+## Historial y eventos
+
+`GET /api/v1/fleet/vehicles/{id}/history?limit=25` devuelve `items` en versión ascendente y `nextCursor`. Enviar el valor como `cursor` para continuar hasta obtener `null`. El límite admite de 1 a 100 y por defecto vale 25. Una consulta inválida o un cursor de otro vehículo devuelve 400. Un vehículo desconocido devuelve 404. La respuesta muestra instante, operación, versión, estados anterior y resultante y retirada pendiente. El actor y el motivo se conservan internamente y quedan fuera de la respuesta y del evento. Usar en un entorno aislado hasta incorporar `fleet.audit` en F07.
+
+[Flyway V4](src/main/resources/db/migration/V4__history_outbox.sql) guarda una fila `BASELINE` por activo previo con su versión actual y la hora de migración, sin reconstruir cambios ni emitir altas ficticias. Cada cambio posterior confirma en PostgreSQL el estado, el resultado idempotente cuando procede, `vehicle_history` y `fleet_outbox` en una transacción. Las repeticiones sin cambio conservan la versión. El piloto conserva los registros sin purga automática.
+
+[AsyncAPI 1.0.0](src/main/resources/static/asyncapi.yaml) recoge los ocho tipos y un ejemplo. El [JSON Schema](src/main/resources/static/vehicle.v1.schema.json) valida CloudEvents 1.0 en formato estructurado. La clave de enrutamiento del intercambio de tipo topic `fleet.events` coincide con `type`. Los mensajes son persistentes. Se garantiza entrega al menos una vez bajo recuperación del broker y de la ruta. Puede haber duplicados y desorden.
+
+- Fuera de Compose, activar `FLEET_EVENTS_ENABLED=true` y configurar `SPRING_RABBITMQ_HOST`, `SPRING_RABBITMQ_PORT`, `SPRING_RABBITMQ_USERNAME` y `SPRING_RABBITMQ_PASSWORD`. Con el envío desactivado se siguen guardando pendientes.
+- El publicador procesa hasta 50 mensajes por ciclo con un segundo entre ciclos. Reserva cada fila durante 30 segundos y publica fuera de la transacción. Solo marca `sent_at` tras confirmación positiva en cinco segundos y sin devolución por falta de ruta. Ante fallo reintenta con espera exponencial aleatoria de hasta 60 segundos y el mismo identificador. Para ver el retraso consultar `SELECT count(*), min(created_at) FROM fleet_outbox WHERE sent_at IS NULL`.
+- Compose habilita `FLEET_EVENTS_PILOT_QUEUE=true` para inspeccionar `fleet.pilot` y `fleet.pilot.dlq`. La cola acumula mensajes sin consumidor permanente. Antes de producir para otros servicios, declarar sus colas duraderas con `urbanmove.fleet.*.v1` y retirar la suscripción piloto. Una confirmación del broker acredita enrutamiento a alguna cola, sin acreditar el procesamiento por todos los consumidores.
+- El [consumidor de prueba](src/test/java/com/urbanmove/fleet/PilotConsumer.java) confirma después de guardar juntos el par `(source,id)` y la proyección. Ignora versiones antiguas y consulta el vehículo por HTTP ante saltos. El ensayo rechaza mensajes inválidos a la DLQ. Para reprocesar, corregir la causa, recuperar el evento original validado, conservar su identidad y comprobar el efecto antes de retirar la copia de cuarentena.
+
 ## Pruebas con PostgreSQL real
 
-La suite borra las tablas del servicio: usar exclusivamente una base desechable. Sin `FLEET_TEST_DB_URL` las pruebas de integración se omiten; el workflow `fleet-ci.yml` proporciona PostgreSQL y las ejecuta en cada PR que afecta al módulo.
+La suite borra las tablas del servicio: usar exclusivamente una base desechable. Sin `FLEET_TEST_DB_URL` las pruebas de integración se omiten; el workflow `fleet-ci.yml` proporciona PostgreSQL y RabbitMQ y las ejecuta en cada PR que afecta al módulo.
 
 ```powershell
 docker run --name urbanmove-fleet-test --rm -d -e POSTGRES_DB=fleet_test -e POSTGRES_USER=fleet_test -e POSTGRES_PASSWORD=fleet_test -p 127.0.0.1:55439:5432 postgres:17-alpine
@@ -133,7 +147,15 @@ docker run --name urbanmove-fleet-test --rm -d -e POSTGRES_DB=fleet_test -e POST
 $env:FLEET_TEST_DB_URL='jdbc:postgresql://localhost:55439/fleet_test'
 $env:FLEET_TEST_DB_USER='fleet_test'
 $env:FLEET_TEST_DB_PASSWORD='fleet_test'
-./mvnw.cmd -B -pl services/fleet clean verify
+docker run --name urbanmove-fleet-mq-test --rm -d -e RABBITMQ_DEFAULT_USER=fleet_test -e RABBITMQ_DEFAULT_PASS=fleet_test -p 127.0.0.1:55672:5672 rabbitmq:4-management-alpine
+# Esperar a que rabbitmq-diagnostics -q check_running termine correctamente dentro del contenedor.
+$env:RUN_FLEET_RABBIT_TESTS='true'
+$env:SPRING_RABBITMQ_HOST='127.0.0.1'
+$env:SPRING_RABBITMQ_PORT='55672'
+$env:SPRING_RABBITMQ_USERNAME='fleet_test'
+$env:SPRING_RABBITMQ_PASSWORD='fleet_test'
+./mvnw.cmd -B -pl services/fleet -am clean verify
+docker stop urbanmove-fleet-mq-test
 docker stop urbanmove-fleet-test
 ```
 
@@ -154,7 +176,7 @@ El [plan](../../docs/plan-implementacion.md#piloto-de-flota) prioriza este servi
 | F03 | Edición y baja lógica implementadas | Editar modelo, fabricante y fecha de compra con versión esperada. Mantener UUID y tipo inmutables. Dos ediciones distintas sobre la misma versión producen una sola escritura. La baja conserva historial, excluye del catálogo disponible e impide nuevas asignaciones y reactivación por alta repetida. |
 | F04 | Asignación y liberación implementadas | Con dos solicitantes y un vehículo disponible, solo uno obtiene la asignación y el otro recibe 409. Una clave reutilizada para otro vehículo falla. Tras perder la respuesta y reiniciar, consultar o repetir recupera el resultado. Una liberación antigua nunca afecta a la nueva asignación. |
 | F05 | Inmovilización y reincorporación implementadas en Flota | Aplicar las [transiciones de Flota](../../docs/estados.md#transiciones-de-flota). Conservar motivo, referencia de intervención y autor. Probar competición entre asignación, retirada y baja. Solo una operación incompatible puede ganar. Repetir una orden antigua nunca anula otra posterior. |
-| F06 | Historial y eventos pendientes | Registrar por vehículo operación, instante, actor autorizado, versión y cambio. Persistir cambio, resultado idempotente y evento Outbox en una transacción. Un fallo revierte todo. Un reintento sin cambio no avanza versión ni genera eventos adicionales. Publicar altas, modificaciones, asignaciones, liberaciones, retiradas, reincorporaciones y bajas con esquema versionado. |
+| F06 | [Historial y eventos](#historial-y-eventos) implementados en el piloto | Registrar por vehículo operación, instante, actor autorizado, versión y cambio. Persistir cambio, resultado idempotente y evento Outbox en una transacción. Un fallo revierte todo. Un reintento sin cambio no avanza versión ni genera eventos adicionales. Publicar altas, modificaciones, asignaciones, liberaciones, retiradas, reincorporaciones y bajas con esquema versionado. |
 | F07 | Acceso protegido pendiente | Separar permisos de consulta, gestión de inventario, asignación por servicios e intervención técnica. Autenticar y autorizar también las repeticiones. Probar cada permiso concedido y denegado, 401 sin token válido y 403 sin autorización, sin efectos ni exposición de resultados ajenos. |
 | F08 | Contratos y operación pendientes de verificación completa | Actualizar OpenAPI y publicar AsyncAPI con ejemplos válidos e inválidos. Detectar cambios incompatibles en CI. Verificar límites del núcleo, migraciones incrementales desde V1 con asignaciones activas, aislamiento de credenciales, salud, métricas y trazas correlacionadas. Superar los casos locales 1 a 4 de la [batería de fallos](../../docs/pruebas-y-demostracion.md#piloto-de-flota). |
 
@@ -174,4 +196,4 @@ Flota se considera terminada cuando F01–F11 cuentan con evidencia satisfactori
 
 ## Integración pendiente
 
-Reservas sigue con respuestas 501 y Viajes conserva su gateway demo. Faltan contratos de coordinación, vinculación con usuario/reserva/viaje, caducidad, recuperación distribuida y publicación de eventos. Esta API acredita exclusión y recuperación local; todavía no valida el ciclo completo de movilidad. ADR-14 fija los ciclos y ADR-08 sigue propuesto. Consultar el [registro ADR](../../docs/adr/README.md) y [propiedad de datos](../../docs/propiedad-datos.md).
+Reservas sigue con respuestas 501 y Viajes conserva su gateway demo. Faltan contratos de coordinación, vinculación con usuario/reserva/viaje, caducidad, recuperación distribuida y consumidores reales. Esta API acredita exclusión y recuperación local; todavía no valida el ciclo completo de movilidad. ADR-14 fija los ciclos y ADR-08 sigue propuesto. Consultar el [registro ADR](../../docs/adr/README.md) y [propiedad de datos](../../docs/propiedad-datos.md).
