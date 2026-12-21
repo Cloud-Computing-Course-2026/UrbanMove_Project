@@ -24,6 +24,8 @@ Las dependencias apuntan hacia el interior. El dominio ignora la aplicación y l
 
 Los módulos nuevos distinguen dominio, aplicación, infraestructura y composición. Se admiten paquetes equivalentes y una clase de arranque en la raíz. Crear puertos para interacciones necesarias, sin exigir una interfaz por clase. Los contratos públicos de ADR-13 se traducen en el borde. No compartir entidades de persistencia ni acceder a bases ajenas.
 
+El [ADR-25](ADR-25-devops-en-arquitectura-hexagonal.md) aplica esta misma regla de dependencias a los scripts de automatización.
+
 ## Transacciones y fallos
 
 El caso de uso define qué efectos deben confirmarse juntos. Un adaptador transaccional o un puerto de unidad de trabajo materializa esa garantía. El dominio decide la validez de la transición y la base protege las restricciones ante concurrencia. Traducir conflictos y fallos transitorios a resultados del puerto. No mantener bloqueos locales mientras se espera una operación remota. Si se usa Outbox, guardar el hecho junto al cambio y publicarlo después. La selección de mecanismos distribuidos de ADR-08 sigue pendiente.
