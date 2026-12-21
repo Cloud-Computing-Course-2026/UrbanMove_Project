@@ -8,7 +8,7 @@ Flota incorpora inventario, disponibilidad, adquisiciones y recolocación. Mante
 
 ## Bases existentes
 
-infra/init.sql crea 12 bases PostgreSQL canónicas con un rol por dominio. Telemetría usa urbanmove_telemetry en MongoDB. En volúmenes nuevos el bootstrap provisiona permisos. Cada aplicación aplica sus migraciones.
+infra/init.sql crea 13 bases PostgreSQL canónicas con un rol por dominio. La de Historial solo se crea si HISTORY_DB_PASSWORD tiene valor. Telemetría usa urbanmove_telemetry en MongoDB. En volúmenes nuevos el bootstrap provisiona permisos. Cada aplicación aplica sus migraciones.
 
 El script infra/migrate_domains.py inspecciona el clúster antes de actuar.
 
@@ -25,6 +25,17 @@ python infra/migrate_domains.py --container urbanmove-postgres --apply
 Clona urbanmove_identity a urbanmove_users y urbanmove_rides o rides a urbanmove_rentals cuando el destino aún no existe. Retiene las bases originales. Requiere fuentes sin sesiones abiertas y rechaza múltiples fuentes para el mismo destino. Los destinos existentes se conservan y no reciben una copia adicional. Verificar el inventario antes de inicializar un destino vacío que pretenda sustituir a una fuente con datos.
 
 El resto de bases antiguas del SQL original eran planificación sin tablas operativas. Si una instalación añadió tablas a esos dominios, se necesita una migración específica de sus datos y reglas antes de consolidarlos. El script cubre los dos servicios previamente funcionales dentro del clúster seleccionado.
+
+### Añadir Historial a un volumen existente
+
+Docker solo ejecuta el bootstrap al crear el volumen, así que en uno anterior no existe urbanmove_history. Definir HISTORY_DB_PASSWORD en .env, recrear el contenedor con la imagen nueva y relanzar el bootstrap. El volumen y sus datos se conservan.
+
+~~~powershell
+docker compose up --build -d postgres
+docker compose exec postgres sh /docker-entrypoint-initdb.d/10-domains.sh
+~~~
+
+El script es idempotente: omite los roles y las bases que ya existen y no cambia sus contraseñas. Si HISTORY_DB_PASSWORD está vacía, avisa y continúa con las demás.
 
 ## Demo independiente
 

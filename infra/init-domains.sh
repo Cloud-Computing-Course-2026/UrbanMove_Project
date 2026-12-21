@@ -13,4 +13,5 @@ psql -X --username "$POSTGRES_USER" --dbname postgres \
   -v notifications_password="${NOTIFICATIONS_DB_PASSWORD:?Set NOTIFICATIONS_DB_PASSWORD}" \
   -v analytics_password="${ANALYTICS_DB_PASSWORD:?Set ANALYTICS_DB_PASSWORD}" \
   -v administration_password="${ADMINISTRATION_DB_PASSWORD:?Set ADMINISTRATION_DB_PASSWORD}" \
+  -v history_password="${HISTORY_DB_PASSWORD:-}" \
   -f /opt/urbanmove/init.sql
