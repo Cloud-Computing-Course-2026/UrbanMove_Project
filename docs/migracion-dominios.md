@@ -2,24 +2,24 @@
 
 ## Código
 
-Identidad se ubica en services/users y Viajes en services/rentals. Sus paquetes, contratos, nombres de eventos y migraciones existentes se conservan. Perfiles tiene migración V4 en Usuarios. Historial es un servicio propio según el [ADR-22](adr/ADR-22-historial-como-microservicio-independiente.md): la tabla `user_history_events` que creó esa V4 se eliminará de Usuarios con una migración nueva. Las guías previas se conservan bajo docs/ del dominio receptor. La planificación compartida se ubica en libs/shared.
+Identidad se ubica en applications/services/users y Viajes en applications/services/rentals. Sus paquetes, contratos, nombres de eventos y migraciones existentes se conservan. Perfiles tiene migración V4 en Usuarios. Historial es un servicio propio según el [ADR-22](adr/ADR-22-historial-como-microservicio-independiente.md): la tabla `user_history_events` que creó esa V4 se eliminará de Usuarios con una migración nueva. Las guías previas se conservan bajo docs/ del dominio receptor. La planificación compartida se ubica en libs/shared.
 
 Flota incorpora inventario, disponibilidad, adquisiciones y recolocación. Mantenimiento incorpora incidencias. Estaciones y Geolocalización tienen esquemas propios. Monedero, Tarifas y Administración tienen migraciones iniciales. Sus operaciones de negocio requieren implementación adicional.
 
 ## Bases existentes
 
-infra/init.sql crea 13 bases PostgreSQL canónicas con un rol por dominio. La de Historial solo se crea si HISTORY_DB_PASSWORD tiene valor. Telemetría usa urbanmove_telemetry en MongoDB. En volúmenes nuevos el bootstrap provisiona permisos. Cada aplicación aplica sus migraciones.
+applications/infrastructure/init.sql crea 13 bases PostgreSQL canónicas con un rol por dominio. La de Historial solo se crea si HISTORY_DB_PASSWORD tiene valor. Telemetría usa urbanmove_telemetry en MongoDB. En volúmenes nuevos el bootstrap provisiona permisos. Cada aplicación aplica sus migraciones.
 
-El script infra/migrate_domains.py inspecciona el clúster antes de actuar.
+El script automations/deployment/migrate_domains.py inspecciona el clúster antes de actuar.
 
 ~~~powershell
-python infra/migrate_domains.py --container urbanmove-postgres
+python automations/deployment/migrate_domains.py --container urbanmove-postgres
 ~~~
 
 Para clonar datos existentes, detener previamente las aplicaciones conectadas a las bases fuente y ejecutar el plan con --apply. El comando necesita privilegios de administración y los scripts montados por Compose.
 
 ~~~powershell
-python infra/migrate_domains.py --container urbanmove-postgres --apply
+python automations/deployment/migrate_domains.py --container urbanmove-postgres --apply
 ~~~
 
 Clona urbanmove_identity a urbanmove_users y urbanmove_rides o rides a urbanmove_rentals cuando el destino aún no existe. Retiene las bases originales. Requiere fuentes sin sesiones abiertas y rechaza múltiples fuentes para el mismo destino. Los destinos existentes se conservan y no reciben una copia adicional. Verificar el inventario antes de inicializar un destino vacío que pretenda sustituir a una fuente con datos.

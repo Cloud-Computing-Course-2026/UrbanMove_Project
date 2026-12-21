@@ -12,10 +12,10 @@ El productor guarda el cambio y el evento en una transacción local (Outbox). El
 
 | Productor | Formato de referencia |
 | --- | --- |
-| Flota | CloudEvents 1.0, [AsyncAPI](../services/fleet/src/main/resources/static/asyncapi.yaml) y [JSON Schema](../services/fleet/src/main/resources/static/vehicle.v1.schema.json). [Publicador y consumidor de prueba](../services/fleet/README.md#historial-y-eventos) |
-| Viajes | eventId, timestamp, source, type, schemaVersion, correlationId y data, según su [JSON Schema](../services/rentals/docs/events.schema.json) |
+| Flota | CloudEvents 1.0, [AsyncAPI](../applications/services/fleet/src/main/resources/static/asyncapi.yaml) y [JSON Schema](../applications/services/fleet/src/main/resources/static/vehicle.v1.schema.json). [Publicador y consumidor de prueba](../applications/services/fleet/README.md#historial-y-eventos) |
+| Viajes | eventId, timestamp, source, type, schemaVersion, correlationId y data, según su [JSON Schema](../applications/services/rentals/docs/events.schema.json) |
 | Reservas | eventId y eventType con campos planos, según el [AsyncAPI propuesto](contracts/asyncapi-reservations.yml). Publicación pendiente de implementación |
-| Identidad | UserRegistered mediante outbox, según el [contrato documentado](../services/users/README.md) |
+| Identidad | UserRegistered mediante outbox, según el [contrato documentado](../applications/services/users/README.md) |
 
 El catálogo previo usaba nombres snake_case. Estos formatos requieren traducción explícita. El nombre AlquilerFinalizado del ADR-03 es un ejemplo conceptual que debe mapearse a RideFinished al concretar el contrato.
 
@@ -23,7 +23,7 @@ Entrega, orden, reintentos, retención y deduplicación se especificarán por ca
 
 ## Catálogo funcional previsto
 
-Para Flota se detallan el [sobre, los tipos y la recuperación](../services/fleet/docs/especificacion.md#eventos-y-recuperación). Mantenimiento solicita la intervención y Flota publica el cambio efectivo de disponibilidad. Una liberación con retirada pendiente se comunica como un único `VehicleReleased` con estado `WITHDRAWN`. La confirmación de reserva corresponde a Reservas y se distingue de la asignación del activo.
+Para Flota se detallan el [sobre, los tipos y la recuperación](../applications/services/fleet/docs/especificacion.md#eventos-y-recuperación). Mantenimiento solicita la intervención y Flota publica el cambio efectivo de disponibilidad. Una liberación con retirada pendiente se comunica como un único `VehicleReleased` con estado `WITHDRAWN`. La confirmación de reserva corresponde a Reservas y se distingue de la asignación del activo.
 
 1. `UserRegistered`: Alta de usuario y creación de perfil.
 2. `VehiclePurchased` incorpora un activo de un lote de compra (Flota).

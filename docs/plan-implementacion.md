@@ -19,7 +19,7 @@ Infraestructura/DevOps es una responsabilidad transversal: módulos Terraform, r
 - CI (17 de diciembre de 2026). Preparados el wrapper raíz y los controles independientes de Java, Python y Compose. En una copia parcial se validaron los 13 POM con Maven 3.9.16 en caché, las ocho pruebas de los marts y la configuración de Compose. Quedan pendientes la descarga sin caché, el reactor completo con `clean verify`, las integraciones con PostgreSQL y RabbitMQ y la ejecución en GitHub Actions.
 
 - El reactor agrega los trece dominios; existen aislamiento de datos, persistencia políglota y tres marts conforme a ADR-01/02/17. Las instalaciones anteriores mantienen la [migración de datos](migracion-dominios.md) como tarea propia.
-- La [PR #21](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/pull/21) integró la primera versión de [Flota](../services/fleet/README.md) en develop mediante `4213b6d`. La [evidencia de referencia](pruebas-y-demostracion.md#verificación-de-la-primera-entrega-de-flota) cubre el alta, consulta, asignación exclusiva y liberación idempotente.
+- La [PR #21](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/pull/21) integró la primera versión de [Flota](../applications/services/fleet/README.md) en develop mediante `4213b6d`. La [evidencia de referencia](pruebas-y-demostracion.md#verificación-de-la-primera-entrega-de-flota) cubre el alta, consulta, asignación exclusiva y liberación idempotente.
 - Reservas sigue con respuestas 501 y Viajes conserva su gateway demo. La integración remota de movilidad requiere contratos, transiciones y recuperación persistente.
 - Compose y sus scripts son el entorno implementado. Los módulos Terraform, el balanceador común y el despliegue AWS del ADR-06 están pendientes. Notificaciones dispone de arranque y esquema, sin entregas funcionales.
 - La aceptación de ADR-06 cierra el diseño de infraestructura, no su implementación ni la aceptación de los otros ADR propuestos.
@@ -43,14 +43,14 @@ Los recursos y las garantías se consultan en [ADR-06](adr/ADR-06-infraestructur
 
 **Primera prioridad tras E0.** Completar el núcleo de Flota y usarlo para validar una asignación exclusiva con persistencia, autorización y entrega de eventos ante fallos. Es el primer servicio con una batería de concurrencia sobre PostgreSQL que podemos reutilizar para este caso. Estaciones queda como segunda aplicación del patrón.
 
-Los identificadores F remiten a los [criterios de cierre del servicio](../services/fleet/README.md#criterios-de-cierre-de-flota). El orden de esta tabla indica qué abordar primero dentro de E1–E7. Cada fila tiene alcance parcial y requiere su propia evidencia.
+Los identificadores F remiten a los [criterios de cierre del servicio](../applications/services/fleet/README.md#criterios-de-cierre-de-flota). El orden de esta tabla indica qué abordar primero dentro de E1–E7. Cada fila tiene alcance parcial y requiere su propia evidencia.
 
-**Estado de fase 1.** El 16 de diciembre de 2026 se aceptaron [ADR-13](adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md), [ADR-14](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) y [ADR-16](adr/ADR-16-arquitectura-hexagonal.md). La [especificación de Flota](../services/fleet/docs/especificacion.md#aplicación-de-los-adr) distingue las reglas adoptadas de las propuestas de detalle. E1 sigue abierta por los contratos concretos, los controles de CI y la preparación de infraestructura.
+**Estado de fase 1.** El 16 de diciembre de 2026 se aceptaron [ADR-13](adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md), [ADR-14](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) y [ADR-16](adr/ADR-16-arquitectura-hexagonal.md). La [especificación de Flota](../applications/services/fleet/docs/especificacion.md#aplicación-de-los-adr) distingue las reglas adoptadas de las propuestas de detalle. E1 sigue abierta por los contratos concretos, los controles de CI y la preparación de infraestructura.
 
 | Antes de | Acuerdo y evidencia necesarios |
 | --- | --- |
 | F02–F03 | F02 integrado en la PR #43. F03 [verificado localmente](pruebas-y-demostracion.md#verificación-del-inventario-de-flota) con PostgreSQL 17. OpenAPI 1.2.0 conserva las seis operaciones anteriores. F03 integrado en la PR #46 con CI superada. Quedan los controles automáticos de compatibilidad. |
-| F05–F06 | F05 implementado en [Flota](../services/fleet/README.md#inmovilización-y-reincorporación) según ADR-14 y [verificado localmente](pruebas-y-demostracion.md#verificación-de-la-retirada-de-flota). Validar lectores y retirar los liberadores antiguos antes del despliegue. F06 implementado con [historial, Outbox y contratos v1](../services/fleet/README.md#historial-y-eventos) y [pruebas locales](pruebas-y-demostracion.md#verificación-de-f06). Validar con Mantenimiento y Analítica los consumidores reales, la recuperación y la retención según ADR-13. |
+| F05–F06 | F05 implementado en [Flota](../applications/services/fleet/README.md#inmovilización-y-reincorporación) según ADR-14 y [verificado localmente](pruebas-y-demostracion.md#verificación-de-la-retirada-de-flota). Validar lectores y retirar los liberadores antiguos antes del despliegue. F06 implementado con [historial, Outbox y contratos v1](../applications/services/fleet/README.md#historial-y-eventos) y [pruebas locales](pruebas-y-demostracion.md#verificación-de-f06). Validar con Mantenimiento y Analítica los consumidores reales, la recuperación y la retención según ADR-13. |
 | F07–F08 | Acordar emisores, permisos, migración de titulares y límites operativos. Preparar casos de denegación, recuperación y regresión en CI. |
 | F09–F11 | Validar incorporación por lotes, exclusión durante traslados y transferencia de control entre Reservas y Viajes con sus propietarios. |
 
@@ -69,7 +69,7 @@ La CI deberá compilar, comprobar contratos y límites del núcleo, probar con P
 
 ## Piloto de Estaciones
 
-Segundo caso de portabilidad, posterior a la comparación de Flota. Conservar el [contrato propuesto](../services/stations/README.md#piloto-propuesto) y su [batería específica](pruebas-y-demostracion.md#piloto-de-estaciones). Reutilizar la infraestructura y los procedimientos verificados con Flota, manteniendo base, rol y migraciones propios. Solo se ha preparado la documentación.
+Segundo caso de portabilidad, posterior a la comparación de Flota. Conservar el [contrato propuesto](../applications/services/stations/README.md#piloto-propuesto) y su [batería específica](pruebas-y-demostracion.md#piloto-de-estaciones). Reutilizar la infraestructura y los procedimientos verificados con Flota, manteniendo base, rol y migraciones propios. Solo se ha preparado la documentación.
 
 ## Trazabilidad de los criterios de infraestructura
 

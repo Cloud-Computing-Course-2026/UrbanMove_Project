@@ -31,8 +31,8 @@ services:
       timeout: 5s
       retries: 10
     build:
-      context: .
-      dockerfile: infra/postgres.Dockerfile
+      context: ./applications
+      dockerfile: infrastructure/postgres.Dockerfile
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: urbanmove-rabbitmq
@@ -74,11 +74,11 @@ services:
       timeout: 5s
       retries: 5
     build:
-      context: .
-      dockerfile: infra/localstack.Dockerfile
+      context: ./applications
+      dockerfile: infrastructure/localstack.Dockerfile
   reservations-service:
     build:
-      context: .
+      context: ./applications
       dockerfile: services/reservations/Dockerfile
     container_name: urbanmove-reservations
     restart: on-failure
@@ -104,7 +104,7 @@ services:
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
   identity-service:
     build:
-      context: ./services/users
+      context: ./applications/services/users
     container_name: urbanmove-identity
     restart: on-failure:5
     depends_on:
@@ -137,7 +137,7 @@ services:
         - users-service
   fleet-service:
     build:
-      context: .
+      context: ./applications
       dockerfile: services/fleet/Dockerfile
     ports:
     - 127.0.0.1:8103:8103
@@ -159,7 +159,7 @@ services:
     - domains
   stations-service:
     build:
-      context: .
+      context: ./applications
       dockerfile: services/stations/Dockerfile
     ports:
     - 127.0.0.1:8101:8101
@@ -176,7 +176,7 @@ services:
     - domains
   wallet-service:
     build:
-      context: .
+      context: ./applications
       dockerfile: services/wallet/Dockerfile
     ports:
     - 127.0.0.1:8108:8108
@@ -193,7 +193,7 @@ services:
     - domains
   pricing-service:
     build:
-      context: .
+      context: ./applications
       dockerfile: services/pricing/Dockerfile
     ports:
     - 127.0.0.1:8109:8109
@@ -210,7 +210,7 @@ services:
     - domains
   maintenance-service:
     build:
-      context: .
+      context: ./applications
       dockerfile: services/maintenance/Dockerfile
     ports:
     - 127.0.0.1:8110:8110
@@ -227,7 +227,7 @@ services:
     - domains
   geolocation-service:
     build:
-      context: .
+      context: ./applications
       dockerfile: services/geolocation/Dockerfile
     ports:
     - 127.0.0.1:8102:8102
@@ -244,7 +244,7 @@ services:
     - domains
   notifications-service:
     build:
-      context: .
+      context: ./applications
       dockerfile: services/notifications/Dockerfile
     ports:
     - 127.0.0.1:8113:8113
@@ -261,7 +261,7 @@ services:
     - domains
   analytics-service:
     build:
-      context: .
+      context: ./applications
       dockerfile: services/analytics/Dockerfile
     ports:
     - 127.0.0.1:8114:8114
@@ -284,7 +284,7 @@ services:
       retries: 20
   administration-service:
     build:
-      context: .
+      context: ./applications
       dockerfile: services/administration/Dockerfile
     ports:
     - 127.0.0.1:8115:8115
@@ -301,7 +301,7 @@ services:
     - domains
   history-service:
     build:
-      context: .
+      context: ./applications
       dockerfile: services/history/Dockerfile
     ports:
     - 127.0.0.1:8111:8111
@@ -342,11 +342,11 @@ services:
       timeout: 5s
       retries: 15
     build:
-      context: .
-      dockerfile: infra/mongo.Dockerfile
+      context: ./applications
+      dockerfile: infrastructure/mongo.Dockerfile
   telemetry-service:
     build:
-      context: .
+      context: ./applications
       dockerfile: services/telemetry/Dockerfile
     ports:
     - 127.0.0.1:8105:8105
@@ -359,7 +359,7 @@ services:
         condition: service_healthy
   rentals-service:
     build:
-      context: ./services/rentals
+      context: ./applications/services/rentals
     profiles:
     - rentals-demo
     ports:
@@ -384,7 +384,7 @@ services:
         condition: service_healthy
   analytics-worker:
     build:
-      context: .
+      context: ./applications
       dockerfile: lambdas/lake_ingestion/Dockerfile
     restart: on-failure
     environment:

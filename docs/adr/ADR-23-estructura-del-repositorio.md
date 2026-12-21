@@ -1,6 +1,6 @@
 # ADR-23: Estructura del repositorio por ciclo de vida
 
-- Estado: Aceptado. Implementación y verificación pendientes
+- Estado: Aceptado. Carpetas migradas; entrega, despliegue y monitorización pendientes
 - Fecha de registro: 2026-12-21, por Alba
 - Fecha de aceptación: 2026-12-21, por el equipo (Alba, Néstor y Alejandro)
 - Alcance: Todo el monorepo: carpetas raíz, POM, Dockerfile, Compose, workflows y documentación
@@ -176,7 +176,7 @@ Se hace en una PR porque un estado intermedio, con parte de los módulos movidos
 
 ## Verificación y seguimiento
 
-Pendiente en su totalidad: este ADR no mueve ningún fichero. La PR de migración se acepta si:
+La migración de carpetas se hace en la incidencia #52. Quedan pendientes los scripts de `automations/` (ADR-25), la publicación en GHCR y ECR y la generación del PDF. La PR de migración se acepta si:
 
 - `./mvnw -B -ntp clean verify` pasa desde `applications/` con el mismo número de pruebas ejecutadas y omitidas que antes. El 21 de diciembre de 2026 fueron 191 pruebas, 0 fallos y 51 omitidas en local.
 - Los cinco workflows pasan, y un cambio en un servicio sigue disparando el suyo.

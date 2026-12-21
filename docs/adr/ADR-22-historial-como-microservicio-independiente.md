@@ -32,7 +32,7 @@ Reglas:
 
 La auditoría de cambios de F06 sigue en Flota, como dato propio. Historial no la sustituye ni la lee.
 
-Estado: el primer incremento está en [`services/history`](../../services/history/README.md), con el consumidor de `UserRegistered` y la API del historial propio. Las entradas de reservas y viajes esperan a que esos servicios publiquen sus eventos. El historial de vehículo va en un segundo incremento. Usuarios elimina `user_history_events` con la migración V6, sin editar la V4 ya aplicada.
+Estado: el primer incremento está en [`services/history`](../../applications/services/history/README.md), con el consumidor de `UserRegistered` y la API del historial propio. Las entradas de reservas y viajes esperan a que esos servicios publiquen sus eventos. El historial de vehículo va en un segundo incremento. Usuarios elimina `user_history_events` con la migración V6, sin editar la V4 ya aplicada.
 
 ## Alternativas
 

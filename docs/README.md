@@ -7,20 +7,20 @@ Revisión documental del 16 de diciembre de 2026. El [registro ADR](adr/README.m
 | Documento | Contenido |
 | --- | --- |
 | [README raíz](../README.md) | Entrada al proyecto y arranque con Compose |
-| [Flota](../services/fleet/README.md#criterios-de-cierre-de-flota) | [Especificación de fase 1](../services/fleet/docs/especificacion.md), criterios de cierre, [primer piloto de portabilidad](plan-implementacion.md#piloto-de-flota) y [pruebas](pruebas-y-demostracion.md#piloto-de-flota) |
-| [Estaciones, segundo piloto](../services/stations/README.md) | Estado y contrato propuesto, [entregas](plan-implementacion.md#piloto-de-estaciones) y [pruebas](pruebas-y-demostracion.md#piloto-de-estaciones) |
-| [README de Identidad](../services/users/README.md) | API, persistencia, sesiones y operación de Identidad |
-| [Persistencia de Identidad](../services/users/docs/persistencia-identidad.md) | Detalle técnico vinculado a los ADR comunes |
-| [README de Viajes](../services/rentals/README.md) | Ejecución, API, ejemplos, pruebas y operación |
-| [Cierre de la primera iteración](../services/rentals/docs/iteracion-1.md) | Alcance entregado, verificaciones observadas y pendientes |
+| [Flota](../applications/services/fleet/README.md#criterios-de-cierre-de-flota) | [Especificación de fase 1](../applications/services/fleet/docs/especificacion.md), criterios de cierre, [primer piloto de portabilidad](plan-implementacion.md#piloto-de-flota) y [pruebas](pruebas-y-demostracion.md#piloto-de-flota) |
+| [Estaciones, segundo piloto](../applications/services/stations/README.md) | Estado y contrato propuesto, [entregas](plan-implementacion.md#piloto-de-estaciones) y [pruebas](pruebas-y-demostracion.md#piloto-de-estaciones) |
+| [README de Identidad](../applications/services/users/README.md) | API, persistencia, sesiones y operación de Identidad |
+| [Persistencia de Identidad](../applications/services/users/docs/persistencia-identidad.md) | Detalle técnico vinculado a los ADR comunes |
+| [README de Viajes](../applications/services/rentals/README.md) | Ejecución, API, ejemplos, pruebas y operación |
+| [Cierre de la primera iteración](../applications/services/rentals/docs/iteracion-1.md) | Alcance entregado, verificaciones observadas y pendientes |
 | [Migración de dominios](migracion-dominios.md) | Rutas canónicas, clonación conservadora y verificación de datos |
 | [Arquitectura global](arquitectura.md) | Contexto del monorepo y entorno común |
-| [Arquitectura de Viajes](../services/rentals/docs/arquitectura.md) | Componentes, datos, flujos, límites y pendientes de la demo |
+| [Arquitectura de Viajes](../applications/services/rentals/docs/arquitectura.md) | Componentes, datos, flujos, límites y pendientes de la demo |
 | [Registro ADR](adr/README.md) | Decisiones, motivación, alternativas y consecuencias |
 | [ADR-06 aceptado](adr/ADR-06-infraestructura-como-codigo-modular.md) | Recursos Docker/AWS, módulos Terraform, estados, seguridad y criterios de aceptación; implementación pendiente |
 | [Plan de implementación](plan-implementacion.md) | Entregas, dependencias, coordinación y evidencia de cierre |
-| [OpenAPI](../services/rentals/src/main/resources/static/openapi.yaml) | Contrato HTTP de Viajes |
-| [Esquema de eventos](../services/rentals/docs/events.schema.json) | Contrato de RideStarted y RideFinished |
+| [OpenAPI](../applications/services/rentals/src/main/resources/static/openapi.yaml) | Contrato HTTP de Viajes |
+| [Esquema de eventos](../applications/services/rentals/docs/events.schema.json) | Contrato de RideStarted y RideFinished |
 
 ## Documentar de forma incremental
 

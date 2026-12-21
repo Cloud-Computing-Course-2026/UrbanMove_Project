@@ -1,9 +1,9 @@
 name: Rides CI
 on:
   push:
-    paths: ['mvnw', '.mvn/wrapper/**', 'services/rentals/**', 'compose.rides.yaml', '.github/workflows/rides.yml']
+    paths: ['applications/mvnw', 'applications/.mvn/wrapper/**', 'applications/services/rentals/**', 'compose.rides.yaml', '.github/workflows/rides.yml']
   pull_request:
-    paths: ['mvnw', '.mvn/wrapper/**', 'services/rentals/**', 'compose.rides.yaml', '.github/workflows/rides.yml']
+    paths: ['applications/mvnw', 'applications/.mvn/wrapper/**', 'applications/services/rentals/**', 'compose.rides.yaml', '.github/workflows/rides.yml']
 permissions:
   contents: read
 concurrency:
@@ -41,11 +41,11 @@ jobs:
           cache: maven
           cache-dependency-path: |
             **/pom.xml
-            .mvn/wrapper/maven-wrapper.properties
+            applications/.mvn/wrapper/maven-wrapper.properties
       - run: ../../mvnw -B -ntp verify
-        working-directory: services/rentals
+        working-directory: applications/services/rentals
       - run: ../../mvnw -B -ntp test
-        working-directory: services/rentals
+        working-directory: applications/services/rentals
         env:
           TEST_DB_URL: jdbc:postgresql://localhost:5432/rides_test
           TEST_DB_USER: rides
@@ -57,10 +57,10 @@ jobs:
         if: always()
         with:
           name: rides-tests
-          path: services/rentals/target/surefire-reports
+          path: applications/services/rentals/target/surefire-reports
       - run: docker compose -f compose.rides.yaml config --quiet
-      - run: docker build -t urbanmove/rides:ci services/rentals
+      - run: docker build -t urbanmove/rides:ci applications/services/rentals
       - uses: actions/upload-artifact@v5
         with:
           name: rides-jar
-          path: services/rentals/target/*.jar
+          path: applications/services/rentals/target/*.jar

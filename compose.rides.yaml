@@ -1,6 +1,6 @@
 services:
   rides:
-    build: ./services/rentals
+    build: ./applications/services/rentals
     ports:
       - "127.0.0.1:8082:8082"
     environment:

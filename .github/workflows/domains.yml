@@ -17,8 +17,9 @@ jobs:
           cache: maven
           cache-dependency-path: |
             **/pom.xml
-            .mvn/wrapper/maven-wrapper.properties
+            applications/.mvn/wrapper/maven-wrapper.properties
       - name: Preparar Maven Wrapper
+        working-directory: applications
         env:
           MVNW_VERBOSE: 'true'
         run: |
@@ -28,6 +29,7 @@ jobs:
           done
           ./mvnw --version
       - run: ./mvnw -B -ntp clean verify
+        working-directory: applications
 
   analytics-python:
     runs-on: ubuntu-latest
@@ -36,7 +38,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m unittest discover -s lambdas/data_marts -v
+      - run: python -m unittest discover -s applications/lambdas/data_marts -v
 
   docker-compose:
     runs-on: ubuntu-latest

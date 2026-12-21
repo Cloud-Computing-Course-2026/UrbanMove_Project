@@ -23,7 +23,7 @@ El coste conserva la tarifa original incluso tras un cambio de configuración. L
 
 ## Verificación y seguimiento
 
-Evidencia: [RideService](../../services/rentals/src/main/java/com/urbanmove/rides/service/RideService.java) y [modelo](../../services/rentals/src/main/java/com/urbanmove/rides/model/Ride.java). Las [pruebas existentes](../../services/rentals/src/test/java/com/urbanmove/rides/RidesIntegrationTest.java) incluyen conservación de tarifa, mínimo de un minuto y fronteras de fracciones de segundo. Revisar al integrar facturación o modificar reglas tarifarias.
+Evidencia: [RideService](../../applications/services/rentals/src/main/java/com/urbanmove/rides/service/RideService.java) y [modelo](../../applications/services/rentals/src/main/java/com/urbanmove/rides/model/Ride.java). Las [pruebas existentes](../../applications/services/rentals/src/test/java/com/urbanmove/rides/RidesIntegrationTest.java) incluyen conservación de tarifa, mínimo de un minuto y fronteras de fracciones de segundo. Revisar al integrar facturación o modificar reglas tarifarias.
 
 
 ## Renumeración

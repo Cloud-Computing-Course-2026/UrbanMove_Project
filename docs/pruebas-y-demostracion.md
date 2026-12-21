@@ -18,7 +18,7 @@ Escenarios de aceptación derivados del [registro ADR](adr/README.md). Cada ejec
 | Contratos y CI | Detectar cambios incompatibles y promover la misma imagen validada | 07, 13 |
 | Descubrimiento | Reemplazar instancia sin modificar consumidores | 18 |
 
-Identidad, Viajes y Flota tienen pruebas y workflows propios. Consultar sus README para ejecutarlos. [Flota](../services/fleet/README.md#pruebas-con-postgresql-real) comprueba exclusión concurrente, idempotencia y rollback con PostgreSQL real; requiere una base desechable indicada mediante FLEET_TEST_DB_URL. Sus pruebas locales acreditan el alcance que efectivamente ejercitan. Reservas requiere completar lógica para probar sus invariantes. La demo de Viajes simula movilidad local y debe completarse con pruebas de integración remota.
+Identidad, Viajes y Flota tienen pruebas y workflows propios. Consultar sus README para ejecutarlos. [Flota](../applications/services/fleet/README.md#pruebas-con-postgresql-real) comprueba exclusión concurrente, idempotencia y rollback con PostgreSQL real; requiere una base desechable indicada mediante FLEET_TEST_DB_URL. Sus pruebas locales acreditan el alcance que efectivamente ejercitan. Reservas requiere completar lógica para probar sus invariantes. La demo de Viajes simula movilidad local y debe completarse con pruebas de integración remota.
 
 ## Entornos de referencia para validar portabilidad
 
@@ -51,10 +51,10 @@ El éxito de la PR #21 precede a estos controles. Solo sirve como línea base de
 
 Para cerrar el núcleo en Compose, ejecutar los casos 1 a 4 con dos procesos o réplicas y un cliente que pueda dirigir peticiones a ambos. La comprobación del balanceador gestionado, el emisor del otro entorno y la infraestructura del caso 5 corresponden a la comparación de portabilidad.
 
-Batería pendiente para el [primer piloto](plan-implementacion.md#piloto-de-flota). Ejecutar los mismos casos [F01–F08](../services/fleet/README.md#núcleo-funcional) con datos equivalentes en Docker local y aws-dev. Mantener el digest OCI, la arquitectura de CPU y las capas de dominio y aplicación. Externalizar endpoints, credenciales y configuración. Usar cuentas y datos de prueba aislados.
+Batería pendiente para el [primer piloto](plan-implementacion.md#piloto-de-flota). Ejecutar los mismos casos [F01–F08](../applications/services/fleet/README.md#núcleo-funcional) con datos equivalentes en Docker local y aws-dev. Mantener el digest OCI, la arquitectura de CPU y las capas de dominio y aplicación. Externalizar endpoints, credenciales y configuración. Usar cuentas y datos de prueba aislados.
 
 1. **Preparación.** Aplicar las migraciones a una base limpia y a una copia V1 con una asignación activa. Verificar integridad y permisos. Probar que otro servicio no puede acceder a la base. Validar contratos y aislamiento del núcleo en CI.
-2. **Inventario y permisos.** Registrar bicicleta y patinete, comprobar filtros y paginación, editar con versiones concurrentes y probar retirada, reincorporación y baja. Repetir con permisos insuficientes y token de otro entorno. Comparar códigos HTTP, versiones, historial y ausencia de efectos ante rechazo. Comprobar los [permisos de Flota](../services/fleet/docs/especificacion.md#permisos-propuestos) por separado. Tras editar, cambiar de nuevo el activo y reenviar la primera edición. Verificar respuesta original, 409 con contenido diferente y 412 con otra clave sobre versión antigua. Revocar el permiso y exigir 403 incluso al repetir la petición original.
+2. **Inventario y permisos.** Registrar bicicleta y patinete, comprobar filtros y paginación, editar con versiones concurrentes y probar retirada, reincorporación y baja. Repetir con permisos insuficientes y token de otro entorno. Comparar códigos HTTP, versiones, historial y ausencia de efectos ante rechazo. Comprobar los [permisos de Flota](../applications/services/fleet/docs/especificacion.md#permisos-propuestos) por separado. Tras editar, cambiar de nuevo el activo y reenviar la primera edición. Verificar respuesta original, 409 con contenido diferente y 412 con otra clave sobre versión antigua. Revocar el permiso y exigir 403 incluso al repetir la petición original.
 3. **Exclusión y recuperación.** Partir de un vehículo disponible en versión 0. Enviar dos asignaciones distintas a través de dos réplicas. Verificar un 201, un 409 y una sola asignación activa en versión 1. Perder la respuesta ganadora y retirar una réplica. Consultar y repetir por identificador a través del balanceador. Liberar dos veces, comprobar versión 2 y demostrar que una liberación tardía no modifica la siguiente asignación.
 4. **Entrega fiable.** Inyectar un fallo antes de confirmar la transacción y verificar rollback completo. Detener el broker, confirmar un cambio y reiniciar el publicador. Recuperar la entrega, duplicarla y parar el consumidor tras persistir antes del acuse. Exigir un único efecto y el identificador original. Probar desorden, mensaje inválido, DLQ y reproceso según la [guía de eventos](eventos.md#entrega-fiable-propuesta).
 5. **Operación.** Comprobar TLS, balanceo, retirada y reincorporación de réplicas, correlación entre petición y consumo y alarmas. Restaurar en PostgreSQL vacío, reconciliar activos, versiones, asignaciones, historial y eventos pendientes. Medir recuperación y repetir una operación anterior. Verificar que el siguiente plan Terraform no propone cambios inesperados.
@@ -67,7 +67,7 @@ Esta evidencia contribuye a INF-01–06 e INF-08–12 solo en lo aplicable a Flo
 
 ## Piloto de Estaciones
 
-**Antecedente externo.** El informe de UrbanMove_Estaciones_0.1.0.zip describe compilación con javac, arranque y pruebas HTTP con H2, dos pruebas JUnit/ArchUnit, Outbox y AsyncAPI. Declara inicialización y formato de Terraform con validación bloqueada por sockets Unix. Docker con PostgreSQL y CI quedaron sin ejecutar y AWS era parcial. El paquete no está en esta copia. Estos resultados no acreditan el [módulo actual](../services/stations/README.md).
+**Antecedente externo.** El informe de UrbanMove_Estaciones_0.1.0.zip describe compilación con javac, arranque y pruebas HTTP con H2, dos pruebas JUnit/ArchUnit, Outbox y AsyncAPI. Declara inicialización y formato de Terraform con validación bloqueada por sockets Unix. Docker con PostgreSQL y CI quedaron sin ejecutar y AWS era parcial. El paquete no está en esta copia. Estos resultados no acreditan el [módulo actual](../applications/services/stations/README.md).
 
 **Batería pendiente** para los [incrementos del plan](plan-implementacion.md#piloto-de-estaciones). Usar datos desechables independientes por entorno.
 
@@ -124,7 +124,7 @@ La comparación local de OpenAPI 1.1.0 con 1.0.0 verificó las rutas y component
 
 ## Verificación del inventario de Flota
 
-La rama `feature/fleet-inventory` parte de `8ff6474`. Ejecutar [las pruebas con PostgreSQL desechable](../services/fleet/README.md#pruebas-con-postgresql-real) con JDK 21. El comando de CI desde la raíz es `./mvnw.cmd -B -ntp -pl services/fleet -am clean verify` en PowerShell. Sin `FLEET_TEST_DB_URL` se omiten las pruebas con base real.
+La rama `feature/fleet-inventory` parte de `8ff6474`. Ejecutar [las pruebas con PostgreSQL desechable](../applications/services/fleet/README.md#pruebas-con-postgresql-real) con JDK 21. El comando de CI desde `applications/` es `./mvnw.cmd -B -ntp -pl services/fleet -am clean verify` en PowerShell. Sin `FLEET_TEST_DB_URL` se omiten las pruebas con base real.
 
 La ejecución local sobre PostgreSQL 17 Alpine pasó 46 pruebas sin omisiones. Los 35 casos previos se amplían con dos de dominio, ocho de integración y una migración. Se verifican edición parcial, conservación de metadatos, validación, reintento tras otra escritura, aislamiento de claves por actor, concurrencia, reversión ante un fallo y baja irreversible. Las referencias de traslado, orden y cierre se simulan en tablas de Flota hasta F05 y F10.
 
@@ -132,7 +132,7 @@ La ejecución local sobre PostgreSQL 17 Alpine pasó 46 pruebas sin omisiones. L
 
 ## Verificación de la retirada de Flota
 
-F05 en `feature/fleet-withdrawal` parte de `895d672`. Con JDK 21 y la [base desechable de PostgreSQL 17](../services/fleet/README.md#pruebas-con-postgresql-real), ejecutar `./mvnw.cmd -B -ntp -pl services/fleet -am clean verify` desde la raíz en PowerShell. Verificar que la URL de prueba apunta al contenedor temporal. Las pruebas vacían sus tablas.
+F05 en `feature/fleet-withdrawal` parte de `895d672`. Con JDK 21 y la [base desechable de PostgreSQL 17](../applications/services/fleet/README.md#pruebas-con-postgresql-real), ejecutar `./mvnw.cmd -B -ntp -pl services/fleet -am clean verify` desde `applications/` en PowerShell. Verificar que la URL de prueba apunta al contenedor temporal. Las pruebas vacían sus tablas.
 
 Resultado local de 57 pruebas superadas sin omisiones, incluidas 32 de integración y dos de migración. V3 conserva las órdenes y resultados previos de V2. La comparación de OpenAPI 1.3.0 con 1.2.0 conserva las ocho operaciones y los campos anteriores y resuelve las referencias internas.
 
@@ -140,7 +140,7 @@ Se probó el 202 repetido antes y después de liberar, la reincorporación con l
 
 ## Verificación de F06
 
-Seguir las [instrucciones de Flota](../services/fleet/README.md#pruebas-con-postgresql-real) con JDK 21, PostgreSQL 17 y RabbitMQ 4 desechables. Activar RUN_FLEET_RABBIT_TESTS y comprobar que FleetRabbitTest ejecuta cuatro casos. La suite cubre la migración con activos previos, rollback, repetición sin duplicar, historial paginado, contratos, falta de ruta, recuperación de la entrega, duplicados, desorden y reproceso desde DLQ.
+Seguir las [instrucciones de Flota](../applications/services/fleet/README.md#pruebas-con-postgresql-real) con JDK 21, PostgreSQL 17 y RabbitMQ 4 desechables. Activar RUN_FLEET_RABBIT_TESTS y comprobar que FleetRabbitTest ejecuta cuatro casos. La suite cubre la migración con activos previos, rollback, repetición sin duplicar, historial paginado, contratos, falta de ruta, recuperación de la entrega, duplicados, desorden y reproceso desde DLQ.
 
 Para reproducir el corte real en un entorno aislado con la cola piloto vacía y el envío activo, registrar un vehículo y esperar su confirmación. Detener solo RabbitMQ, editar el vehículo con su ETag y comprobar la versión 1 en la API y una fila pendiente en fleet_outbox. Reiniciar el mismo broker conservando su volumen y puerto. Esperar al siguiente reintento sin repetir la edición.
 
@@ -148,7 +148,7 @@ En la ejecución local las versiones 0 y 1 quedaron confirmadas, con dos mensaje
 
 ## Verificación de la primera entrega de Flota
 
-**Adaptación local al ADR-16, 16 de diciembre de 2026.** Sobre la base `4213b6d`, las diez pruebas de integración pasaron antes y después de separar el núcleo de JDBC. Con JDK 21 y PostgreSQL 17 Alpine en contenedor desechable, la [verificación limpia del módulo](../services/fleet/README.md#pruebas-con-postgresql-real) completó 26 pruebas sin fallos, errores ni omisiones. Seis cubren dominio, seis aplicación y cuatro arquitectura, incluido un control negativo con JDBC. Este resultado corresponde al módulo de Flota en local. La CI de esta revisión y la portabilidad AWS siguen pendientes.
+**Adaptación local al ADR-16, 16 de diciembre de 2026.** Sobre la base `4213b6d`, las diez pruebas de integración pasaron antes y después de separar el núcleo de JDBC. Con JDK 21 y PostgreSQL 17 Alpine en contenedor desechable, la [verificación limpia del módulo](../applications/services/fleet/README.md#pruebas-con-postgresql-real) completó 26 pruebas sin fallos, errores ni omisiones. Seis cubren dominio, seis aplicación y cuatro arquitectura, incluido un control negativo con JDBC. Este resultado corresponde al módulo de Flota en local. La CI de esta revisión y la portabilidad AWS siguen pendientes.
 
 La [PR #21](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/pull/21) se integró el 16 de diciembre de 2026 mediante `4213b6d`. En la revisión `7b801f2` pasaron [Fleet CI](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/49851471877) con diez pruebas de PostgreSQL sin omisiones, [Domains](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/49851471742), [Identity CI](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/49851471696) y [Rides CI](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/49851471947) tras reintentar la descarga de Maven. Es la referencia de regresión para E0. La comparación Docker/AWS sigue pendiente.
 
