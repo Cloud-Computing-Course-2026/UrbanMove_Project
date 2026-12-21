@@ -19,6 +19,9 @@ public interface FleetStore {
     Optional<Vehicle> lockVehicle(UUID id);
     void updateVehicle(Vehicle vehicle);
     Activity activity(UUID vehicleId);
+    /** Bind the order once, even across different assets and after return. */
+    boolean startWithdrawal(UUID vehicleId, UUID workOrderId);
+    void finishWithdrawal(UUID vehicleId, UUID workOrderId);
     Optional<Vehicle> replay(InventoryCommand command);
     void recordChange(InventoryCommand command, Vehicle result);
 

@@ -21,7 +21,7 @@ ADR-01, ADR-02, ADR-17 y ADR-22 fijan catálogo y aislamiento. Cada servicio es 
 
 Cada base relacional tiene un rol propio y acceso público revocado. La cuenta PostgreSQL de administración se reserva para bootstrap y migración. Telemetría usa un usuario MongoDB limitado a su base.
 
-Los dominios previamente planificados tienen esquema y aplicación de arranque. Flota ya implementa [alta, catálogo, edición, baja lógica, asignación exclusiva y liberación idempotente](../services/fleet/README.md) sobre sus propias tablas. Las operaciones de los restantes dominios planificados requieren implementación. La integración con Reservas y Viajes y las compensaciones distribuidas siguen pendientes, manteniendo los límites actuales de la demo de Viajes.
+Los dominios previamente planificados tienen esquema y aplicación de arranque. Flota ya implementa [alta, catálogo, edición, baja lógica, retirada técnica, reincorporación, asignación exclusiva y liberación idempotente](../services/fleet/README.md) sobre sus propias tablas. Las operaciones de los restantes dominios planificados requieren implementación. La integración con Reservas y Viajes y las compensaciones distribuidas siguen pendientes, manteniendo los límites actuales de la demo de Viajes.
 
 Historial es un servicio propio según el [ADR-22](adr/ADR-22-historial-como-microservicio-independiente.md). La auditoría de cambios de cada vehículo se queda en Flota. Estaciones separa aparcamientos y capacidad de las zonas y geocercas de Geolocalización. Las guías de transición se conservan dentro del dominio receptor.
 

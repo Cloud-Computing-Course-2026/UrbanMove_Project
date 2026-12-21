@@ -10,7 +10,12 @@ public final class Fleet {
 
     public enum VehicleType { BICYCLE, SCOOTER }
     public record Vehicle(UUID id, VehicleType vehicleType, String status, long version,
-                          String model, String manufacturer, LocalDate purchaseDate) {
+                          String model, String manufacturer, LocalDate purchaseDate, boolean pendingWithdrawal) {
+        public Vehicle(UUID id, VehicleType vehicleType, String status, long version,
+                       String model, String manufacturer, LocalDate purchaseDate) {
+            this(id, vehicleType, status, version, model, manufacturer, purchaseDate, false);
+        }
+
         public Vehicle(UUID id, VehicleType vehicleType, String status, long version) {
             this(id, vehicleType, status, version, null, null, null);
         }
@@ -25,6 +30,25 @@ public final class Fleet {
             if (Objects.equals(model, nextModel) && Objects.equals(manufacturer, nextMaker)
                     && Objects.equals(purchaseDate, nextDate)) return this;
             return new Vehicle(id, vehicleType, status, version + 1, nextModel, nextMaker, nextDate);
+        }
+
+        public Vehicle withdraw(Activity activity) {
+            if (activity.workOrderId() != null || activity.inTransfer() || pendingWithdrawal) {
+                throw new Failure("CONFLICT", "Vehicle already has an intervention or transfer");
+            }
+            if ("AVAILABLE".equals(status) && !activity.assigned()) return transition("WITHDRAWN");
+            if ("ASSIGNED".equals(status) && activity.assigned()) {
+                return new Vehicle(id, vehicleType, status, version + 1, model, manufacturer, purchaseDate, true);
+            }
+            throw new Failure("CONFLICT", "Vehicle cannot be withdrawn in its current state");
+        }
+
+        public Vehicle returnToService(ReturnToService request, Activity activity) {
+            if (!"WITHDRAWN".equals(status) || !request.workOrderId().equals(activity.workOrderId())
+                    || activity.assigned() || activity.inTransfer() || activity.clearedForRetirement() != null) {
+                throw new Failure("CONFLICT", "No matching intervention eligible for return");
+            }
+            return transition("AVAILABLE");
         }
 
         public Vehicle retire(Retirement request, Activity activity) {
@@ -62,11 +86,24 @@ public final class Fleet {
 
         public Vehicle release() {
             if (!"ASSIGNED".equals(status)) throw new Failure("CONFLICT", "Vehicle is not assigned");
-            return transition("AVAILABLE");
+            return transition(pendingWithdrawal ? "WITHDRAWN" : "AVAILABLE");
         }
     }
 
-    public sealed interface Change permits Edit, Retirement { }
+    public sealed interface Change permits Edit, Retirement, Withdrawal, ReturnToService { }
+
+    public record Withdrawal(UUID workOrderId, String reason) implements Change {
+        public Withdrawal {
+            if (workOrderId == null || reason == null) throw new Failure("BAD_REQUEST", "Order and reason required");
+            reason = text(reason, 500);
+        }
+    }
+
+    public record ReturnToService(UUID workOrderId) implements Change {
+        public ReturnToService {
+            if (workOrderId == null) throw new Failure("BAD_REQUEST", "Order required");
+        }
+    }
 
     public record Edit(String model, String manufacturer, LocalDate purchaseDate) implements Change {
         public Edit {

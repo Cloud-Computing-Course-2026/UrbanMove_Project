@@ -21,7 +21,8 @@ public class JdbcFleetStore implements FleetStore {
     private static final RowMapper<Vehicle> VEHICLE = (rs, row) -> new Vehicle(
             rs.getObject("id", UUID.class), VehicleType.valueOf(rs.getString("vehicle_type")),
             rs.getString("status"), rs.getLong("version"), rs.getString("model"),
-            rs.getString("manufacturer"), rs.getObject("purchase_date", java.time.LocalDate.class));
+            rs.getString("manufacturer"), rs.getObject("purchase_date", java.time.LocalDate.class),
+            "ASSIGNED".equals(rs.getString("status")) && rs.getObject("work_order_id") != null);
     private static final RowMapper<Assignment> ASSIGNMENT = (rs, row) -> {
         var released = rs.getTimestamp("released_at");
         return new Assignment(rs.getObject("operation_id", UUID.class),
@@ -53,7 +54,7 @@ public class JdbcFleetStore implements FleetStore {
     @Override
     public List<Vehicle> search(CatalogQuery.Filters filters, UUID after, int fetchSize) {
         var sql = new StringBuilder("""
-                SELECT id, vehicle_type, status, version, model, manufacturer, purchase_date
+                SELECT id, vehicle_type, status, version, model, manufacturer, purchase_date, work_order_id
                 FROM assets WHERE status <> 'RETIRED'
                 """);
         var args = new ArrayList<Object>();
@@ -99,7 +100,7 @@ public class JdbcFleetStore implements FleetStore {
 
     @Override
     public Activity activity(UUID vehicleId) {
-        // The caller holds the asset lock, shared with claim/release and future F05/F10 writers.
+        // The caller holds the asset lock, shared with claim/release and withdrawals and future transfers.
         return jdbc.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM assignments WHERE vehicle_id = assets.id AND released_at IS NULL),
                        transfer_id IS NOT NULL, work_order_id, retirement_clearance
@@ -108,8 +109,33 @@ public class JdbcFleetStore implements FleetStore {
                         rs.getObject(3, UUID.class), rs.getObject(4, UUID.class)), vehicleId);
     }
 
+    @Override
+    public boolean startWithdrawal(UUID vehicleId, UUID workOrderId) {
+        // Unique across vehicles, even when two callers lock different assets.
+        int inserted = jdbc.update("""
+                INSERT INTO withdrawal_orders(work_order_id, vehicle_id) VALUES (?, ?)
+                ON CONFLICT (work_order_id) DO NOTHING
+                """, workOrderId, vehicleId);
+        if (inserted == 0) return false;
+        jdbc.update("UPDATE assets SET work_order_id = ? WHERE id = ?", workOrderId, vehicleId);
+        return true;
+    }
+
+    @Override
+    public void finishWithdrawal(UUID vehicleId, UUID workOrderId) {
+        int cleared = jdbc.update("""
+                UPDATE assets SET work_order_id = NULL WHERE id = ? AND work_order_id = ?
+                AND retirement_clearance IS NULL
+                """, vehicleId, workOrderId);
+        if (cleared != 1) throw new Failure("CONFLICT", "Work order is no longer current");
+    }
+
     private static String action(InventoryCommand command) {
-        return command.change() instanceof Edit ? "EDIT" : "RETIRE";
+        if (command.change() instanceof Edit) return "EDIT";
+        if (command.change() instanceof Retirement) return "RETIRE";
+        if (command.change() instanceof Withdrawal) return "WITHDRAW";
+        if (command.change() instanceof ReturnToService) return "RETURN";
+        throw new IllegalArgumentException("Unknown inventory change");
     }
 
     private String encode(Object value) {

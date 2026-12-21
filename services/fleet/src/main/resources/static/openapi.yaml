@@ -1,11 +1,11 @@
 openapi: 3.0.3
 info:
   title: UrbanMove Fleet API
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     Local atomic assignment authority. Persist operationId before sending a claim.
-    Assignment retries return current state, including RELEASED. Inventory edits and
-    retirements replay their original successful response for an identical key, target,
+    Assignment retries return current state, including RELEASED. Inventory edits,
+    retirements, withdrawals and returns replay their original successful response for an identical key, target,
     action, normalized body and If-Match. Reusing the key differently returns 409.
     Unknown resources and conflicts do not create an assignment. No authentication is
     implemented in this development API. Reservation and rental coordination is pending.
@@ -156,6 +156,74 @@ paths:
         '422': {$ref: '#/components/responses/InvalidContent'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/fleet/vehicles/{id}/withdrawals/{workOrderId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: workOrderId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      operationId: withdrawVehicle
+      summary: Withdraw now or defer until the active assignment ends
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 500}
+            example: {reason: Brake inspection}
+      responses:
+        '200': {$ref: '#/components/responses/InventoryResult'}
+        '202':
+          description: Still ASSIGNED with pendingWithdrawal true. Read the vehicle for current status.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vehicle'}
+        '422': {$ref: '#/components/responses/InvalidContent'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/StaleVersion'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/fleet/vehicles/{id}/withdrawals/{workOrderId}/return:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: workOrderId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      operationId: returnVehicleToService
+      summary: Confirm closure and fitness for service for the current order only
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      description: Send no body. A retirement clearance rules out return to service.
+      responses:
+        '200': {$ref: '#/components/responses/InventoryResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/StaleVersion'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/fleet/assignments/{operationId}:
     parameters:
       - $ref: '#/components/parameters/OperationId'
@@ -202,6 +270,7 @@ paths:
     put:
       operationId: releaseVehicle
       summary: Release this assignment; repeating never releases a later assignment
+      description: A pending withdrawal transitions directly to WITHDRAWN in the release transaction.
       responses:
         '200':
           $ref: '#/components/responses/Assignment'
@@ -250,6 +319,9 @@ components:
         model: {type: string, nullable: true, maxLength: 120}
         manufacturer: {type: string, nullable: true, maxLength: 120}
         purchaseDate: {type: string, format: date, nullable: true}
+        pendingWithdrawal:
+          type: boolean
+          description: A technical order is waiting for the active assignment to end. Do not start a new trip.
     Assignment:
       type: object
       required: [operationId, vehicleId, status, releasedAt]

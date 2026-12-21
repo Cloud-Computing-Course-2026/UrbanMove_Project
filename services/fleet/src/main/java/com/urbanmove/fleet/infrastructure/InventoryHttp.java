@@ -25,8 +25,12 @@ public class InventoryHttp {
     }
 
     static ResponseEntity<Vehicle> response(Vehicle vehicle) {
+        return response(vehicle, 200);
+    }
+
+    private static ResponseEntity<Vehicle> response(Vehicle vehicle, int status) {
         String tag = "\"" + vehicle.id() + ":" + vehicle.version() + "\"";
-        return ResponseEntity.ok().eTag(tag).body(vehicle);
+        return ResponseEntity.status(status).eTag(tag).body(vehicle);
     }
 
     @PatchMapping
@@ -43,6 +47,22 @@ public class InventoryHttp {
         } catch (DateTimeParseException e) {
             throw invalid();
         }
+    }
+
+    @PutMapping("/withdrawals/{workOrderId}")
+    public ResponseEntity<Vehicle> withdraw(@PathVariable("id") UUID id,
+            @PathVariable("workOrderId") String order, @RequestHeader HttpHeaders headers,
+            Principal principal, @RequestBody JsonNode body) {
+        validate(body, Set.of("reason"));
+        return apply(id, headers, principal, new Withdrawal(uuid(order), body.get("reason").textValue()));
+    }
+
+    @PutMapping("/withdrawals/{workOrderId}/return")
+    public ResponseEntity<Vehicle> returnToService(@PathVariable("id") UUID id,
+            @PathVariable("workOrderId") String order, @RequestHeader HttpHeaders headers,
+            Principal principal, @RequestBody(required = false) byte[] body) {
+        if (body != null && body.length > 0) throw invalid();
+        return apply(id, headers, principal, new ReturnToService(uuid(order)));
     }
 
     @PutMapping("/retirement")
@@ -67,7 +87,9 @@ public class InventoryHttp {
         } catch (NumberFormatException e) {
             throw invalid();
         }
-        return response(fleet.changeInventory(new InventoryCommand(actor, key, id, uuid(tag.group(1)), version, change)));
+        Vehicle result = fleet.changeInventory(new InventoryCommand(actor, key, id, uuid(tag.group(1)), version, change));
+        // Derive the HTTP status from the original receipt, not the current vehicle.
+        return response(result, change instanceof Withdrawal && result.pendingWithdrawal() ? 202 : 200);
     }
 
     private static String single(HttpHeaders headers, String name) {
