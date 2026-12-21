@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: UrbanMove Fleet API
-  version: 1.3.0
+  version: 1.4.0
   description: >-
     Local atomic assignment authority. Persist operationId before sending a claim.
     Assignment retries return current state, including RELEASED. Inventory edits,
@@ -46,6 +46,39 @@ paths:
               schema: {$ref: '#/components/schemas/VehiclePage'}
               example: {items: [], nextCursor: null}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/fleet/vehicles/{id}/history:
+    get:
+      operationId: vehicleHistory
+      summary: Operational history in ascending version order, without actor or reason
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
+        - {name: cursor, in: query, schema: {type: string, maxLength: 128}}
+      responses:
+        '200':
+          description: A baseline represents state observed during migration, not an earlier registration
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  nextCursor: {type: string, nullable: true}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [time, operation, version, previousStatus, status, pendingWithdrawal]
+                      properties:
+                        time: {type: string, format: date-time}
+                        operation: {type: string}
+                        version: {type: integer, format: int64}
+                        previousStatus: {type: string, nullable: true}
+                        status: {type: string}
+                        pendingWithdrawal: {type: boolean}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/fleet/vehicles/{id}:
     parameters:

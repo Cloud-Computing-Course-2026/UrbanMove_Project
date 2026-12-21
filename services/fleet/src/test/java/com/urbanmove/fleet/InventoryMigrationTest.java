@@ -36,6 +36,10 @@ class InventoryMigrationTest {
             assertThatThrownBy(() -> jdbc.update("INSERT INTO " + schema
                     + ".withdrawal_orders VALUES (?, ?)", work, id))
                     .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+            Flyway.configure().dataSource(source).schemas(schema).target("4").load().migrate();
+            assertThat(jdbc.queryForObject("SELECT operation FROM " + schema
+                    + ".vehicle_history WHERE vehicle_id = ?", String.class, id)).isEqualTo("BASELINE");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".fleet_outbox", Integer.class)).isZero();
         } finally {
             jdbc.execute("DROP SCHEMA " + schema + " CASCADE");
         }
@@ -68,6 +72,10 @@ class InventoryMigrationTest {
                     .isEqualTo(active);
             assertThatThrownBy(() -> jdbc.update(insert + "NULL)", UUID.randomUUID(), id, UUID.randomUUID()))
                     .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+            Flyway.configure().dataSource(source).schemas(schema).target("4").load().migrate();
+            assertThat(jdbc.queryForObject("SELECT operation FROM " + schema
+                    + ".vehicle_history WHERE vehicle_id = ?", String.class, id)).isEqualTo("BASELINE");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".fleet_outbox", Integer.class)).isZero();
         } finally {
             jdbc.execute("DROP SCHEMA " + schema + " CASCADE");
         }

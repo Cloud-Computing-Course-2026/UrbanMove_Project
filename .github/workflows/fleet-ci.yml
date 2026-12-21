@@ -14,6 +14,15 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     services:
+      rabbitmq:
+        image: rabbitmq:4-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: fleet_test
+          RABBITMQ_DEFAULT_PASS: fleet_test
+        ports: ['5672:5672']
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_running"
+          --health-interval 5s --health-timeout 5s --health-retries 20
       postgres:
         image: postgres:17-alpine
         env:
@@ -25,6 +34,11 @@ jobs:
           --health-cmd "pg_isready -U fleet_test -d fleet_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      RUN_FLEET_RABBIT_TESTS: 'true'
+      FLEET_EVENTS_ENABLED: 'false'
+      SPRING_RABBITMQ_HOST: localhost
+      SPRING_RABBITMQ_USERNAME: fleet_test
+      SPRING_RABBITMQ_PASSWORD: fleet_test
       FLEET_TEST_DB_URL: jdbc:postgresql://localhost:5432/fleet_test
       FLEET_TEST_DB_USER: fleet_test
       FLEET_TEST_DB_PASSWORD: fleet_test

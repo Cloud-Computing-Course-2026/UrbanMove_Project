@@ -44,6 +44,44 @@ public class JdbcFleetStore implements FleetStore {
     }
 
     @Override
+    public List<Entry> history(UUID id, long after, int fetchSize) {
+        return jdbc.query("""
+                SELECT occurred_at, operation, version, previous_status, status, pending_withdrawal
+                FROM vehicle_history WHERE vehicle_id = ? AND version > ? ORDER BY version LIMIT ?
+                """, (rs, row) -> new Entry(rs.getTimestamp(1).toInstant(), rs.getString(2),
+                        rs.getLong(3), rs.getString(4), rs.getString(5), rs.getBoolean(6)), id, after, fetchSize);
+    }
+
+    @Override
+    public void append(ChangeRecord change) {
+        var v = change.after();
+        var time = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        jdbc.update("""
+                INSERT INTO vehicle_history(vehicle_id, version, occurred_at, operation, previous_status,
+                    status, pending_withdrawal, operation_id, work_order_id, actor, reason)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, v.id(), v.version(), java.sql.Timestamp.from(time), change.operation(),
+                change.before() == null ? null : change.before().status(), v.status(), v.pendingWithdrawal(),
+                change.operationId(), change.workOrderId(), change.actor(), change.reason());
+
+        UUID eventId = UUID.randomUUID();
+        String type = "urbanmove.fleet." + change.operation() + ".v1";
+        var event = json.createObjectNode().put("specversion", "1.0").put("source", "/urbanmove/fleet")
+                .put("id", eventId.toString()).put("type", type).put("time", time.toString())
+                .put("subject", v.id().toString()).put("correlationid", change.operationId().toString())
+                .put("datacontenttype", "application/json").put("dataschema", "urn:urbanmove:fleet:vehicle:1.0.0");
+        var data = event.putObject("data").put("vehicleId", v.id().toString())
+                .put("vehicleType", v.vehicleType().name()).put("version", v.version())
+                .put("status", v.status()).put("pendingWithdrawal", v.pendingWithdrawal())
+                .put("operationId", change.operationId().toString());
+        if (change.workOrderId() != null) data.put("workOrderId", change.workOrderId().toString());
+        jdbc.update("""
+                INSERT INTO fleet_outbox(event_id, vehicle_id, version, routing_key, payload)
+                VALUES (?, ?, ?, ?, CAST(? AS jsonb))
+                """, eventId, v.id(), v.version(), type, encode(event));
+    }
+
+    @Override
     public boolean insertIfAbsent(Vehicle vehicle) {
         return jdbc.update("""
                 INSERT INTO assets(id, vehicle_type, status, version) VALUES (?, ?, ?, ?)

@@ -38,6 +38,7 @@ class FleetIntegrationTest {
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
+        registry.add("fleet.events.enabled", () -> "false");
         registry.add("spring.datasource.url", () -> System.getenv("FLEET_TEST_DB_URL"));
         registry.add("spring.datasource.username", () -> System.getenv("FLEET_TEST_DB_USER"));
         registry.add("spring.datasource.password", () -> System.getenv("FLEET_TEST_DB_PASSWORD"));
@@ -634,6 +635,107 @@ class FleetIntegrationTest {
         assertThat(fleet.vehicle(id).version()).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM withdrawal_orders", Integer.class)).isZero();
         assertThat(fleet.changeInventory(command).status()).isEqualTo("WITHDRAWN");
+    }
+
+    @Test
+    void historyIsBoundToVehicleAndContainsOnlyEffectiveChanges() throws Exception {
+        UUID id = vehicle(), other = vehicle(), key = UUID.randomUUID();
+        fleet.register(id, VehicleType.BICYCLE);
+        String etag = tag(id);
+        mvc.perform(change(id, etag, key, MODEL, false)).andExpect(status().isOk());
+        mvc.perform(change(id, etag, key, MODEL, false)).andExpect(status().isOk());
+        mvc.perform(change(id, tag(id), UUID.randomUUID(), MODEL, false)).andExpect(status().isOk());
+        mvc.perform(change(id, tag(id), UUID.randomUUID(), REASON, true)).andExpect(status().isOk());
+        String path = CATALOG + "/" + id + "/history";
+        String first = mvc.perform(get(path).param("limit", "2")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].operation").value("VehicleRegistered"))
+                .andExpect(jsonPath("$.items[1].operation").value("VehicleUpdated"))
+                .andReturn().getResponse().getContentAsString();
+        String cursor = json.readTree(first).get("nextCursor").asText();
+        mvc.perform(get(path).param("cursor", cursor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].version").value(2))
+                .andExpect(jsonPath("$.items[0].previousStatus").value("AVAILABLE"))
+                .andExpect(jsonPath("$.items[0].status").value("RETIRED"))
+                .andExpect(jsonPath("$.items[0].actor").doesNotExist())
+                .andExpect(jsonPath("$.items[0].reason").doesNotExist())
+                .andExpect(jsonPath("$.nextCursor").isEmpty());
+        mvc.perform(get(CATALOG + "/" + other + "/history").param("cursor", cursor)).andExpect(status().isBadRequest());
+        mvc.perform(get(CATALOG + "/" + UUID.randomUUID() + "/history")).andExpect(status().isNotFound());
+        mvc.perform(get(path).param("cursor", "broken")).andExpect(status().isBadRequest());
+        mvc.perform(get(path).param("limit", "101")).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fleet_outbox WHERE vehicle_id=?", Integer.class, id))
+                .isEqualTo(3);
+    }
+
+    @Test
+    void outboxFailureRollsBackAssignmentHistoryAndVersion() {
+        UUID id = vehicle(), op = UUID.randomUUID();
+        jdbc.execute("ALTER TABLE fleet_outbox ADD CONSTRAINT injected_failure CHECK (false) NOT VALID");
+        try {
+            assertThatThrownBy(() -> fleet.claim(op, id))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        } finally {
+            jdbc.execute("ALTER TABLE fleet_outbox DROP CONSTRAINT injected_failure");
+        }
+        assertThat(fleet.vehicle(id).version()).isZero();
+        assertThat(fleet.history(id, -1, 25)).hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM assignments", Integer.class)).isZero();
+        assertThat(fleet.claim(op, id).created()).isTrue();
+    }
+
+    @Test
+    void allVehicleEventsMatchV1AndKeepAuditDataPrivate() throws Exception {
+        UUID id = vehicle(), op = UUID.randomUUID(), work = UUID.randomUUID(), second = UUID.randomUUID();
+        mvc.perform(change(id, tag(id), UUID.randomUUID(), MODEL, false)).andExpect(status().isOk());
+        fleet.claim(op, id);
+        fleet.claim(op, id);
+        mvc.perform(order(id, work, UUID.randomUUID(), tag(id), false)).andExpect(status().isAccepted());
+        fleet.release(op);
+        fleet.release(op);
+        mvc.perform(order(id, work, UUID.randomUUID(), tag(id), true)).andExpect(status().isOk());
+        mvc.perform(order(id, second, UUID.randomUUID(), tag(id), false)).andExpect(status().isOk());
+        mvc.perform(order(id, second, UUID.randomUUID(), tag(id), true)).andExpect(status().isOk());
+        mvc.perform(change(id, tag(id), UUID.randomUUID(), REASON, true)).andExpect(status().isOk());
+
+        var schema = PilotConsumer.schema();
+        var rows = jdbc.queryForList("SELECT payload::text FROM fleet_outbox ORDER BY version", String.class);
+        assertThat(rows).hasSize(9);
+        var history = fleet.history(id, -1, 25);
+        assertThat(history).hasSize(rows.size());
+        for (int i = 0; i < rows.size(); i++) {
+            var event = json.readTree(rows.get(i));
+            assertThat(schema.validate(event)).isEmpty();
+            assertThat(event.get("type").asText()).isEqualTo("urbanmove.fleet." + history.get(i).operation() + ".v1");
+            assertThat(event.at("/data/version").asInt()).isEqualTo(i);
+            assertThat(rows.get(i)).doesNotContain("Frame damage", "actor", "reason");
+        }
+        var released = json.readTree(rows.get(4));
+        assertThat(released.get("type").asText()).isEqualTo("urbanmove.fleet.VehicleReleased.v1");
+        assertThat(released.at("/data/status").asText()).isEqualTo("WITHDRAWN");
+        assertThat(released.at("/data/workOrderId").asText()).isEqualTo(work.toString());
+        assertThat(jdbc.queryForObject("SELECT reason FROM vehicle_history WHERE version=8", String.class))
+                .isEqualTo("Frame damage");
+    }
+
+    @Test
+    void expiredLeaseCanBeRecoveredButStaleWorkerCannotConfirm(
+            @Autowired com.urbanmove.fleet.application.Outbox outbox) throws Exception {
+        vehicle();
+        var claims = parallel(outbox::claim, outbox::claim);
+        var active = claims.stream().flatMap(java.util.Optional::stream).toList();
+        assertThat(active).hasSize(1);
+        var old = active.get(0);
+        jdbc.update("UPDATE fleet_outbox SET available_at=now()");
+        var next = outbox.claim().orElseThrow();
+        assertThat(next.id()).isEqualTo(old.id());
+        assertThat(next.lease()).isNotEqualTo(old.lease());
+        outbox.sent(old);
+        outbox.retry(old, 0);
+        assertThat(outbox.claim()).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT sent_at IS NULL FROM fleet_outbox", Boolean.class)).isTrue();
+        outbox.sent(next);
+        assertThat(jdbc.queryForObject("SELECT sent_at IS NOT NULL FROM fleet_outbox", Boolean.class)).isTrue();
     }
 
     private <T> List<T> parallel(Callable<T> first, Callable<T> second) throws Exception {

@@ -5,7 +5,7 @@ Los contratos actuales se mantienen junto al servicio propietario.
 | Servicio | Fuente |
 | --- | --- |
 | Identidad | [OpenAPI](../../../services/users/src/main/resources/static/openapi.yaml) |
-| Flota | [OpenAPI](../../../services/fleet/src/main/resources/static/openapi.yaml) para las diez operaciones actuales, con catálogo, edición, baja lógica, inmovilización y reincorporación. [Ampliaciones pendientes](../../../services/fleet/docs/especificacion.md) |
+| Flota | [OpenAPI](../../../services/fleet/src/main/resources/static/openapi.yaml) para las once operaciones actuales, incluido el historial por vehículo. [Ampliaciones pendientes](../../../services/fleet/docs/especificacion.md) |
 | Viajes | [OpenAPI](../../../services/rentals/src/main/resources/static/openapi.yaml) |
 | Reservas | [Controlador esqueleto](../../../services/reservations/src/main/java/com/urbanmove/reservations/infrastructure/controller/ReservationController.java), con respuestas 501 |
 

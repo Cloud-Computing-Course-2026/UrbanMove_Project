@@ -73,6 +73,10 @@ public class InventoryHttp {
         return apply(id, headers, principal, new Retirement(body.path("reason").textValue(), order));
     }
 
+    static String actor(Principal principal) {
+        return principal == null ? "local" : "user:" + principal.getName();
+    }
+
     private ResponseEntity<Vehicle> apply(UUID id, HttpHeaders headers, Principal principal, Change change) {
         if (!headers.containsKey(HttpHeaders.IF_MATCH)) {
             throw new Failure("PRECONDITION_REQUIRED", "If-Match required");
@@ -80,7 +84,7 @@ public class InventoryHttp {
         var tag = TAG.matcher(single(headers, HttpHeaders.IF_MATCH));
         if (!tag.matches()) throw invalid();
         UUID key = uuid(single(headers, "Idempotency-Key"));
-        String actor = principal == null ? "local" : "user:" + principal.getName();
+        String actor = actor(principal);
         long version;
         try {
             version = Long.parseLong(tag.group(2));
