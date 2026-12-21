@@ -1,6 +1,6 @@
 # Flota · Especificación funcional y técnica
 
-**Fase 1 · 16 de diciembre de 2026 · Diseño aceptado y propuestas de detalle.** Esta guía desarrolla los [criterios F01–F11](../README.md#criterios-de-cierre-de-flota) y el [plan del piloto](../../../docs/plan-implementacion.md#piloto-de-flota). El [OpenAPI 1.4.0](../src/main/resources/static/openapi.yaml) sigue siendo el contrato de las once operaciones implementadas. F02, [F03](../README.md#edición-y-baja-lógica), [F05](../README.md#inmovilización-y-reincorporación) y [F06](../README.md#historial-y-eventos) están implementados en Flota. Siguen pendientes la integración real con taller, los traslados, permisos y consumidores reales. Para cada incremento se actualizarán primero los contratos ejecutables y las pruebas de compatibilidad.
+**Fase 1 · 16 de diciembre de 2026 · Diseño aceptado y propuestas de detalle.** Esta guía desarrolla los [criterios F01–F11](../README.md#criterios-de-cierre-de-flota) y el [plan del piloto](../../../../docs/plan-implementacion.md#piloto-de-flota). El [OpenAPI 1.4.0](../src/main/resources/static/openapi.yaml) sigue siendo el contrato de las once operaciones implementadas. F02, [F03](../README.md#edición-y-baja-lógica), [F05](../README.md#inmovilización-y-reincorporación) y [F06](../README.md#historial-y-eventos) están implementados en Flota. Siguen pendientes la integración real con taller, los traslados, permisos y consumidores reales. Para cada incremento se actualizarán primero los contratos ejecutables y las pruebas de compatibilidad.
 
 ## Alcance y autoridad
 
@@ -39,7 +39,7 @@ Las bajas están excluidas del catálogo. La consulta administrativa explícita 
 
 ### Concurrencia y reintentos
 
-- Devolver en lectura individual un ETag fuerte derivado del UUID y la versión. Las nuevas escrituras HTTP sobre un activo existente requieren `If-Match` e `Idempotency-Key` UUID. Un alta nueva parte de versión 0. Cada cambio efectivo incrementa la versión una sola vez. Las transiciones permitidas se mantienen en [Estados](../../../docs/estados.md#transiciones-de-flota).
+- Devolver en lectura individual un ETag fuerte derivado del UUID y la versión. Las nuevas escrituras HTTP sobre un activo existente requieren `If-Match` e `Idempotency-Key` UUID. Un alta nueva parte de versión 0. Cada cambio efectivo incrementa la versión una sola vez. Las transiciones permitidas se mantienen en [Estados](../../../../docs/estados.md#transiciones-de-flota).
 - Autenticar y comprobar permisos y alcance en cada intento. Para las nuevas escrituras, serializar la clave por identidad interna y comparar método, ruta, cuerpo normalizado y precondición. Si coincide, devolver código, cuerpo y ETag originales **antes** de comprobar la versión actual. Si difiere, responder 409. Para conocer el estado posterior a un 202 consultar el vehículo. Una clave nueva comprueba la versión bajo bloqueo. Guardar éxitos en la misma transacción y permitir corregir solicitudes rechazadas.
 - F01 y F04 conservan sus identificadores naturales y las reglas de v1. La operación liberada sigue en `RELEASED` aunque se repita su asignación. Consultar el mismo UUID tras una respuesta perdida. Nunca generar otro UUID para reintentar un resultado ambiguo.
 - Una orden técnica ya procesada no puede reabrirse con una clave nueva. Rechazar una segunda orden incompatible mientras exista otra vigente. La referencia cerrada no puede reincorporar un vehículo retirado de nuevo. Una baja es definitiva. Si el dictamen técnico es de baja, Mantenimiento comunica el cierre mediante el hecho `WorkOrderClosed` con UUID de orden, activo, versión y resultado. Flota valida el origen, deduplica y registra el cierre sin reincorporar. Hasta entonces rechaza la baja por conflicto. Si el dictamen es de aptitud, la orden de reincorporación confirma el cierre en la misma escritura.
@@ -56,7 +56,7 @@ Usar `application/problem+json` con código estable y correlación, sin datos in
 
 ## Permisos propuestos
 
-Aplicar la [política de identidad](../../../docs/seguridad-limpieza.md). Validar tokens de acceso, firma, vigencia, emisor y audiencia del servicio. Traducir permisos externos a capacidades internas y denegar por defecto. Identificar servicios por identidad de carga y personas por identidad interna. Exigir MFA en la administración.
+Aplicar la [política de identidad](../../../../docs/seguridad-limpieza.md). Validar tokens de acceso, firma, vigencia, emisor y audiencia del servicio. Traducir permisos externos a capacidades internas y denegar por defecto. Identificar servicios por identidad de carga y personas por identidad interna. Exigir MFA en la administración.
 
 | Permiso interno | Actor previsto y alcance |
 | --- | --- |
@@ -90,7 +90,7 @@ Ampliar exclusivamente PostgreSQL `urbanmove_fleet` mediante migraciones Flyway 
 
 ## Eventos y recuperación
 
-Aplicar la [entrega fiable propuesta](../../../docs/eventos.md#entrega-fiable-propuesta). Usar RabbitMQ local y Amazon MQ para RabbitMQ en AWS según ADR-06. Cada consumidor declara su cola duradera, reintentos y DLQ. El publicador toma eventos pendientes con concesión temporal recuperable, exige enrutamiento y confirmación del broker antes de marcarlos como enviados. Una confirmación perdida admite reentrega con el mismo identificador.
+Aplicar la [entrega fiable propuesta](../../../../docs/eventos.md#entrega-fiable-propuesta). Usar RabbitMQ local y Amazon MQ para RabbitMQ en AWS según ADR-06. Cada consumidor declara su cola duradera, reintentos y DLQ. El publicador toma eventos pendientes con concesión temporal recuperable, exige enrutamiento y confirmación del broker antes de marcarlos como enviados. Una confirmación perdida admite reentrega con el mismo identificador.
 
 ADR-13 establece CloudEvents 1.0. Flota usa `source=/urbanmove/fleet`, `id` UUID, instante UTC, referencia de esquema versionado, `subject` del vehículo, correlación y tipo `urbanmove.fleet.<nombre>.v1`. En `data` incluir identificador, tipo, versión, estado resultante, retirada pendiente y referencia de operación cuando corresponda. Excluir credenciales, motivos libres y datos personales. Publicar una instantánea operativa por versión para reconstruir la disponibilidad. El historial y los costes tienen acceso independiente.
 
@@ -112,16 +112,16 @@ La liberación con retirada pendiente genera un solo `VehicleReleased` con estad
 | --- | --- |
 | F09 | Compra con UUID de lote, proveedor, moneda, costes exactos y lista de activos únicos. Validar todo el lote antes de incorporarlo en una transacción. Repetir con otra composición implica conflicto. Usar `VehiclePurchased` en lugar de `VehicleRegistered` para la versión inicial de cada activo de compra. Identificar el lote para evitar doble recuento en Analítica. |
 | F10 | Propuesta identificada, origen, destino y responsable. Flota acepta o rechaza y reserva en exclusiva el vehículo para el traslado. Confirmar destino antes del cierre. Una cancelación con ubicación incierta pasa a conciliación. La función de recolocación propone, nunca modifica la base. |
-| F11 | Reservas compensa una retención fallida liberando la misma asignación. Al iniciar viaje, serializa inicio y caducidad. Transferir el control a Viajes mediante una operación idempotente vinculada a la asignación vigente, sin liberar y volver a adquirir. Un vencimiento tardío no puede liberar el vehículo transferido. Ante acuse físico incierto conservar la exclusión y reconciliar según las [secuencias](../../../docs/secuencias.md). |
+| F11 | Reservas compensa una retención fallida liberando la misma asignación. Al iniciar viaje, serializa inicio y caducidad. Transferir el control a Viajes mediante una operación idempotente vinculada a la asignación vigente, sin liberar y volver a adquirir. Un vencimiento tardío no puede liberar el vehículo transferido. Ante acuse físico incierto conservar la exclusión y reconciliar según las [secuencias](../../../../docs/secuencias.md). |
 
 ## Aplicación de los ADR
 
-El [registro ADR](../../../docs/adr/README.md) conserva la autoridad y los estados. ADR-01, 02, 06, 17 y 19 delimitan el servicio. ADR-20 y 21 siguen circunscritos a Viajes. Las dos primeras filas recogen decisiones aceptadas el 16 de diciembre de 2026. Las demás conservan su condición de propuestas.
+El [registro ADR](../../../../docs/adr/README.md) conserva la autoridad y los estados. ADR-01, 02, 06, 17 y 19 delimitan el servicio. ADR-20 y 21 siguen circunscritos a Viajes. Las dos primeras filas recogen decisiones aceptadas el 16 de diciembre de 2026. Las demás conservan su condición de propuestas.
 
 | ADR | Aplicación a Flota | Evidencia o decisión pendiente |
 | --- | --- | --- |
-| [ADR-13](../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) y [ADR-16](../../../docs/adr/ADR-16-arquitectura-hexagonal.md) | Diseñar contratos antes del código y aislar reglas de JDBC y Spring desde el primer incremento. | Probar compatibilidad, detección de ruptura y límites de dependencias en CI. |
-| [ADR-14](../../../docs/adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) | Aplicar exclusión, retirada diferida y transferencia de control sin liberar el activo. | Transiciones locales probadas en F05. Faltan las carreras distribuidas en F11. |
+| [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) y [ADR-16](../../../../docs/adr/ADR-16-arquitectura-hexagonal.md) | Diseñar contratos antes del código y aislar reglas de JDBC y Spring desde el primer incremento. | Probar compatibilidad, detección de ruptura y límites de dependencias en CI. |
+| [ADR-14](../../../../docs/adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) | Aplicar exclusión, retirada diferida y transferencia de control sin liberar el activo. | Transiciones locales probadas en F05. Faltan las carreras distribuidas en F11. |
 | 03 y 08 | Contratos síncronos para órdenes, eventos para hechos confirmados, Outbox e Inbox en F06. | Validar el esquema v1 con los consumidores y acordar retención y compensaciones. Dos despliegues de RabbitMQ no acreditan por sí solos dos implementaciones de mensajería. |
 | 04 y 10 | Mínimo privilegio y tokens interoperables en F07. | Validar permisos negativos, migración de titulares y MFA. Ratificar emisores y comprobar la sustitución de proveedor sin cambiar casos de uso. |
 | 05, 07 y 09 | Instrumentación abierta, CI reproducible y aislamiento de fallos desde F08. | Acordar umbrales de alerta y reintento. Inyectar fallos y observar la misma operación en ambos destinos. |
@@ -130,4 +130,4 @@ El [registro ADR](../../../docs/adr/README.md) conserva la autoridad y los estad
 
 ## Validación de la fase
 
-Revisar con los responsables del dominio y sus consumidores las propuestas anteriores. Los límites de texto, permisos y nombres de eventos son decisiones de diseño propuestas. Antes de programar cada incremento, registrar los acuerdos y preparar ejemplos positivos, negativos y de repetición. La [batería del piloto](../../../docs/pruebas-y-demostracion.md#piloto-de-flota) y los [criterios de cierre](../README.md#criterios-de-cierre-de-flota) mantienen las condiciones de aceptación.
+Revisar con los responsables del dominio y sus consumidores las propuestas anteriores. Los límites de texto, permisos y nombres de eventos son decisiones de diseño propuestas. Antes de programar cada incremento, registrar los acuerdos y preparar ejemplos positivos, negativos y de repetición. La [batería del piloto](../../../../docs/pruebas-y-demostracion.md#piloto-de-flota) y los [criterios de cierre](../README.md#criterios-de-cierre-de-flota) mantienen las condiciones de aceptación.

@@ -2,7 +2,7 @@
 
 Microservicio transaccional desarrollado en **Java 17 con Spring Boot 3.5 y Maven**. Puerto **8100**.
 Base canónica aislada: `urbanmove_users` en PostgreSQL (tabla `users_auth`, migraciones Flyway en
-`src/main/resources/db/migration`). Detalle de implementación en la [nota de persistencia](docs/persistencia-identidad.md). Las decisiones se consultan en el [registro ADR común](../../docs/adr/README.md).
+`src/main/resources/db/migration`). Detalle de implementación en la [nota de persistencia](docs/persistencia-identidad.md). Las decisiones se consultan en el [registro ADR común](../../../docs/adr/README.md).
 
 ### Responsabilidad
 - Autenticación, JWT, roles de usuario, registro y verificación de identidad.
@@ -69,11 +69,11 @@ El evento no incluye el email (dato personal); los consumidores identifican al u
 
 ## Relación con la arquitectura objetivo
 
-El [registro ADR](../../docs/adr/README.md) conserva los estados y fuentes canónicas de las decisiones. ADR-06 está aceptado para infraestructura Docker/AWS; Terraform y su verificación siguen pendientes y los otros ADR propuestos no cambian de estado. La guía describe la implementación actual. La federación OIDC, coordinación distribuida, adopción completa de puertos y adaptadores y portabilidad requieren iteraciones y pruebas. ADR-20 y ADR-21 documentan decisiones específicas de Viajes.
+El [registro ADR](../../../docs/adr/README.md) conserva los estados y fuentes canónicas de las decisiones. ADR-06 está aceptado para infraestructura Docker/AWS; Terraform y su verificación siguen pendientes y los otros ADR propuestos no cambian de estado. La guía describe la implementación actual. La federación OIDC, coordinación distribuida, adopción completa de puertos y adaptadores y portabilidad requieren iteraciones y pruebas. ADR-20 y ADR-21 documentan decisiones específicas de Viajes.
 
 ## Dominio adoptado
 
-Esta carpeta se integra en **Usuarios** conforme al ADR-01. Los nombres, puertos y comandos anteriores describen la implementación existente. La [tabla de propiedad](../../docs/propiedad-datos.md) guía la migración de responsabilidades y datos al catálogo de 13 dominios.
+Esta carpeta se integra en **Usuarios** conforme al ADR-01. Los nombres, puertos y comandos anteriores describen la implementación existente. La [tabla de propiedad](../../../docs/propiedad-datos.md) guía la migración de responsabilidades y datos al catálogo de 13 dominios.
 
 ## Perfiles integrados desde develop
 

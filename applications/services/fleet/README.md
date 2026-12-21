@@ -101,7 +101,7 @@ El orden es ascendente por UUID de PostgreSQL. Cada página comienza después de
 
 ## Ejecución
 
-Desde la raíz, configurar `.env` conforme a la [guía de despliegue](../../docs/despliegue.md):
+Desde la raíz, configurar `.env` conforme a la [guía de despliegue](../../../docs/despliegue.md):
 
 ```powershell
 docker compose --profile domains up -d --build fleet-service
@@ -122,7 +122,7 @@ Invoke-RestMethod -Method Put -Uri "$base/assignments/$operation/release"
 
 El controlador usa [FleetOperations](src/main/java/com/urbanmove/fleet/application/FleetOperations.java). [FleetService](src/main/java/com/urbanmove/fleet/application/FleetService.java) coordina las once operaciones y delimita cada escritura atómica mediante el puerto [FleetStore](src/main/java/com/urbanmove/fleet/application/FleetStore.java). El [dominio](src/main/java/com/urbanmove/fleet/domain/Fleet.java) valida identidad, tipo y transiciones. [JdbcFleetStore](src/main/java/com/urbanmove/fleet/infrastructure/JdbcFleetStore.java) aplica la transacción, toma los bloqueos en orden de operación y vehículo y obtiene de PostgreSQL el instante de liberación.
 
-Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externos desde la raíz con JDK 21 en PowerShell, usar `./mvnw.cmd -B -pl services/fleet "-Dtest=VehicleTest,FleetServiceTest,CatalogQueryTest,FleetArchitectureTest" clean test`. La compilación limpia elimina clases obsoletas de la versión anterior del adaptador. El control negativo de ArchUnit importa expresamente una clase de prueba con una dependencia SQL prohibida. Las reglas ordinarias analizan únicamente clases de producción.
+Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externos desde `applications/` con JDK 21 en PowerShell, usar `./mvnw.cmd -B -pl services/fleet "-Dtest=VehicleTest,FleetServiceTest,CatalogQueryTest,FleetArchitectureTest" clean test`. La compilación limpia elimina clases obsoletas de la versión anterior del adaptador. El control negativo de ArchUnit importa expresamente una clase de prueba con una dependencia SQL prohibida. Las reglas ordinarias analizan únicamente clases de producción.
 
 ## Historial y eventos
 
@@ -139,7 +139,7 @@ Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externo
 
 ## Pruebas con PostgreSQL real
 
-La suite borra las tablas del servicio: usar exclusivamente una base desechable. Sin `FLEET_TEST_DB_URL` las pruebas de integración se omiten; el workflow `fleet-ci.yml` proporciona PostgreSQL y RabbitMQ y las ejecuta en cada PR que afecta al módulo.
+La suite borra las tablas del servicio: usar exclusivamente una base desechable. Sin `FLEET_TEST_DB_URL` las pruebas de integración se omiten. Ejecutar los comandos desde `applications/`; el workflow `fleet-ci.yml` proporciona PostgreSQL y RabbitMQ y las ejecuta en cada PR que afecta al módulo.
 
 ```powershell
 docker run --name urbanmove-fleet-test --rm -d -e POSTGRES_DB=fleet_test -e POSTGRES_USER=fleet_test -e POSTGRES_PASSWORD=fleet_test -p 127.0.0.1:55439:5432 postgres:17-alpine
@@ -165,7 +165,7 @@ La suite verifica contratos HTTP, exclusión concurrente, reintentos idénticos 
 
 La [especificación funcional y técnica de fase 1](docs/especificacion.md) detalla contratos futuros, modelo de persistencia, permisos, eventos, integración y [aplicación de los ADR](docs/especificacion.md#aplicación-de-los-adr).
 
-El [plan](../../docs/plan-implementacion.md#piloto-de-flota) prioriza este servicio como primer piloto. El contrato anterior describe la API actual. La tabla siguiente define resultados exigibles para el trabajo futuro. Aplicar ADR-13, ADR-14 y ADR-16. Las rutas adicionales y los permisos concretos siguen propuestos. Cada fila necesita una prueba reproducible y evidencia asociada a una revisión.
+El [plan](../../../docs/plan-implementacion.md#piloto-de-flota) prioriza este servicio como primer piloto. El contrato anterior describe la API actual. La tabla siguiente define resultados exigibles para el trabajo futuro. Aplicar ADR-13, ADR-14 y ADR-16. Las rutas adicionales y los permisos concretos siguen propuestos. Cada fila necesita una prueba reproducible y evidencia asociada a una revisión.
 
 ### Núcleo funcional
 
@@ -175,16 +175,16 @@ El [plan](../../docs/plan-implementacion.md#piloto-de-flota) prioriza este servi
 | F02 | Catálogo implementado | Buscar por UUID, filtrar por tipo y estado y combinar filtros. Con datos estables, recorrer páginas con orden determinista y desempate por UUID sin duplicar ni perder activos. Un filtro válido sin resultados devuelve una colección vacía. Rechazar límites inválidos. |
 | F03 | Edición y baja lógica implementadas | Editar modelo, fabricante y fecha de compra con versión esperada. Mantener UUID y tipo inmutables. Dos ediciones distintas sobre la misma versión producen una sola escritura. La baja conserva historial, excluye del catálogo disponible e impide nuevas asignaciones y reactivación por alta repetida. |
 | F04 | Asignación y liberación implementadas | Con dos solicitantes y un vehículo disponible, solo uno obtiene la asignación y el otro recibe 409. Una clave reutilizada para otro vehículo falla. Tras perder la respuesta y reiniciar, consultar o repetir recupera el resultado. Una liberación antigua nunca afecta a la nueva asignación. |
-| F05 | Inmovilización y reincorporación implementadas en Flota | Aplicar las [transiciones de Flota](../../docs/estados.md#transiciones-de-flota). Conservar motivo, referencia de intervención y autor. Probar competición entre asignación, retirada y baja. Solo una operación incompatible puede ganar. Repetir una orden antigua nunca anula otra posterior. |
+| F05 | Inmovilización y reincorporación implementadas en Flota | Aplicar las [transiciones de Flota](../../../docs/estados.md#transiciones-de-flota). Conservar motivo, referencia de intervención y autor. Probar competición entre asignación, retirada y baja. Solo una operación incompatible puede ganar. Repetir una orden antigua nunca anula otra posterior. |
 | F06 | [Historial y eventos](#historial-y-eventos) implementados en el piloto | Registrar por vehículo operación, instante, actor autorizado, versión y cambio. Persistir cambio, resultado idempotente y evento Outbox en una transacción. Un fallo revierte todo. Un reintento sin cambio no avanza versión ni genera eventos adicionales. Publicar altas, modificaciones, asignaciones, liberaciones, retiradas, reincorporaciones y bajas con esquema versionado. |
 | F07 | Acceso protegido pendiente | Separar permisos de consulta, gestión de inventario, asignación por servicios e intervención técnica. Autenticar y autorizar también las repeticiones. Probar cada permiso concedido y denegado, 401 sin token válido y 403 sin autorización, sin efectos ni exposición de resultados ajenos. |
-| F08 | Contratos y operación pendientes de verificación completa | Actualizar OpenAPI y publicar AsyncAPI con ejemplos válidos e inválidos. Detectar cambios incompatibles en CI. Verificar límites del núcleo, migraciones incrementales desde V1 con asignaciones activas, aislamiento de credenciales, salud, métricas y trazas correlacionadas. Superar los casos locales 1 a 4 de la [batería de fallos](../../docs/pruebas-y-demostracion.md#piloto-de-flota). |
+| F08 | Contratos y operación pendientes de verificación completa | Actualizar OpenAPI y publicar AsyncAPI con ejemplos válidos e inválidos. Detectar cambios incompatibles en CI. Verificar límites del núcleo, migraciones incrementales desde V1 con asignaciones activas, aislamiento de credenciales, salud, métricas y trazas correlacionadas. Superar los casos locales 1 a 4 de la [batería de fallos](../../../docs/pruebas-y-demostracion.md#piloto-de-flota). |
 
 El núcleo queda cerrado al superar F01–F08 con PostgreSQL real, mensajería y autorización activas. Se admite un consumidor de prueba para verificar efectos. Las pruebas actuales acreditan parte de esta base. La portabilidad requiere ejecutar los cinco casos en ambos destinos.
 
 ### Dominio completo
 
-Además del núcleo se exigen estos resultados del ámbito asignado por [ADR-01](../../docs/adr/ADR-01-microservicios-y-contenerizacion-portable.md). Las fichas históricas de inventario, disponibilidad, adquisiciones y recolocación siguen siendo referencias de migración dentro de Flota.
+Además del núcleo se exigen estos resultados del ámbito asignado por [ADR-01](../../../docs/adr/ADR-01-microservicios-y-contenerizacion-portable.md). Las fichas históricas de inventario, disponibilidad, adquisiciones y recolocación siguen siendo referencias de migración dentro de Flota.
 
 | ID | Capacidad pendiente | Criterio de aceptación |
 | --- | --- | --- |
@@ -196,4 +196,4 @@ Flota se considera terminada cuando F01–F11 cuentan con evidencia satisfactori
 
 ## Integración pendiente
 
-Reservas sigue con respuestas 501 y Viajes conserva su gateway demo. Faltan contratos de coordinación, vinculación con usuario/reserva/viaje, caducidad, recuperación distribuida y consumidores reales. Esta API acredita exclusión y recuperación local; todavía no valida el ciclo completo de movilidad. ADR-14 fija los ciclos y ADR-08 sigue propuesto. Consultar el [registro ADR](../../docs/adr/README.md) y [propiedad de datos](../../docs/propiedad-datos.md).
+Reservas sigue con respuestas 501 y Viajes conserva su gateway demo. Faltan contratos de coordinación, vinculación con usuario/reserva/viaje, caducidad, recuperación distribuida y consumidores reales. Esta API acredita exclusión y recuperación local; todavía no valida el ciclo completo de movilidad. ADR-14 fija los ciclos y ADR-08 sigue propuesto. Consultar el [registro ADR](../../../docs/adr/README.md) y [propiedad de datos](../../../docs/propiedad-datos.md).

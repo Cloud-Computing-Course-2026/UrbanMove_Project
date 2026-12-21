@@ -30,7 +30,7 @@ Ejecutar `mvnw clean verify` con Java 21 para comprobar estilo, compilación, in
 
 Verificación local del 2026-10-31: `mvnw.cmd -B -ntp clean verify` con Java 21 terminó correctamente, sin infracciones de Checkstyle, con 13 pruebas superadas y la prueba condicional de RabbitMQ omitida. Se comprobaron también 66 enlaces relativos de documentación, sin rutas inexistentes. Esta ejecución usó H2; no acredita pruebas con PostgreSQL o RabbitMQ real.
 
-Referencias: [estructura del servicio](../../services/rentals/README.md#estructura-del-código), [entidad](../../services/rentals/src/main/java/com/urbanmove/rides/model/Ride.java) y [servicio](../../services/rentals/src/main/java/com/urbanmove/rides/service/RideService.java).
+Referencias: [estructura del servicio](../../applications/services/rentals/README.md#estructura-del-código), [entidad](../../applications/services/rentals/src/main/java/com/urbanmove/rides/model/Ride.java) y [servicio](../../applications/services/rentals/src/main/java/com/urbanmove/rides/service/RideService.java).
 
 
 ## Renumeración

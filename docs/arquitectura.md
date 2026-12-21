@@ -62,22 +62,22 @@ Los servicios mantienen los límites de datos de ADR-17. [ADR-13](adr/ADR-13-ver
 
 ### Límites del piloto
 
-[Flota](../services/fleet/README.md#criterios-de-cierre-de-flota) es el [primer piloto de portabilidad](plan-implementacion.md#piloto-de-flota). La prueba sigue una asignación desde la petición autorizada hasta el efecto persistido en un consumidor, incluida la recuperación ante fallos. El núcleo se verifica antes de integrar los demás dominios.
+[Flota](../applications/services/fleet/README.md#criterios-de-cierre-de-flota) es el [primer piloto de portabilidad](plan-implementacion.md#piloto-de-flota). La prueba sigue una asignación desde la petición autorizada hasta el efecto persistido en un consumidor, incluida la recuperación ante fallos. El núcleo se verifica antes de integrar los demás dominios.
 
-[Estaciones](../services/stations/README.md) será el segundo caso. Gestiona ubicación fija, capacidad y estado operativo. Puede proyectar recuentos de Flota, que conserva la autoridad exclusiva para asignar vehículos. Administración solicita los cambios mediante la API del propietario.
+[Estaciones](../applications/services/stations/README.md) será el segundo caso. Gestiona ubicación fija, capacidad y estado operativo. Puede proyectar recuentos de Flota, que conserva la autoridad exclusiva para asignar vehículos. Administración solicita los cambios mediante la API del propietario.
 
-Las reglas y casos de uso deben ser independientes de Spring. En [Flota](../services/fleet/README.md#arquitectura-y-pruebas-del-núcleo), el dominio decide las transiciones y la aplicación coordina las operaciones mediante un puerto de persistencia. La configuración de Spring conecta los puertos con HTTP, JDBC, mensajería, seguridad y SDK externos. Una caché de lectura como Valkey solo se evaluará si las mediciones lo justifican y se verifica la consulta a PostgreSQL durante una caída.
+Las reglas y casos de uso deben ser independientes de Spring. En [Flota](../applications/services/fleet/README.md#arquitectura-y-pruebas-del-núcleo), el dominio decide las transiciones y la aplicación coordina las operaciones mediante un puerto de persistencia. La configuración de Spring conecta los puertos con HTTP, JDBC, mensajería, seguridad y SDK externos. Una caché de lectura como Valkey solo se evaluará si las mediciones lo justifican y se verifica la consulta a PostgreSQL durante una caída.
 
 ## Estado observado
 
 | Componente | Alcance actual |
 | --- | --- |
 | Reservas | Controlador esqueleto con respuestas 501. El SQL define tablas e índices parciales. Lógica de bloqueo y publicación pendientes. |
-| Flota | API de alta, consulta individual, [catálogo paginado con filtros](../services/fleet/README.md#catálogo-de-vehículos), [edición y baja lógica](../services/fleet/README.md#edición-y-baja-lógica), [inmovilización y reincorporación](../services/fleet/README.md#inmovilización-y-reincorporación), asignación exclusiva y liberación idempotente en PostgreSQL. Recuperación por identificador persistente, [historial por vehículo y Outbox con RabbitMQ](../services/fleet/README.md#historial-y-eventos). Integración real con Reservas y Viajes pendiente. |
+| Flota | API de alta, consulta individual, [catálogo paginado con filtros](../applications/services/fleet/README.md#catálogo-de-vehículos), [edición y baja lógica](../applications/services/fleet/README.md#edición-y-baja-lógica), [inmovilización y reincorporación](../applications/services/fleet/README.md#inmovilización-y-reincorporación), asignación exclusiva y liberación idempotente en PostgreSQL. Recuperación por identificador persistente, [historial por vehículo y Outbox con RabbitMQ](../applications/services/fleet/README.md#historial-y-eventos). Integración real con Reservas y Viajes pendiente. |
 | Identidad | Persistencia JDBC/Flyway, JWT propios, sesiones y outbox. La federación OIDC del ADR-10 requiere integración y migración. |
 | Viajes | Demo Java 21 con Maven Wrapper, H2/PostgreSQL, gateway demo y outbox RabbitMQ. Organización del ADR-21. Integración remota pendiente. |
-| Estaciones | Arranque, salud y esquema PostgreSQL. [Contrato del piloto](../services/stations/README.md#piloto-propuesto) pendiente. |
-| Historial | Consumidor idempotente de UserRegistered y [API del historial propio](../services/history/README.md). Reservas, viajes e historial de vehículo pendientes. |
+| Estaciones | Arranque, salud y esquema PostgreSQL. [Contrato del piloto](../applications/services/stations/README.md#piloto-propuesto) pendiente. |
+| Historial | Consumidor idempotente de UserRegistered y [API del historial propio](../applications/services/history/README.md). Reservas, viajes e historial de vehículo pendientes. |
 | Otros servicios | Aplicaciones de arranque y migraciones propias. Operaciones de negocio pendientes. |
 | Telemetría | API de mediciones idempotentes en MongoDB. MQTT y publicación de alertas pendientes. |
 | Analítica | API de tres marts y consumidor RabbitMQ hacia S3 y PostgreSQL. |
@@ -85,7 +85,7 @@ Las reglas y casos de uso deben ser independientes de Spring. En [Flota](../serv
 | Clientes | Responsabilidades previstas. Su integración requiere evidencia funcional. |
 | Funciones Python | Expiración HTTP, ingesta S3 y reconstrucción de tres marts. Mantenimiento y recolocación son esqueletos. |
 
-El POM raíz agrega los 14 módulos y requiere JDK 21. Los módulos compatibles conservan nivel Java 17 y rentals usa Java 21. La base actual de desarrollo mantiene Java/Maven y Python/Boto3. El reactor conserva los niveles Java de los servicios existentes y sus adaptadores se evolucionan por dominio.
+El POM padre (`applications/pom.xml`) agrega los 14 módulos y requiere JDK 21. Los módulos compatibles conservan nivel Java 17 y rentals usa Java 21. La base actual de desarrollo mantiene Java/Maven y Python/Boto3. El reactor conserva los niveles Java de los servicios existentes y sus adaptadores se evolucionan por dominio.
 
 ## Infraestructura y contratos
 

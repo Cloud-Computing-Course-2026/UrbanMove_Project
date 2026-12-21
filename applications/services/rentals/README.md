@@ -2,7 +2,7 @@
 
 Primera iteracion del microservicio `rides`: Java 21, Spring Boot, Maven Wrapper, JPA, Flyway, H2/PostgreSQL y RabbitMQ. Implementa inicio, consulta y fin de viajes, calculo de duracion y coste preliminar, idempotencia y outbox transaccional.
 
-La [arquitectura de Viajes](docs/arquitectura.md) describe los límites de la demo y la [arquitectura global](../../docs/arquitectura.md) conserva el contexto del monorepo. El [registro ADR](../../docs/adr/README.md) conserva las decisiones implementadas y las propuestas de integración pendientes. Consulta la [guía de documentación](../../docs/README.md) al modificar comportamiento, contratos o arquitectura.
+La [arquitectura de Viajes](docs/arquitectura.md) describe los límites de la demo y la [arquitectura global](../../../docs/arquitectura.md) conserva el contexto del monorepo. El [registro ADR](../../../docs/adr/README.md) conserva las decisiones implementadas y las propuestas de integración pendientes. Consulta la [guía de documentación](../../../docs/README.md) al modificar comportamiento, contratos o arquitectura.
 
 ## Estado de la iteración
 
@@ -25,13 +25,13 @@ Primera iteración **cerrada como demo local el 2026-10-31**. El [registro de ci
 | `messaging.outbox` | `Outbox` y `OutboxPublisher`: almacenamiento y publicación de eventos |
 | `observability` | `CorrelationFilter` y `RideMetrics`: correlación y métricas |
 
-Los recursos siguen en `src/main/resources`: configuración YAML, migraciones en `db/` y bienvenida/contrato en `static/`. Las pruebas de integración permanecen en `src/test/java/com/urbanmove/rides`, porque verifican el servicio completo. Esta distribución no cambia las rutas HTTP, el JSON ni el esquema SQL. Véase [ADR-21](../../docs/adr/ADR-21-organizacion-de-viajes-por-responsabilidad.md).
+Los recursos siguen en `src/main/resources`: configuración YAML, migraciones en `db/` y bienvenida/contrato en `static/`. Las pruebas de integración permanecen en `src/test/java/com/urbanmove/rides`, porque verifican el servicio completo. Esta distribución no cambia las rutas HTTP, el JSON ni el esquema SQL. Véase [ADR-21](../../../docs/adr/ADR-21-organizacion-de-viajes-por-responsabilidad.md).
 
 El servicio mantiene Java 21 y un POM propio; el reactor raíz requiere JDK 21 e incluye rentals entre sus trece módulos. La demo independiente escucha en 8082; el perfil rentals-demo del Compose común la incorpora en 8107. En ambos casos conserva el adaptador demo, que todavía no se comunica con los servicios reales de Reservas y Flota.
 
 ## Ejecutar sin Docker
 
-Desde `services/rentals`, con un **JDK 21** y acceso a Maven Central en la primera ejecucion:
+Desde `applications/services/rentals`, con un **JDK 21** y acceso a Maven Central en la primera ejecucion:
 
 ```powershell
 .\mvnw.cmd verify
@@ -188,7 +188,7 @@ El cambio afecta a esa terminal. Para hacerlo permanente, configura `JAVA_HOME` 
 
 ### Puerto 8082 ocupado
 
-No arranques Docker y Maven en el mismo puerto. Para pasar de Docker a Maven, desde la raíz ejecuta `docker compose -f compose.rides.yaml stop rides` y después, desde `services/rentals`, `.\mvnw.cmd spring-boot:run`. Para mantener ambas instancias, en PowerShell:
+No arranques Docker y Maven en el mismo puerto. Para pasar de Docker a Maven, desde la raíz ejecuta `docker compose -f compose.rides.yaml stop rides` y después, desde `applications/services/rentals`, `.\mvnw.cmd spring-boot:run`. Para mantener ambas instancias, en PowerShell:
 
 ```powershell
 $env:PORT = '8083'
@@ -207,8 +207,8 @@ El cuerpo del error incluye `detail` y `correlationId`. Los comandos de prueba s
 
 ## Relación con la arquitectura objetivo
 
-El [registro ADR](../../docs/adr/README.md) conserva los estados y fuentes canónicas de las decisiones. ADR-06 está aceptado para infraestructura Docker/AWS; Terraform y su verificación siguen pendientes y los otros ADR propuestos no cambian de estado. La guía describe la implementación actual. La federación OIDC, coordinación distribuida, adopción completa de puertos y adaptadores y portabilidad requieren iteraciones y pruebas. ADR-20 y ADR-21 documentan decisiones específicas de Viajes.
+El [registro ADR](../../../docs/adr/README.md) conserva los estados y fuentes canónicas de las decisiones. ADR-06 está aceptado para infraestructura Docker/AWS; Terraform y su verificación siguen pendientes y los otros ADR propuestos no cambian de estado. La guía describe la implementación actual. La federación OIDC, coordinación distribuida, adopción completa de puertos y adaptadores y portabilidad requieren iteraciones y pruebas. ADR-20 y ADR-21 documentan decisiones específicas de Viajes.
 
 ## Dominio adoptado
 
-Esta carpeta se integra en **Alquileres** conforme al ADR-01. Los nombres, puertos y comandos anteriores describen la implementación existente. La [tabla de propiedad](../../docs/propiedad-datos.md) guía la migración de responsabilidades y datos al catálogo de 13 dominios.
+Esta carpeta se integra en **Alquileres** conforme al ADR-01. Los nombres, puertos y comandos anteriores describen la implementación existente. La [tabla de propiedad](../../../docs/propiedad-datos.md) guía la migración de responsabilidades y datos al catálogo de 13 dominios.

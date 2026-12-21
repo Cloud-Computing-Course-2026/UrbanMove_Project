@@ -13,7 +13,7 @@ Fecha: 2026-10-31. Estado: **cerrada para demostración local**. Implementación
 - Contrato OpenAPI, esquema de eventos, página de bienvenida, salud, métricas y logs con correlación.
 - Maven Wrapper, Dockerfile, Compose y workflow de CI con pruebas de integración.
 
-La [guía del servicio](../README.md) contiene comandos y reglas. La [arquitectura de Viajes](arquitectura.md) y los [ADR](../../../docs/adr/README.md) explican límites y decisiones.
+La [guía del servicio](../README.md) contiene comandos y reglas. La [arquitectura de Viajes](arquitectura.md) y los [ADR](../../../../docs/adr/README.md) explican límites y decisiones.
 
 ## Evidencias de verificación
 
@@ -41,7 +41,7 @@ Esta evidencia no acredita la ejecución del workflow remoto, de las pruebas con
 | Trabajo | Criterio para abordarlo |
 | --- | --- |
 | Sustituir `DemoMobilityGateway` | Acordar contratos con Disponibilidad, Reservas y Zonas; claim/liberación atómicos e idempotentes por `rideId` |
-| Coordinar operaciones remotas | Concretar la propuesta [ADR-08](../../../docs/adr/ADR-08-consistencia-y-transacciones-distribuidas.md), recuperación persistente, timeouts y compensaciones |
+| Coordinar operaciones remotas | Concretar la propuesta [ADR-08](../../../../docs/adr/ADR-08-consistencia-y-transacciones-distribuidas.md), recuperación persistente, timeouts y compensaciones |
 | Autenticación y autorización | Resolver usuario desde identidad autenticada y comprobar propiedad del viaje en consulta/finalización |
 | Consumidores reales | Colas propias, deduplicación por `eventId`, compatibilidad y responsabilidades sobre reservas y disponibilidad |
 | Verificación de integración | Ejecutar pruebas dedicadas de PostgreSQL y RabbitMQ y el escenario de caída/recuperación; conservar informes |

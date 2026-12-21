@@ -1,6 +1,6 @@
 # Historial
 
-Servicio de solo lectura que construye el historial de actividad a partir de eventos, según el [ADR-22](../../docs/adr/ADR-22-historial-como-microservicio-independiente.md). Módulo Maven Java 17 del reactor, puerto 8111 y base privada `urbanmove_history`.
+Servicio de solo lectura que construye el historial de actividad a partir de eventos, según el [ADR-22](../../../docs/adr/ADR-22-historial-como-microservicio-independiente.md). Módulo Maven Java 17 del reactor, puerto 8111 y base privada `urbanmove_history`.
 
 ## Estado actual
 
@@ -33,7 +33,7 @@ urbanmove.events --UserRegistered--> urbanmove.history.user-registered
 
 ## Estructura
 
-`domain` no depende de nada, `application` contiene los casos de uso y sus puertos, e `infrastructure` los adaptadores HTTP, RabbitMQ y JDBC. `HistoryApplication` conecta las piezas. `HistoryArchitectureTest` comprueba los límites del [ADR-16](../../docs/adr/ADR-16-arquitectura-hexagonal.md) sin excepciones.
+`domain` no depende de nada, `application` contiene los casos de uso y sus puertos, e `infrastructure` los adaptadores HTTP, RabbitMQ y JDBC. `HistoryApplication` conecta las piezas. `HistoryArchitectureTest` comprueba los límites del [ADR-16](../../../docs/adr/ADR-16-arquitectura-hexagonal.md) sin excepciones.
 
 ## Configuración
 
@@ -53,10 +53,13 @@ Con `HISTORY_DB_PASSWORD` en el `.env`, desde la raíz:
 docker compose --profile domains up --build -d history-service identity-service
 ~~~
 
-Si el volumen de PostgreSQL ya existía, crear antes la base con la [guía de migración](../../docs/migracion-dominios.md#añadir-historial-a-un-volumen-existente).
+Si el volumen de PostgreSQL ya existía, crear antes la base con la [guía de migración](../../../docs/migracion-dominios.md#añadir-historial-a-un-volumen-existente).
+
+Para compilar y probar el servicio:
 
 ~~~sh
+cd applications
 ./mvnw -B -ntp -pl services/history verify
 ~~~
 
-Usa H2 y omite las pruebas de RabbitMQ. Para ejecutarlas todas con servicios reales, definir `TEST_DB_URL`, `TEST_DB_USER`, `TEST_DB_PASSWORD`, `RUN_RABBIT_TESTS=true` y las variables `RABBITMQ_*`. [History CI](../../.github/workflows/history.yml) lo hace en cada cambio y además prueba en Compose el recorrido de registro a historial.
+Usa H2 y omite las pruebas de RabbitMQ. Para ejecutarlas todas con servicios reales, definir `TEST_DB_URL`, `TEST_DB_USER`, `TEST_DB_PASSWORD`, `RUN_RABBIT_TESTS=true` y las variables `RABBITMQ_*`. [History CI](../../../.github/workflows/history.yml) lo hace en cada cambio y además prueba en Compose el recorrido de registro a historial.

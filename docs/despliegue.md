@@ -5,7 +5,8 @@
 JDK 21 permite construir los 14 módulos del reactor. Usuarios conserva release 17 y Alquileres release 21. Los módulos nuevos y Reservas usan nivel 17.
 
 ~~~powershell
-./services/users/mvnw.cmd -B -ntp verify
+cd applications
+./mvnw.cmd -B -ntp verify
 ~~~
 
 ## Entorno común

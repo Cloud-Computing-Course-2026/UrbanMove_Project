@@ -25,7 +25,7 @@ flowchart LR
 
 `RideController` valida la entrada; `RideService` coordina las transacciones y reglas; `RideRepository` usa JPA para los viajes; `Outbox` y el adaptador demo usan JDBC. El puerto `MobilityGateway` delimita las dependencias de movilidad. Esto aporta un punto de sustitución, pero no implica una separación hexagonal completa: el servicio de aplicación depende directamente de Spring, persistencia y métricas.
 
-El código Java se organiza por responsabilidad bajo `com.urbanmove.rides`: `controller`, `dto`, `service`, `model`, `repository`, `exception`, `integration` (con `demo`), `messaging` (con `outbox`) y `observability`. `RidesApplication` permanece en la raíz para conservar el escaneo de Spring Boot. La entidad mantiene sus campos privados y expone métodos de inicio/finalización y lectura. Véase [ADR-21](../../../docs/adr/ADR-21-organizacion-de-viajes-por-responsabilidad.md) y la [distribución de clases](../README.md#estructura-del-código).
+El código Java se organiza por responsabilidad bajo `com.urbanmove.rides`: `controller`, `dto`, `service`, `model`, `repository`, `exception`, `integration` (con `demo`), `messaging` (con `outbox`) y `observability`. `RidesApplication` permanece en la raíz para conservar el escaneo de Spring Boot. La entidad mantiene sus campos privados y expone métodos de inicio/finalización y lectura. Véase [ADR-21](../../../../docs/adr/ADR-21-organizacion-de-viajes-por-responsabilidad.md) y la [distribución de clases](../README.md#estructura-del-código).
 
 ## Propiedad de datos y entornos
 
@@ -51,13 +51,13 @@ Las restricciones únicas impiden dos viajes activos por usuario o vehículo den
 
 La entrega de eventos es al menos una vez, con posibles duplicados y sin orden global garantizado. Cada consumidor debe tener su propia cola y deduplicar por `eventId`. La outbox publica como máximo un evento por tick y mantiene una transacción/bloqueo mientras espera al transporte.
 
-Las decisiones y sus costes se detallan en el [registro ADR](../../../docs/adr/README.md).
+Las decisiones y sus costes se detallan en el [registro ADR](../../../../docs/adr/README.md).
 
 ## Observabilidad y verificación existente
 
 Hay logs JSON con correlación, endpoints Actuator y métricas Prometheus de viajes y outbox. Compose usa liveness para el contenedor de Viajes; una caída del broker puede degradar el health global sin impedir las operaciones locales.
 
-Las pruebas de integración cubren ciclo de viaje, idempotencia, restricciones concurrentes, reservas, tarifas, rollback y recuperación de publicación con transporte simulado. La prueba de RabbitMQ real es condicional a `RUN_RABBIT_TESTS=true`. El [workflow](../../../.github/workflows/rides.yml) configura verificaciones con H2, PostgreSQL, RabbitMQ, Compose y construcción de imagen. Véanse instrucciones y variables en el [README del servicio](../README.md).
+Las pruebas de integración cubren ciclo de viaje, idempotencia, restricciones concurrentes, reservas, tarifas, rollback y recuperación de publicación con transporte simulado. La prueba de RabbitMQ real es condicional a `RUN_RABBIT_TESTS=true`. El [workflow](../../../../.github/workflows/rides.yml) configura verificaciones con H2, PostgreSQL, RabbitMQ, Compose y construcción de imagen. Véanse instrucciones y variables en el [README del servicio](../README.md).
 
 ## Pendientes antes de una integración real
 
@@ -70,8 +70,8 @@ Las pruebas de integración cubren ciclo de viaje, idempotencia, restricciones c
 | Escala y operación de outbox | Definir lotes/particiones, retención, alertas y tratamiento de fallos persistentes; no hay DLQ automática |
 | Despliegue fuera de la demo | Definir infraestructura, secretos y controles de acceso; Compose es local |
 
-El [registro ADR](../../../docs/adr/README.md) fija las decisiones vigentes. Los trabajos anteriores siguen pendientes de ejecución.
+El [registro ADR](../../../../docs/adr/README.md) fija las decisiones vigentes. Los trabajos anteriores siguen pendientes de ejecución.
 
 ## Relación con la arquitectura objetivo
 
-ADR-20 y ADR-21 conservan la tarifa inicial y la organización de la demo. Aplicar [ADR-16](../../../docs/adr/ADR-16-arquitectura-hexagonal.md) de forma incremental, aislando las dependencias heredadas de Spring y JPA. [ADR-14](../../../docs/adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) define el ciclo objetivo y [ADR-13](../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) la evolución del contrato. Terraform y la portabilidad de ADR-06 y ADR-19 siguen pendientes de evidencia.
+ADR-20 y ADR-21 conservan la tarifa inicial y la organización de la demo. Aplicar [ADR-16](../../../../docs/adr/ADR-16-arquitectura-hexagonal.md) de forma incremental, aislando las dependencias heredadas de Spring y JPA. [ADR-14](../../../../docs/adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) define el ciclo objetivo y [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) la evolución del contrato. Terraform y la portabilidad de ADR-06 y ADR-19 siguen pendientes de evidencia.

@@ -1,6 +1,6 @@
 # Persistencia de Identidad
 
-Nota de implementación revisada el 14 de diciembre de 2026. Las decisiones de referencia se consultan en [ADR-02](../../../docs/adr/ADR-02-persistencia-poliglota-y-arquitectura-de-datos-portable.md), [ADR-08](../../../docs/adr/ADR-08-consistencia-y-transacciones-distribuidas.md), [ADR-10](../../../docs/adr/ADR-10-autenticacion-y-autorizacion-federadas.md) y [ADR-17](../../../docs/adr/ADR-17-propiedad-y-aislamiento-de-datos.md). ADR-02 y ADR-17 están aceptados. ADR-08 y ADR-10 siguen propuestos.
+Nota de implementación revisada el 14 de diciembre de 2026. Las decisiones de referencia se consultan en [ADR-02](../../../../docs/adr/ADR-02-persistencia-poliglota-y-arquitectura-de-datos-portable.md), [ADR-08](../../../../docs/adr/ADR-08-consistencia-y-transacciones-distribuidas.md), [ADR-10](../../../../docs/adr/ADR-10-autenticacion-y-autorizacion-federadas.md) y [ADR-17](../../../../docs/adr/ADR-17-propiedad-y-aislamiento-de-datos.md). ADR-02 y ADR-17 están aceptados. ADR-08 y ADR-10 siguen propuestos.
 
 ## Implementación actual
 

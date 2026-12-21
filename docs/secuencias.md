@@ -10,7 +10,7 @@ Las secuencias aplican [ADR-14](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquilere
 4. Reservas confirma estado local y publica mediante outbox.
 5. Un fallo provoca liberación y compensación, con reintentos y reconciliación.
 
-Flota es propietaria de asignación y dispone de [operaciones locales atómicas e idempotentes](../services/fleet/README.md). Las transiciones aceptadas requieren implementación. Queda acordar la semántica de los mensajes concretos. El SQL de Reservas aporta restricciones locales. Su controlador actual devuelve 501.
+Flota es propietaria de asignación y dispone de [operaciones locales atómicas e idempotentes](../applications/services/fleet/README.md). Las transiciones aceptadas requieren implementación. Queda acordar la semántica de los mensajes concretos. El SQL de Reservas aporta restricciones locales. Su controlador actual devuelve 501.
 
 ## Inicio y fin de viaje
 

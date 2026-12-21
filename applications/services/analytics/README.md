@@ -4,4 +4,4 @@ Módulo Java con base privada urbanmove_analytics. GET /api/v1/analytics/marts e
 
 Flyway crea analytics.mart_snapshots y analytics.active_generation. El consumidor Python activa los tres marts en una transacción, con bloqueo de reconstrucción antes de leer el lago para serializar activaciones concurrentes.
 
-Consultar [analítica](../../docs/analitica.md) y [despliegue](../../docs/despliegue.md). El API consulta únicamente su base derivada.
+Consultar [analítica](../../../docs/analitica.md) y [despliegue](../../../docs/despliegue.md). El API consulta únicamente su base derivada.

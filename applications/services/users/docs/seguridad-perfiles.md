@@ -57,4 +57,4 @@ Identidad emite access tokens JWT HS256 de 15 min con `sub` = userId, `email` y 
 
 La fuente de decisiones es el registro com?n en docs/adr. Esta nota describe la implementaci?n de seguridad de Perfiles integrada en Usuarios.
 
-Consultar [ADR-04](../../../docs/adr/ADR-04-minimo-privilegio-y-proteccion-de-datos.md), [ADR-10](../../../docs/adr/ADR-10-autenticacion-y-autorizacion-federadas.md) y [ADR-19](../../../docs/adr/ADR-19-independencia-del-proveedor-cloud.md) para las decisiones comunes.
+Consultar [ADR-04](../../../../docs/adr/ADR-04-minimo-privilegio-y-proteccion-de-datos.md), [ADR-10](../../../../docs/adr/ADR-10-autenticacion-y-autorizacion-federadas.md) y [ADR-19](../../../../docs/adr/ADR-19-independencia-del-proveedor-cloud.md) para las decisiones comunes.

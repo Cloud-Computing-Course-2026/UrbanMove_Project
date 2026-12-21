@@ -6,4 +6,4 @@ POST /api/v1/telemetry/measurements recibe id, vehicleId, observedAt ISO-8601 co
 
 El identificador admite letras, números, punto, guion y guion bajo, hasta 128 caracteres. Las fechas se normalizan a milisegundos para comparar con BSON. El índice MongoDB permite consulta por vehículo y fecha.
 
-El controlador persiste mediciones. La publicación de eventos de batería y los adaptadores MQTT siguen pendientes. Consultar [despliegue](../../docs/despliegue.md) y [datos](../../docs/propiedad-datos.md).
+El controlador persiste mediciones. La publicación de eventos de batería y los adaptadores MQTT siguen pendientes. Consultar [despliegue](../../../docs/despliegue.md) y [datos](../../../docs/propiedad-datos.md).

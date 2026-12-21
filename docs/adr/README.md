@@ -32,7 +32,7 @@ El 15 de diciembre de 2026 se acepta ADR-06 para Docker local y AWS, con ECS Far
 | [ADR-20](ADR-20-conservar-la-tarifa-al-iniciar-cada-viaje.md) | Conservar la tarifa al iniciar cada viaje | Aceptado, con el alcance del registro original |
 | [ADR-21](ADR-21-organizacion-de-viajes-por-responsabilidad.md) | Organización de Viajes por responsabilidad | Aceptado, con el alcance del registro original |
 | [ADR-22](ADR-22-historial-como-microservicio-independiente.md) | Historial como microservicio independiente | Aceptado el 20 de diciembre de 2026. Primer incremento implementado, historial de vehículo pendiente |
-| [ADR-23](ADR-23-estructura-del-repositorio.md) | Estructura del repositorio por ciclo de vida | Aceptado el 21 de diciembre de 2026. Implementación y verificación pendientes |
+| [ADR-23](ADR-23-estructura-del-repositorio.md) | Estructura del repositorio por ciclo de vida | Aceptado el 21 de diciembre de 2026. Carpetas migradas, automatización pendiente |
 | [ADR-24](ADR-24-estrategia-de-pruebas.md) | Estrategia de pruebas, cobertura y fallos provocados | Aceptado el 21 de diciembre de 2026. Implementación y verificación pendientes |
 | [ADR-25](ADR-25-devops-en-arquitectura-hexagonal.md) | Automatización DevOps con puertos y adaptadores | Aceptado el 21 de diciembre de 2026. Implementación y verificación pendientes |
 
@@ -45,7 +45,7 @@ ADR-06 adopta módulos Terraform por destino y configuraciones local, aws-dev y 
 
 El 16 de diciembre de 2026 se aceptan [ADR-13](ADR-13-versionado-de-apis-y-contratos-abiertos.md) para contratos y evolución compatible, [ADR-14](ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) para exclusión y ciclos de movilidad y [ADR-16](ADR-16-arquitectura-hexagonal.md) para límites de dominio, aplicación y adaptadores. La [evidencia exigida](../pruebas-y-demostracion.md#verificación-de-contratos-estados-y-dependencias) se recogerá por incremento. La aceptación de estas decisiones no ratifica la estrategia de sagas, los permisos concretos ni los contratos de servicio aún propuestos.
 
-El 21 de diciembre de 2026 el equipo acepta [ADR-23](ADR-23-estructura-del-repositorio.md) para la estructura del repositorio, [ADR-24](ADR-24-estrategia-de-pruebas.md) para las pruebas y [ADR-25](ADR-25-devops-en-arquitectura-hexagonal.md) para los scripts de automatización. Las carpetas, los umbrales de cobertura y los scripts se incorporan en entregas posteriores. Su aceptación no ratifica ADR-07 ni ADR-09.
+El 21 de diciembre de 2026 el equipo acepta [ADR-23](ADR-23-estructura-del-repositorio.md) para la estructura del repositorio, [ADR-24](ADR-24-estrategia-de-pruebas.md) para las pruebas y [ADR-25](ADR-25-devops-en-arquitectura-hexagonal.md) para los scripts de automatización. Los umbrales de cobertura y los scripts se incorporan en entregas posteriores. Su aceptación no ratifica ADR-07 ni ADR-09.
 
 ## Mantenimiento
 
