@@ -1,5 +1,6 @@
 package com.urbanmove.fleet.application;
 
+import com.urbanmove.fleet.domain.Fleet.Activity;
 import com.urbanmove.fleet.domain.Fleet.Assignment;
 import com.urbanmove.fleet.domain.Fleet.Vehicle;
 import java.util.Optional;
@@ -17,6 +18,9 @@ public interface FleetStore {
     Optional<Vehicle> findVehicle(UUID id);
     Optional<Vehicle> lockVehicle(UUID id);
     void updateVehicle(Vehicle vehicle);
+    Activity activity(UUID vehicleId);
+    Optional<Vehicle> replay(InventoryCommand command);
+    void recordChange(InventoryCommand command, Vehicle result);
 
     // Serialize even the first request, when the assignment does not yet exist.
     void lockOperation(UUID operationId);

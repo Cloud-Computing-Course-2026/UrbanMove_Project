@@ -4,7 +4,7 @@ La fuente de las transiciones, estados terminales e invariantes es [ADR-14](adr/
 
 ## Transiciones de Flota
 
-Hoy Flota expone `AVAILABLE` y `ASSIGNED` para el vehículo y `ACTIVE` y `RELEASED` para la asignación. La [tabla de transiciones aceptada](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md#flota) añade la retirada inmediata o diferida, reincorporación y baja. El adaptador actual siempre libera a `AVAILABLE`. Debe actualizarse antes de activar la retirada pendiente.
+Flota permite registrar (`AVAILABLE`), asignar (`ASSIGNED`) y dar de baja definitivamente (`RETIRED`). Admite edición y baja condicionada a cierre técnico en vehículos `WITHDRAWN`. Mantiene `ACTIVE` y `RELEASED` para la asignación. La [tabla de transiciones aceptada](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md#flota) regula también la retirada inmediata o diferida y la reincorporación, pendientes de F05. El adaptador actual siempre libera a `AVAILABLE`. Debe actualizarse antes de activar la retirada pendiente.
 
 Si la liberación se confirma primero y la orden de retirada pierde la carrera por versión, volver a leer el estado y aplicar la orden sobre la versión vigente. Si la orden se confirmó primero, comprobar en la misma transacción de liberación que no se genera disponibilidad intermedia.
 
