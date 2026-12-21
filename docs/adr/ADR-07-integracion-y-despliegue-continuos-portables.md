@@ -19,6 +19,8 @@ Adoptar pipelines CI/CD que separen construcción y pruebas del despliegue espec
 
 La misma imagen validada se promoverá entre entornos compatibles. Los scripts de compilación y pruebas podrán ejecutarse fuera de GitHub Actions. Se favorecerá OIDC para la autenticación del pipeline y aprobaciones explícitas para producción.
 
+El [ADR-23](ADR-23-estructura-del-repositorio.md) concreta dónde vive cada etapa y el [ADR-25](ADR-25-devops-en-arquitectura-hexagonal.md), cómo se organizan los scripts. Su aceptación no ratifica este ADR.
+
 ### Justificación
 
 Separa el artefacto software de la plataforma que lo construye y ejecuta.

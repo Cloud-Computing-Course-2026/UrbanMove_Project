@@ -27,6 +27,8 @@ Incorporar mecanismos de resiliencia independientes del proveedor:
 
 Resilience4j es una opción para Java. Las capacidades específicas de infraestructura complementarán estas defensas, no las sustituirán.
 
+El [ADR-24](ADR-24-estrategia-de-pruebas.md) define los casos con los que se comprueban estos mecanismos. Su aceptación no ratifica este ADR.
+
 ### Justificación
 
 Los servicios deben soportar fallos independientemente del entorno donde estén desplegados.

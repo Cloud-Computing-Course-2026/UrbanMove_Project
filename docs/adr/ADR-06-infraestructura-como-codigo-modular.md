@@ -79,7 +79,7 @@ La distribución concreta de subredes debe satisfacer los requisitos de cada rec
 
 ### Organización de módulos y configuraciones
 
-La siguiente estructura es objetivo documental; no representa directorios o módulos ya implementados:
+La siguiente estructura es objetivo documental; no representa directorios o módulos ya implementados. El [ADR-23](ADR-23-estructura-del-repositorio.md) la ubica en `applications/infrastructure/` y añade GHCR como registro de desarrollo; ECR sigue siendo el de AWS:
 
 ```text
 infrastructure/
