@@ -1,5 +1,8 @@
 package com.urbanmove.fleet.infrastructure;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.urbanmove.fleet.application.InventoryCommand;
 import com.urbanmove.fleet.application.CatalogQuery;
 import com.urbanmove.fleet.application.FleetStore;
 import com.urbanmove.fleet.domain.Fleet.*;
@@ -17,7 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class JdbcFleetStore implements FleetStore {
     private static final RowMapper<Vehicle> VEHICLE = (rs, row) -> new Vehicle(
             rs.getObject("id", UUID.class), VehicleType.valueOf(rs.getString("vehicle_type")),
-            rs.getString("status"), rs.getLong("version"));
+            rs.getString("status"), rs.getLong("version"), rs.getString("model"),
+            rs.getString("manufacturer"), rs.getObject("purchase_date", java.time.LocalDate.class),
+            "ASSIGNED".equals(rs.getString("status")) && rs.getObject("work_order_id") != null);
     private static final RowMapper<Assignment> ASSIGNMENT = (rs, row) -> {
         var released = rs.getTimestamp("released_at");
         return new Assignment(rs.getObject("operation_id", UUID.class),
@@ -25,7 +30,10 @@ public class JdbcFleetStore implements FleetStore {
     };
     private final JdbcTemplate jdbc;
 
-    public JdbcFleetStore(JdbcTemplate jdbc) {
+    private final ObjectMapper json;
+
+    public JdbcFleetStore(JdbcTemplate jdbc, ObjectMapper json) {
+        this.json = json;
         this.jdbc = jdbc;
     }
 
@@ -45,7 +53,10 @@ public class JdbcFleetStore implements FleetStore {
 
     @Override
     public List<Vehicle> search(CatalogQuery.Filters filters, UUID after, int fetchSize) {
-        var sql = new StringBuilder("SELECT id, vehicle_type, status, version FROM assets WHERE status <> 'RETIRED'");
+        var sql = new StringBuilder("""
+                SELECT id, vehicle_type, status, version, model, manufacturer, purchase_date, work_order_id
+                FROM assets WHERE status <> 'RETIRED'
+                """);
         var args = new ArrayList<Object>();
         if (filters.id() != null) {
             sql.append(" AND id = ?");
@@ -80,8 +91,88 @@ public class JdbcFleetStore implements FleetStore {
 
     @Override
     public void updateVehicle(Vehicle vehicle) {
-        jdbc.update("UPDATE assets SET status = ?, version = ? WHERE id = ?",
-                vehicle.status(), vehicle.version(), vehicle.id());
+        jdbc.update("""
+                UPDATE assets SET status = ?, version = ?, model = ?, manufacturer = ?, purchase_date = ?
+                WHERE id = ?
+                """, vehicle.status(), vehicle.version(), vehicle.model(), vehicle.manufacturer(),
+                vehicle.purchaseDate(), vehicle.id());
+    }
+
+    @Override
+    public Activity activity(UUID vehicleId) {
+        // The caller holds the asset lock, shared with claim/release and withdrawals and future transfers.
+        return jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM assignments WHERE vehicle_id = assets.id AND released_at IS NULL),
+                       transfer_id IS NOT NULL, work_order_id, retirement_clearance
+                FROM assets WHERE id = ?
+                """, (rs, row) -> new Activity(rs.getBoolean(1), rs.getBoolean(2),
+                        rs.getObject(3, UUID.class), rs.getObject(4, UUID.class)), vehicleId);
+    }
+
+    @Override
+    public boolean startWithdrawal(UUID vehicleId, UUID workOrderId) {
+        // Unique across vehicles, even when two callers lock different assets.
+        int inserted = jdbc.update("""
+                INSERT INTO withdrawal_orders(work_order_id, vehicle_id) VALUES (?, ?)
+                ON CONFLICT (work_order_id) DO NOTHING
+                """, workOrderId, vehicleId);
+        if (inserted == 0) return false;
+        jdbc.update("UPDATE assets SET work_order_id = ? WHERE id = ?", workOrderId, vehicleId);
+        return true;
+    }
+
+    @Override
+    public void finishWithdrawal(UUID vehicleId, UUID workOrderId) {
+        int cleared = jdbc.update("""
+                UPDATE assets SET work_order_id = NULL WHERE id = ? AND work_order_id = ?
+                AND retirement_clearance IS NULL
+                """, vehicleId, workOrderId);
+        if (cleared != 1) throw new Failure("CONFLICT", "Work order is no longer current");
+    }
+
+    private static String action(InventoryCommand command) {
+        if (command.change() instanceof Edit) return "EDIT";
+        if (command.change() instanceof Retirement) return "RETIRE";
+        if (command.change() instanceof Withdrawal) return "WITHDRAW";
+        if (command.change() instanceof ReturnToService) return "RETURN";
+        throw new IllegalArgumentException("Unknown inventory change");
+    }
+
+    private String encode(Object value) {
+        try {
+            return json.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Inventory serialization failed", e);
+        }
+    }
+
+    @Override
+    public Optional<Vehicle> replay(InventoryCommand command) {
+        return jdbc.query("""
+                SELECT vehicle_id = ? AND vehicle_id = ? AND action = ? AND expected_version = ?
+                       AND request_body = CAST(? AS jsonb) AS matches, result
+                FROM inventory_changes WHERE actor = ? AND request_key = ?
+                """, (rs, row) -> {
+            if (!rs.getBoolean("matches")) {
+                throw new Failure("CONFLICT", "Idempotency key already used for a different request");
+            }
+            try {
+                return json.readValue(rs.getString("result"), Vehicle.class);
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Invalid stored inventory result", e);
+            }
+        }, command.vehicleId(), command.expectedId(), action(command), command.expectedVersion(),
+                encode(command.change()), command.actor(), command.key()).stream().findFirst();
+    }
+
+    @Override
+    public void recordChange(InventoryCommand command, Vehicle result) {
+        jdbc.update("""
+                INSERT INTO inventory_changes
+                    (actor, request_key, vehicle_id, action, expected_version, request_body, result)
+                VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb))
+                """, command.actor(), command.key(), command.vehicleId(), action(command),
+                command.expectedVersion(), encode(command.change()), encode(result));
     }
 
     @Override

@@ -10,7 +10,11 @@ Base: `/api/v1/fleet`. El [contrato OpenAPI](src/main/resources/static/openapi.y
 | --- | --- |
 | `PUT /vehicles/{id}` | Alta con UUID estable y `{"vehicleType":"BICYCLE"}` o `SCOOTER`. 201 al crear; 200 al repetir; 409 si cambia el tipo. Repetir el alta conserva el estado actual. |
 | `GET /vehicles` | [Catálogo paginado](#catálogo-de-vehículos) con búsqueda por UUID y filtros combinables. |
-| `GET /vehicles/{id}` | Devuelve id, vehicleType, status y version. Estado inicial AVAILABLE; ASSIGNED mientras esté asignado. |
+| `GET /vehicles/{id}` | Devuelve el vehículo, sus metadatos y un ETag fuerte. Permite consultar las bajas por UUID. |
+| `PATCH /vehicles/{id}` | [Edita metadatos](#edición-y-baja-lógica) y conserva los campos omitidos. |
+| `PUT /vehicles/{id}/retirement` | Baja definitiva con motivo obligatorio. |
+| `PUT /vehicles/{id}/withdrawals/{workOrderId}` | [Inmovilización](#inmovilización-y-reincorporación) inmediata (200) o diferida (202). |
+| `PUT /vehicles/{id}/withdrawals/{workOrderId}/return` | Confirma el cierre apto de la orden vigente y devuelve el vehículo a servicio (200). |
 | `PUT /assignments/{operationId}` | Cuerpo `{"vehicleId":"<uuid>"}`. 201 al asignar; 200 al repetir; 409 si está ocupado o el identificador pertenece a otro vehículo. |
 | `GET /assignments/{operationId}` | Consulta persistente del resultado: operationId, vehicleId, status ACTIVE/RELEASED y releasedAt. |
 | `PUT /assignments/{operationId}/release` | Libera esa asignación; 200 también al repetir. Una liberación antigua nunca libera una asignación posterior. |
@@ -21,6 +25,50 @@ El consumidor genera `operationId` antes de enviar la asignación y lo conserva 
 
 Cada mutación se confirma en una transacción local. El adaptador JDBC bloquea por operación mediante advisory locks transaccionales y por vehículo mediante `SELECT FOR UPDATE`; el índice parcial de V1 impide dos asignaciones activas. La asignación persistida mantiene la identidad de la operación incluso después de liberarla. El bloqueo entre operaciones del mismo vehículo se resuelve en PostgreSQL, también con varias réplicas del servicio. El dominio y el puerto de aplicación no dependen de Spring ni de PostgreSQL. Otro motor requiere un adaptador con garantías equivalentes.
 
+## Edición y baja lógica
+
+Leer el vehículo por UUID y guardar el `ETag` completo, incluidas las comillas. Cada escritura exige ese valor en `If-Match` y un UUID nuevo en `Idempotency-Key`. Ejemplo en PowerShell para una bicicleta disponible de una base de pruebas. Sustituir el UUID por uno del catálogo.
+
+```powershell
+$uri = 'http://localhost:8103/api/v1/fleet/vehicles/00000000-0000-4000-8000-000000000001'
+$current = Invoke-WebRequest -Uri $uri
+$headers = @{ 'If-Match' = [string]$current.Headers.ETag; 'Idempotency-Key' = [guid]::NewGuid().ToString() }
+$patch = '{"model":"Urbana 2","manufacturer":"Acme","purchaseDate":"2024-01-15"}'
+$updated = Invoke-WebRequest -Method Patch -Uri $uri -Headers $headers -ContentType application/json -Body $patch
+$updated.Content
+```
+
+Para dar de baja el vehículo, enviar `PUT` a la misma URL con sufijo `/retirement`, el ETag actualizado, otra clave y un cuerpo como `{"reason":"Daño estructural"}`. **La baja es irreversible.** El catálogo excluye ese UUID. Repetir el alta original devuelve el estado actual sin reactivarlo y una nueva asignación falla con 409.
+
+- Se puede editar un activo `AVAILABLE` o `WITHDRAWN`. Enviar al menos un campo. Modelo y fabricante admiten hasta 120 caracteres y el motivo hasta 500. Se recortan espacios exteriores. La fecha es ISO de calendario y no puede superar el día UTC actual. Un cambio efectivo incrementa la versión una vez. Una edición idéntica conserva el ETag.
+- Ante una respuesta perdida, repetir la acción con la misma clave, precondición y cuerpo equivalente. PostgreSQL conserva el resultado original y su versión, incluso si después hubo otra edición. Consultar el GET para leer el estado más reciente.
+- La falta de `If-Match` produce 428. Un formato incorrecto, clave ausente, nulos, campos ajenos o inmutables producen 400. Texto vacío o demasiado largo y fecha futura producen 422. Una versión obsoleta produce 412. Una clave reutilizada con otra intención o una transición incompatible producen 409.
+- La baja exige ausencia de asignación, traslado e intervención abiertos. Desde `WITHDRAWN` se exige además `workOrderId` y cierre técnico para baja de esa misma orden. La migración [V2](src/main/resources/db/migration/V2__inventory.sql) añade estas referencias locales. F05 mantiene la orden vigente. La comunicación del dictamen de baja desde Mantenimiento y los traslados de F10 siguen pendientes. El cliente de inventario no puede certificar el cierre.
+- El adaptador usa la identidad del servidor si existe y, en el piloto sin autenticación, comparte el ámbito `local`. Usar solo en entornos aislados hasta F07. El motivo se guarda en Flota y queda fuera de las respuestas públicas. F06 completará la auditoría y los eventos.
+
+## Inmovilización y reincorporación
+
+Usar la misma precondición `If-Match` y una clave UUID `Idempotency-Key` por intención, como en F03. Enviar el identificador de la orden de Mantenimiento en la ruta y un motivo de 1 a 500 caracteres en el cuerpo. Por ejemplo, con `$uri` apuntando a un vehículo de prueba como en la sección anterior y `$workOrderId` al UUID de una orden nueva:
+
+```powershell
+$withdrawal = "$uri/withdrawals/$workOrderId"
+$current = Invoke-WebRequest -Uri $uri
+$headers = @{ 'If-Match' = [string]$current.Headers.ETag; 'Idempotency-Key' = [guid]::NewGuid().ToString() }
+Invoke-WebRequest -Method Put -Uri $withdrawal -Headers $headers -ContentType application/json -Body '{"reason":"Revisar frenos"}'
+```
+
+| Estado al recibir la orden | Resultado |
+| --- | --- |
+| `AVAILABLE` | 200 con `WITHDRAWN`. Las nuevas asignaciones fallan con 409. |
+| `ASSIGNED` | 202 con `pendingWithdrawal=true`. La asignación sigue activa. Al liberarla, Flota pasa directamente a `WITHDRAWN` y desactiva el indicador en la misma transacción. |
+| Orden vigente, traslado, baja definitiva u orden reutilizada con otra clave | 409 sin modificar el activo si la versión coincide. |
+
+Un reintento idéntico recupera código, cuerpo y ETag originales, incluso un 202 tras la liberación. Consultar el vehículo para leer su estado actual. Si la liberación ganó la carrera y se recibe 412, volver a leer el activo y confirmar la retirada con el nuevo ETag. Una petición rechazada no consume la clave.
+
+Solo al confirmar que la intervención ha terminado y el activo está apto, enviar `PUT` a `$withdrawal/return` sin cuerpo, con el último ETag y una nueva clave. Se exige `WITHDRAWN`, la orden vigente, ausencia de asignación o traslado y que no exista dictamen de baja. Se conserva la referencia histórica para impedir reutilizaciones, incluso en otro vehículo.
+
+La migración [V3](src/main/resources/db/migration/V3__withdrawals.sql) reserva las órdenes conocidas en V2. Si hay una misma orden vinculada a varios activos, reconciliar antes de migrar. Antes de aceptar retiradas diferidas, sustituir todas las réplicas antiguas que liberan siempre a `AVAILABLE`. El piloto registra el actor local y el motivo en Flota. La autenticación de Mantenimiento y el bloqueo de inicio en los consumidores reales requieren F07 y F11.
+
 ## Catálogo de vehículos
 
 `GET /api/v1/fleet/vehicles` devuelve 200 con `items` y `nextCursor`. Cada elemento tiene la misma forma que la consulta individual. Si no hay coincidencias, devuelve `{"items":[],"nextCursor":null}`. La consulta directa por ruta sigue devolviendo 404 para un UUID inexistente.
@@ -29,7 +77,7 @@ Cada mutación se confirma en una transacción local. El adaptador JDBC bloquea 
 | --- | --- |
 | `id` | UUID completo con guiones. Coincidencia exacta. |
 | `vehicleType` | `BICYCLE` o `SCOOTER`. |
-| `status` | `AVAILABLE`, `ASSIGNED` o `WITHDRAWN`. La inmovilización por API sigue pendiente de F05. |
+| `status` | `AVAILABLE`, `ASSIGNED` o `WITHDRAWN`. La retirada diferida sigue figurando como `ASSIGNED` con `pendingWithdrawal=true`. |
 | `limit` | Entero de 1 a 100. Por defecto, 25. |
 | `cursor` | Valor opaco de la respuesta anterior. Repetir los mismos filtros. El tamaño de página puede variar. |
 
@@ -71,7 +119,7 @@ Invoke-RestMethod -Method Put -Uri "$base/assignments/$operation/release"
 
 ## Arquitectura y pruebas del núcleo
 
-El controlador usa [FleetOperations](src/main/java/com/urbanmove/fleet/application/FleetOperations.java). [FleetService](src/main/java/com/urbanmove/fleet/application/FleetService.java) coordina las seis operaciones y delimita cada escritura atómica mediante el puerto [FleetStore](src/main/java/com/urbanmove/fleet/application/FleetStore.java). El [dominio](src/main/java/com/urbanmove/fleet/domain/Fleet.java) valida identidad, tipo y transiciones. [JdbcFleetStore](src/main/java/com/urbanmove/fleet/infrastructure/JdbcFleetStore.java) aplica la transacción, toma los bloqueos en orden de operación y vehículo y obtiene de PostgreSQL el instante de liberación.
+El controlador usa [FleetOperations](src/main/java/com/urbanmove/fleet/application/FleetOperations.java). [FleetService](src/main/java/com/urbanmove/fleet/application/FleetService.java) coordina las diez operaciones y delimita cada escritura atómica mediante el puerto [FleetStore](src/main/java/com/urbanmove/fleet/application/FleetStore.java). El [dominio](src/main/java/com/urbanmove/fleet/domain/Fleet.java) valida identidad, tipo y transiciones. [JdbcFleetStore](src/main/java/com/urbanmove/fleet/infrastructure/JdbcFleetStore.java) aplica la transacción, toma los bloqueos en orden de operación y vehículo y obtiene de PostgreSQL el instante de liberación.
 
 Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externos desde la raíz con JDK 21 en PowerShell, usar `./mvnw.cmd -B -pl services/fleet "-Dtest=VehicleTest,FleetServiceTest,CatalogQueryTest,FleetArchitectureTest" clean test`. La compilación limpia elimina clases obsoletas de la versión anterior del adaptador. El control negativo de ArchUnit importa expresamente una clase de prueba con una dependencia SQL prohibida. Las reglas ordinarias analizan únicamente clases de producción.
 
@@ -103,9 +151,9 @@ El [plan](../../docs/plan-implementacion.md#piloto-de-flota) prioriza este servi
 | --- | --- | --- |
 | F01 | Alta y consulta individual implementadas | Mantener los cinco contratos originales. Repetir un alta con el mismo UUID y tipo conserva versión, estado y asignación. Cambiar el tipo devuelve 409. Validar 400 y 404 según OpenAPI. |
 | F02 | Catálogo implementado | Buscar por UUID, filtrar por tipo y estado y combinar filtros. Con datos estables, recorrer páginas con orden determinista y desempate por UUID sin duplicar ni perder activos. Un filtro válido sin resultados devuelve una colección vacía. Rechazar límites inválidos. |
-| F03 | Edición y baja lógica pendientes | Editar modelo, fabricante y fecha de compra con versión esperada. Mantener UUID y tipo inmutables. Dos ediciones distintas sobre la misma versión producen una sola escritura. La baja conserva historial, excluye del catálogo disponible e impide nuevas asignaciones y reactivación por alta repetida. |
+| F03 | Edición y baja lógica implementadas | Editar modelo, fabricante y fecha de compra con versión esperada. Mantener UUID y tipo inmutables. Dos ediciones distintas sobre la misma versión producen una sola escritura. La baja conserva historial, excluye del catálogo disponible e impide nuevas asignaciones y reactivación por alta repetida. |
 | F04 | Asignación y liberación implementadas | Con dos solicitantes y un vehículo disponible, solo uno obtiene la asignación y el otro recibe 409. Una clave reutilizada para otro vehículo falla. Tras perder la respuesta y reiniciar, consultar o repetir recupera el resultado. Una liberación antigua nunca afecta a la nueva asignación. |
-| F05 | Inmovilización y reincorporación pendientes | Aplicar las [transiciones de Flota](../../docs/estados.md#transiciones-de-flota). Conservar motivo, referencia de intervención y autor. Probar competición entre asignación, retirada y baja. Solo una operación incompatible puede ganar. Repetir una orden antigua nunca anula otra posterior. |
+| F05 | Inmovilización y reincorporación implementadas en Flota | Aplicar las [transiciones de Flota](../../docs/estados.md#transiciones-de-flota). Conservar motivo, referencia de intervención y autor. Probar competición entre asignación, retirada y baja. Solo una operación incompatible puede ganar. Repetir una orden antigua nunca anula otra posterior. |
 | F06 | Historial y eventos pendientes | Registrar por vehículo operación, instante, actor autorizado, versión y cambio. Persistir cambio, resultado idempotente y evento Outbox en una transacción. Un fallo revierte todo. Un reintento sin cambio no avanza versión ni genera eventos adicionales. Publicar altas, modificaciones, asignaciones, liberaciones, retiradas, reincorporaciones y bajas con esquema versionado. |
 | F07 | Acceso protegido pendiente | Separar permisos de consulta, gestión de inventario, asignación por servicios e intervención técnica. Autenticar y autorizar también las repeticiones. Probar cada permiso concedido y denegado, 401 sin token válido y 403 sin autorización, sin efectos ni exposición de resultados ajenos. |
 | F08 | Contratos y operación pendientes de verificación completa | Actualizar OpenAPI y publicar AsyncAPI con ejemplos válidos e inválidos. Detectar cambios incompatibles en CI. Verificar límites del núcleo, migraciones incrementales desde V1 con asignaciones activas, aislamiento de credenciales, salud, métricas y trazas correlacionadas. Superar los casos locales 1 a 4 de la [batería de fallos](../../docs/pruebas-y-demostracion.md#piloto-de-flota). |

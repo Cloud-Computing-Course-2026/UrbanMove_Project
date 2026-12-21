@@ -1,6 +1,8 @@
 package com.urbanmove.fleet.application;
 
 import com.urbanmove.fleet.domain.Fleet.*;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 public final class FleetService implements FleetOperations {
@@ -17,6 +19,42 @@ public final class FleetService implements FleetOperations {
             Vehicle current = vehicle(vehicleId);
             current.requireType(type);
             return new Result<>(current, created);
+        });
+    }
+
+    @Override
+    public Vehicle changeInventory(InventoryCommand command) {
+        return store.atomic(() -> {
+            store.lockOperation(command.key());
+            var previous = store.replay(command);
+            if (previous.isPresent()) return previous.get();
+
+            Vehicle current = store.lockVehicle(command.vehicleId()).orElseThrow(FleetService::missingVehicle);
+            if (!current.id().equals(command.expectedId()) || current.version() != command.expectedVersion()) {
+                throw new Failure("STALE_VERSION", "Read the current vehicle before editing");
+            }
+            Vehicle result;
+            if (command.change() instanceof Edit edit) {
+                if (edit.purchaseDate() != null && edit.purchaseDate().isAfter(LocalDate.now(ZoneOffset.UTC))) {
+                    throw new Failure("INVALID_CONTENT", "Purchase date cannot be in the future");
+                }
+                result = current.edit(edit);
+            } else if (command.change() instanceof Retirement retirement) {
+                result = current.retire(retirement, store.activity(current.id()));
+            } else if (command.change() instanceof Withdrawal withdrawal) {
+                result = current.withdraw(store.activity(current.id()));
+                if (!store.startWithdrawal(current.id(), withdrawal.workOrderId())) {
+                    throw new Failure("CONFLICT", "Work order was already used");
+                }
+            } else if (command.change() instanceof ReturnToService confirmation) {
+                result = current.returnToService(confirmation, store.activity(current.id()));
+                store.finishWithdrawal(current.id(), confirmation.workOrderId());
+            } else {
+                throw new IllegalArgumentException("Unknown inventory change");
+            }
+            if (!result.equals(current)) store.updateVehicle(result);
+            store.recordChange(command, result);
+            return result;
         });
     }
 
@@ -66,9 +104,9 @@ public final class FleetService implements FleetOperations {
             // A completed operation must never touch a later claim on the same vehicle.
             if (current.released()) return current;
             Vehicle vehicle = store.lockVehicle(current.vehicleId()).orElseThrow(FleetService::missingVehicle);
-            Vehicle available = vehicle.release();
+            Vehicle next = vehicle.release();
             Assignment released = store.markReleased(operationId);
-            store.updateVehicle(available);
+            store.updateVehicle(next);
             return released;
         });
     }

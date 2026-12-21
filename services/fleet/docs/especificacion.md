@@ -1,6 +1,6 @@
 # Flota · Especificación funcional y técnica
 
-**Fase 1 · 16 de diciembre de 2026 · Diseño aceptado y propuestas de detalle.** Esta guía desarrolla los [criterios F01–F11](../README.md#criterios-de-cierre-de-flota) y el [plan del piloto](../../../docs/plan-implementacion.md#piloto-de-flota). El [OpenAPI 1.1.0](../src/main/resources/static/openapi.yaml) sigue siendo el contrato de las seis operaciones implementadas. F02 está implementado. Las demás ampliaciones, permisos, eventos y migraciones siguen pendientes. Para cada incremento se actualizarán primero los contratos ejecutables y las pruebas de compatibilidad.
+**Fase 1 · 16 de diciembre de 2026 · Diseño aceptado y propuestas de detalle.** Esta guía desarrolla los [criterios F01–F11](../README.md#criterios-de-cierre-de-flota) y el [plan del piloto](../../../docs/plan-implementacion.md#piloto-de-flota). El [OpenAPI 1.3.0](../src/main/resources/static/openapi.yaml) sigue siendo el contrato de las diez operaciones implementadas. F02, [F03](../README.md#edición-y-baja-lógica) y [F05](../README.md#inmovilización-y-reincorporación) están implementados en Flota. Siguen pendientes la integración real con taller, los traslados, permisos y publicación de eventos. Para cada incremento se actualizarán primero los contratos ejecutables y las pruebas de compatibilidad.
 
 ## Alcance y autoridad
 
@@ -25,17 +25,17 @@ Conservar las respuestas actuales de alta, consulta, asignación y liberación, 
 | Caso | Operación adicional | Entrada y resultado |
 | --- | --- | --- |
 | F02 implementado | `GET /vehicles` | Filtros opcionales `id`, `vehicleType`, `status`, combinados por intersección. 200 con `items` y `nextCursor` nulo al terminar. |
-| F03 | `PATCH /vehicles/{id}` | Uno o más de `model`, `manufacturer`, `purchaseDate`. 200 con el activo y su ETag. Omitir conserva el valor. |
-| F03 | `PUT /vehicles/{id}/retirement` | `reason` obligatorio. En un activo retirado exigir además `workOrderId` vigente con cierre técnico para baja ya confirmado. 200 con el activo dado de baja. Se conserva la consulta por UUID. |
-| F05 | `PUT /vehicles/{id}/withdrawals/{workOrderId}` | `reason` obligatorio. 200 con retirada efectiva o 202 con `pendingWithdrawal=true` si hay asignación activa. |
-| F05 | `PUT /vehicles/{id}/withdrawals/{workOrderId}/return` | Mantenimiento confirma cierre y aptitud para servicio. 200 con el activo reincorporado. |
+| F03 implementado | `PATCH /vehicles/{id}` | Uno o más de `model`, `manufacturer`, `purchaseDate`. 200 con el activo y su ETag. Omitir conserva el valor. |
+| F03 implementado | `PUT /vehicles/{id}/retirement` | `reason` obligatorio. En un activo retirado exigir además `workOrderId` vigente con cierre técnico para baja ya confirmado. 200 con el activo dado de baja. Se conserva la consulta por UUID. |
+| F05 implementado | `PUT /vehicles/{id}/withdrawals/{workOrderId}` | `reason` obligatorio. 200 con retirada efectiva o 202 con `pendingWithdrawal=true` si hay asignación activa. |
+| F05 implementado | `PUT /vehicles/{id}/withdrawals/{workOrderId}/return` | La petición sin cuerpo confirma cierre y aptitud para servicio. 200 con el activo reincorporado. |
 | F06 | `GET /vehicles/{id}/history` | 200 con cambios por versión ascendente y paginación por cursor. Devuelve instante UTC, operación, versión y transición. Restringir actor y motivo a auditoría. |
 
 **Consulta F02.** El [catálogo](../README.md#catálogo-de-vehículos) busca por UUID exacto. El puerto de aplicación solicita una fila adicional para determinar si existe otra página. JDBC aplica filtros parametrizados, frontera exclusiva y límite en la consulta sobre la clave primaria de activos. El adaptador HTTP codifica el último UUID y una suma de comprobación ligada a los filtros y al orden. El cursor no otorga permisos ni representa una instantánea persistente.
 
 Las bajas están excluidas del catálogo. La consulta administrativa explícita de `RETIRED` requiere F03 y autorización de inventario de F07. Hasta entonces el filtro se rechaza con 400.
 
-**Validación.** En altas existentes se conserva el cuerpo de v1. Para las nuevas operaciones, rechazar campos desconocidos, nulos, texto vacío, cambios de identidad, tipo, versión o estado directo. Propuesta de 120 caracteres como máximo para modelo y fabricante y 500 para motivo. Fecha de compra en formato AAAA-MM-DD, hasta el día actual UTC. Permitir edición de metadatos de activos disponibles o retirados temporalmente. Un cambio sin diferencias responde 200 sin crear otra versión.
+**Validación.** En altas existentes se conserva el cuerpo de v1. Para las nuevas operaciones, rechazar campos desconocidos, nulos, texto vacío, cambios de identidad, tipo, versión o estado directo. Límite de 120 caracteres como máximo para modelo y fabricante y 500 para motivo. Fecha de compra en formato AAAA-MM-DD, hasta el día actual UTC. Permitir edición de metadatos de activos disponibles o retirados temporalmente. Un cambio sin diferencias responde 200 sin crear otra versión.
 
 ### Concurrencia y reintentos
 
@@ -72,7 +72,7 @@ El piloto usa una identidad de prueba con permisos explícitos de asignación y 
 
 ## Persistencia y componentes
 
-El módulo conserva Java 17 y el reactor requiere JDK 21. Las seis operaciones actuales tienen [núcleo y adaptador separados](../README.md#arquitectura-y-pruebas-del-núcleo). El puerto de salida cubre lectura, escritura, bloqueos y ejecución transaccional. Las pruebas de ArchUnit verifican que dominio y aplicación se mantienen independientes de Spring, JDBC y SDK cloud. Introducir puertos adicionales para historial y publicación pendiente al abordar F06.
+El módulo conserva Java 17 y el reactor requiere JDK 21. Las diez operaciones actuales tienen [núcleo y adaptador separados](../README.md#arquitectura-y-pruebas-del-núcleo). El puerto de salida cubre lectura, escritura, bloqueos y ejecución transaccional. Las pruebas de ArchUnit verifican que dominio y aplicación se mantienen independientes de Spring, JDBC y SDK cloud. Introducir puertos adicionales para historial y publicación pendiente al abordar F06.
 
 Ampliar exclusivamente PostgreSQL `urbanmove_fleet` mediante migraciones Flyway posteriores a V1. Los nombres siguientes son lógicos. Conservar UUID, versiones, resultados previos, índice único parcial de asignaciones activas y unicidad de `operation_id`.
 
@@ -80,13 +80,13 @@ Ampliar exclusivamente PostgreSQL `urbanmove_fleet` mediante migraciones Flyway 
 | --- | --- |
 | Activos | Añadir metadatos inicialmente opcionales, baja e intervención pendiente. Indexar consultas por tipo, estado y UUID según planes de ejecución. No inventar fechas de compra para activos previos. |
 | Asignaciones e intervenciones | Vincular titular, referencia externa y orden vigente al vehículo. Una asignación activa y como máximo una retirada pendiente por activo. Mantener las órdenes cerradas para detectar mensajes antiguos. |
-| Operaciones | Revisar el contenido de `fleet_operations` antes de ampliarla. Guardar identidad, clave, huella, resultado y versión. Garantizar unicidad por identidad y clave. Evitar almacenar tokens. |
+| Operaciones | V2 conserva `fleet_operations` y añade `inventory_changes` para F03. V3 registra también retirada y reincorporación y reserva cada UUID técnico en `withdrawal_orders`. La clave primaria combina actor y UUID. Guarda vehículo, acción, versión esperada, cuerpo normalizado, resultado e instante sin tokens. |
 | Historial | Registro inmutable por vehículo y versión. Identificar las filas heredadas con una instantánea inicial, sin simular hechos previos ni publicar altas retrospectivas. |
 | Outbox e Inbox | Identificador estable, versión, destino, intentos, fecha de próximo envío y confirmación. Deduplicación en cada consumidor por origen e identificador junto con el efecto local. |
 
-**Transacción.** Serializar primero la operación, después bloquear el activo y comprobar la versión y la transición. Mantener el bloqueo por operación de F04. Escribir estado, resultado, historial y evento de forma atómica. No llamar al broker ni a otros servicios bajo bloqueo. Un fallo antes del commit debe dejar cero efectos. Para lotes, ordenar los bloqueos por UUID.
+**Transacción.** F03 confirma el activo y el resultado idempotente en una transacción. F06 añadirá historial y Outbox. Serializar primero la operación, después bloquear el activo y comprobar la versión y la transición. Mantener el bloqueo por operación de F04. Escribir estado, resultado, historial y evento de forma atómica. No llamar al broker ni a otros servicios bajo bloqueo. Un fallo antes del commit debe dejar cero efectos. Para lotes, ordenar los bloqueos por UUID.
 
-**Migración.** Ensayar sobre base vacía y copia V1 con asignaciones abiertas y liberadas. Comprobar recuentos, coherencia entre asignación activa y estado y claves repetidas antes de endurecer restricciones. Ante incoherencias, apartar los registros para conciliación. Desplegar primero lectores compatibles con los estados nuevos y retirar escritores antiguos antes de habilitarlos. En particular, el liberador actual siempre escribe `AVAILABLE`. Si hay que volver atrás tras activar las nuevas transiciones, detener escrituras y reconciliar antes de restaurar una versión compatible.
+**Migración.** Ensayar sobre base vacía y copia V1 con asignaciones abiertas y liberadas. Comprobar recuentos, coherencia entre asignación activa y estado y claves repetidas antes de endurecer restricciones. Ante incoherencias, apartar los registros para conciliación. Desplegar primero lectores compatibles con los estados nuevos y retirar escritores antiguos antes de habilitarlos. Las versiones previas a F05 siempre liberan a `AVAILABLE` y son incompatibles con órdenes diferidas. Si hay que volver atrás tras activar las nuevas transiciones, detener escrituras y reconciliar antes de restaurar una versión compatible.
 
 ## Eventos y recuperación
 
@@ -121,7 +121,7 @@ El [registro ADR](../../../docs/adr/README.md) conserva la autoridad y los estad
 | ADR | Aplicación a Flota | Evidencia o decisión pendiente |
 | --- | --- | --- |
 | [ADR-13](../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) y [ADR-16](../../../docs/adr/ADR-16-arquitectura-hexagonal.md) | Diseñar contratos antes del código y aislar reglas de JDBC y Spring desde el primer incremento. | Probar compatibilidad, detección de ruptura y límites de dependencias en CI. |
-| [ADR-14](../../../docs/adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) | Aplicar exclusión, retirada diferida y transferencia de control sin liberar el activo. | Probar transiciones locales en F05 y las carreras distribuidas en F11. |
+| [ADR-14](../../../docs/adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md) | Aplicar exclusión, retirada diferida y transferencia de control sin liberar el activo. | Transiciones locales probadas en F05. Faltan las carreras distribuidas en F11. |
 | 03 y 08 | Contratos síncronos para órdenes, eventos para hechos confirmados, Outbox e Inbox en F06. | Acordar esquema, retención y compensaciones. Dos despliegues de RabbitMQ no acreditan por sí solos dos implementaciones de mensajería. |
 | 04 y 10 | Mínimo privilegio y tokens interoperables en F07. | Validar permisos negativos, migración de titulares y MFA. Ratificar emisores y comprobar la sustitución de proveedor sin cambiar casos de uso. |
 | 05, 07 y 09 | Instrumentación abierta, CI reproducible y aislamiento de fallos desde F08. | Acordar umbrales de alerta y reintento. Inyectar fallos y observar la misma operación en ambos destinos. |

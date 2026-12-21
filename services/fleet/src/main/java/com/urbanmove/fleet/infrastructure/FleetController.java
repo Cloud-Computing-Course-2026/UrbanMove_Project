@@ -37,7 +37,9 @@ public class FleetController {
     }
 
     @GetMapping("/vehicles/{id}")
-    public Vehicle vehicle(@PathVariable("id") UUID id) { return fleet.vehicle(id); }
+    public ResponseEntity<Vehicle> vehicle(@PathVariable("id") UUID id) {
+        return InventoryHttp.response(fleet.vehicle(id));
+    }
 
     @PutMapping("/assignments/{operationId}")
     public ResponseEntity<AssignmentResponse> claim(@PathVariable("operationId") UUID operationId, @Valid @RequestBody ClaimVehicle request) {
