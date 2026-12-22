@@ -49,16 +49,16 @@ Los identificadores F remiten a los [criterios de cierre del servicio](../applic
 
 | Antes de | Acuerdo y evidencia necesarios |
 | --- | --- |
-| F02–F03 | F02 integrado en la PR #43. F03 [verificado localmente](pruebas-y-demostracion.md#verificación-del-inventario-de-flota) con PostgreSQL 17. OpenAPI 1.2.0 conserva las seis operaciones anteriores. F03 integrado en la PR #46 con CI superada. Quedan los controles automáticos de compatibilidad. |
+| F02–F03 | F02 integrado en la PR #43. F03 [verificado localmente](pruebas-y-demostracion.md#verificación-del-inventario-de-flota) con PostgreSQL 17. OpenAPI 1.2.0 conserva las seis operaciones anteriores. F03 integrado en la PR #46 con CI superada. El control de compatibilidad forma parte de F08. |
 | F05–F06 | F05 implementado en [Flota](../applications/services/fleet/README.md#inmovilización-y-reincorporación) según ADR-14 y [verificado localmente](pruebas-y-demostracion.md#verificación-de-la-retirada-de-flota). Validar lectores y retirar los liberadores antiguos antes del despliegue. F06 implementado con [historial, Outbox y contratos v1](../applications/services/fleet/README.md#historial-y-eventos) y [pruebas locales](pruebas-y-demostracion.md#verificación-de-f06). Validar con Mantenimiento y Analítica los consumidores reales, la recuperación y la retención según ADR-13. |
-| F07–F08 | Acordar emisores, permisos, migración de titulares y límites operativos. Preparar casos de denegación, recuperación y regresión en CI. |
+| F07–F08 | F08 parcial. [Control de compatibilidad de Flota](../automations/integration/README.md#compatibilidad-de-flota) implementado con [pruebas locales](pruebas-y-demostracion.md#compatibilidad-de-flota). Pendientes la verificación remota de este control, el aislamiento de credenciales, las métricas, las trazas, las alertas y la automatización de CH-FLT-01 y CH-FLT-02. Acordar emisores, permisos, migración de titulares y límites operativos. Preparar casos de denegación, recuperación y regresión en CI. |
 | F09–F11 | Validar incorporación por lotes, exclusión durante traslados y transferencia de control entre Reservas y Viajes con sus propietarios. |
 
 | Orden y entrega | Trabajo prioritario | Condición para avanzar |
 | --- | --- | --- |
 | 1 · E1 | Persona B coordina la aplicación de los tres ADR con A para los consumidores y C para los eventos. Preparar infraestructura en paralelo. | Decisiones aceptadas. [Regresión y ArchUnit de Flota](pruebas-y-demostracion.md#verificación-de-la-primera-entrega-de-flota) superados en local. Pendientes los contratos específicos, ejemplos, permisos y pruebas de regresión. |
 | 2 · E1/E2 | Conservar el catálogo, inventario y retirada técnica de F02, F03 y F05. Proteger F01 y F04 en cada cambio. Probar primero en Compose con PostgreSQL. | Inventario, concurrencia, bajas y mantenimiento superan F01–F05. |
-| 3 · E2/E4 | Validar F06 en CI. Completar F07–F08 con autorización, observabilidad y recuperación. Ejecutar CI desde el primer incremento. | Núcleo funcional cerrado según F01–F08. |
+| 3 · E2/E4 | Mantener la regresión de F06 en CI. Completar F07–F08 con autorización, observabilidad y recuperación. Ejecutar CI desde el primer incremento. | Núcleo funcional cerrado según F01–F08. |
 | 4 · E2 | Aprovisionar el subconjunto local del ADR-06 con Terraform. Ejecutar la [batería de portabilidad](pruebas-y-demostracion.md#piloto-de-flota) sobre la imagen candidata. | Evidencia Docker reproducible, datos conservados e imagen identificada por digest. |
 | 5 · E5/E7 | Promover ese digest a aws-dev con prerrequisitos de E5. Repetir la batería y restaurar una copia. | Paridad demostrada para el núcleo. Registrar diferencias y resolver fallos antes de reutilizar el patrón. |
 | 6 · E3/E4/E7 | Extender a Estaciones, completar F09–F11 y verificar con los dominios reales. Repetir las pruebas de los incrementos en ambos destinos. | Cierre del dominio completo y evidencia de integración. |
