@@ -1,10 +1,10 @@
 name: Fleet CI
 on:
   pull_request:
-    paths: ['applications/mvnw', 'applications/.mvn/wrapper/**', 'applications/services/fleet/**', 'applications/pom.xml', '.github/workflows/fleet-ci.yml']
+    paths: ['applications/mvnw', 'applications/.mvn/wrapper/**', 'applications/services/fleet/**', 'automations/integration/**', 'applications/pom.xml', '.github/workflows/fleet-ci.yml']
   push:
     branches: [develop, main]
-    paths: ['applications/mvnw', 'applications/.mvn/wrapper/**', 'applications/services/fleet/**', 'applications/pom.xml', '.github/workflows/fleet-ci.yml']
+    paths: ['applications/mvnw', 'applications/.mvn/wrapper/**', 'applications/services/fleet/**', 'automations/integration/**', 'applications/pom.xml', '.github/workflows/fleet-ci.yml']
 permissions:
   contents: read
 concurrency:
@@ -44,6 +44,19 @@ jobs:
       FLEET_TEST_DB_PASSWORD: fleet_test
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r automations/integration/requirements.txt
+      - name: Test Fleet compatibility rules
+        run: python -m unittest discover -s automations/integration/tests -v
+      - name: Compare Fleet contracts with the target revision
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python -m automations.integration --base "$BASE_SHA"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

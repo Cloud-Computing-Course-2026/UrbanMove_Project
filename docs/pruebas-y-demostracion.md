@@ -173,3 +173,9 @@ Ejecutar los siguientes casos de INF-03 e INF-06 en Docker y en AWS. Conservar e
 | Recolocación | Repetir la misma ventana con datos conocidos de Movilidad y otra sin demanda suficiente. | Una propuesta por caso aplicable y ninguna para la ventana sin demanda suficiente. |
 
 En AWS verificar por separado el rechazo de la invocación por el destino y un fallo transitorio de la función tras aceptar la invocación. Comprobar reintentos, alertas y recuperación sin duplicar efectos. La ejecución manual de un handler no demuestra la integración del disparador.
+
+## Compatibilidad de Flota
+
+Para F08, ejecutar los [pasos de integración](../automations/integration/README.md#compatibilidad-de-flota) y después las [pruebas de Flota](../applications/services/fleet/README.md#pruebas-con-postgresql-real). La referencia local inicial es `9880840`, con OpenAPI 1.4.0, AsyncAPI de Flota 1.0.0 y el esquema de vehículo 1.0.0. En CI la referencia se obtiene del evento de GitHub.
+
+La comparación de la versión actual debe terminar con código 0. En una copia temporal se admite añadir `color` opcional a la respuesta `Vehicle`. Eliminar `status` de propiedades y obligatorios debe terminar con código 1 aunque el documento siga siendo OpenAPI válido. Comprobar también que una referencia inexistente genera error. Estas pruebas se añaden a la verificación con PostgreSQL y RabbitMQ. Los escenarios con réplicas y la comparación con AWS se evalúan por separado.

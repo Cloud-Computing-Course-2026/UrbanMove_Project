@@ -35,7 +35,7 @@ class FleetContractTest {
     @Test
     void openApiResolvesInternalReferencesAndDocumentsHistory() throws Exception {
         var api = document("openapi.yaml");
-        assertThat(api.path("paths").findValues("operationId")).hasSize(11).doesNotHaveDuplicates();
+        assertThat(api.path("paths").findValues("operationId")).hasSizeGreaterThanOrEqualTo(11).doesNotHaveDuplicates();
         assertThat(api.path("paths").properties().stream()
                 .anyMatch(entry -> entry.getKey().endsWith("/{id}/history") && entry.getValue().has("get"))).isTrue();
         for (var ref : api.findValuesAsText("$ref")) {
