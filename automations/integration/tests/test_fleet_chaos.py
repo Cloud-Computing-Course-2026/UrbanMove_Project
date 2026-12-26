@@ -9,6 +9,7 @@ class FleetChaos(unittest.TestCase):
     def setUp(self):
         env = self.env = create_autospec(TestEnvironment, instance=True)
         env.healthy.return_value = True
+        env.lag_alert.side_effect = lambda: not env.start_broker.called
         env.register.return_value = '"v0"'
         env.read.return_value = {"model": MODEL, "version": 1}
         env.history.return_value = [{"version": 0, "operation": "VehicleRegistered"},

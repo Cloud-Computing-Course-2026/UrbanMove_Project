@@ -1,0 +1,14 @@
+\getenv users_password USERS_DB_PASSWORD
+\getenv fleet_password FLEET_DB_PASSWORD
+\getenv stations_password STATIONS_DB_PASSWORD
+\getenv reservations_password RESERVATIONS_DB_PASSWORD
+\getenv rentals_password RENTALS_DB_PASSWORD
+\getenv wallet_password WALLET_DB_PASSWORD
+\getenv pricing_password PRICING_DB_PASSWORD
+\getenv maintenance_password MAINTENANCE_DB_PASSWORD
+\getenv geolocation_password GEOLOCATION_DB_PASSWORD
+\getenv notifications_password NOTIFICATIONS_DB_PASSWORD
+\getenv analytics_password ANALYTICS_DB_PASSWORD
+\getenv administration_password ADMINISTRATION_DB_PASSWORD
+\getenv history_password HISTORY_DB_PASSWORD
+\i /opt/urbanmove/init.sql

@@ -82,6 +82,13 @@ class FleetSecurityTest {
     }
 
     @Test
+    void readinessIncludesDatabaseAndSecretsStayOutsidePublicMetrics() throws Exception {
+        mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+        mvc.perform(get("/actuator/metrics")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void contractDocumentsProtectedEndpoints() throws Exception {
         mvc.perform(get("/openapi-v2.json")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.version").value("2.0.0"))

@@ -32,7 +32,10 @@ public class JdbcFleetStore implements FleetStore {
 
     private final ObjectMapper json;
 
-    public JdbcFleetStore(JdbcTemplate jdbc, ObjectMapper json) {
+    private final io.micrometer.core.instrument.MeterRegistry meters;
+
+    public JdbcFleetStore(JdbcTemplate jdbc, ObjectMapper json, io.micrometer.core.instrument.MeterRegistry meters) {
+        this.meters = meters;
         this.json = json;
         this.jdbc = jdbc;
     }
@@ -40,7 +43,7 @@ public class JdbcFleetStore implements FleetStore {
     @Override
     @Transactional
     public <T> T atomic(Supplier<T> work) {
-        return work.get();
+        return meters.timer("fleet.transaction").record(work);
     }
 
     @Override
@@ -75,10 +78,12 @@ public class JdbcFleetStore implements FleetStore {
                 .put("status", v.status()).put("pendingWithdrawal", v.pendingWithdrawal())
                 .put("operationId", change.operationId().toString());
         if (change.workOrderId() != null) data.put("workOrderId", change.workOrderId().toString());
+        UUID requestId = FleetTrace.currentOr(eventId);
         jdbc.update("""
-                INSERT INTO fleet_outbox(event_id, vehicle_id, version, routing_key, payload)
-                VALUES (?, ?, ?, ?, CAST(? AS jsonb))
-                """, eventId, v.id(), v.version(), type, encode(event));
+                INSERT INTO fleet_outbox(event_id, vehicle_id, version, routing_key, payload, request_id)
+                VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?)
+                """, eventId, v.id(), v.version(), type, encode(event), requestId);
+        FleetTrace.enqueued(requestId, eventId);
     }
 
     @Override
@@ -124,7 +129,8 @@ public class JdbcFleetStore implements FleetStore {
 
     @Override
     public Optional<Vehicle> lockVehicle(UUID id) {
-        return jdbc.query("SELECT * FROM assets WHERE id = ? FOR UPDATE", VEHICLE, id).stream().findFirst();
+        return meters.timer("fleet.lock", "kind", "vehicle").record(() ->
+                jdbc.query("SELECT * FROM assets WHERE id = ? FOR UPDATE", VEHICLE, id).stream().findFirst());
     }
 
     @Override
@@ -238,12 +244,12 @@ public class JdbcFleetStore implements FleetStore {
     public void lockOperation(UUID operationId) {
         // Same operation, including conflicting payloads, serializes across all service replicas.
         // Hash collisions only serialize unrelated requests; they cannot change their identity.
-        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
+        meters.timer("fleet.lock", "kind", "operation").record(() -> jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
             try (var statement = connection.prepareStatement("SELECT pg_advisory_xact_lock(?)")) {
                 statement.setLong(1, operationId.getMostSignificantBits() ^ operationId.getLeastSignificantBits());
                 statement.execute();
             }
             return null;
-        });
+        }));
     }
 }

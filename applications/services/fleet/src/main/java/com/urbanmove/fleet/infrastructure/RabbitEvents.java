@@ -22,11 +22,14 @@ import org.springframework.scheduling.annotation.Scheduled;
 public class RabbitEvents {
     private static final Logger LOG = LoggerFactory.getLogger(RabbitEvents.class);
     private final EventRelay relay;
+    private final io.micrometer.core.instrument.Counter failures;
     private final String exchange;
 
     public RabbitEvents(Outbox outbox, RabbitTemplate rabbit,
+                        io.micrometer.core.instrument.MeterRegistry meters,
                         @Value("${fleet.events.exchange:fleet.events}") String exchange) {
         this.exchange = exchange;
+        failures = meters.counter("fleet.outbox.failures");
         this.relay = new EventRelay(outbox, new Sender(rabbit, exchange));
     }
 
@@ -51,6 +54,7 @@ public class RabbitEvents {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } catch (Exception failure) {
+            failures.increment();
             LOG.warn("Fleet outbox delivery deferred ({})", failure.getClass().getSimpleName());
         }
     }
@@ -59,6 +63,7 @@ public class RabbitEvents {
         @Override
         public void publish(Outbox.Delivery delivery) throws Exception {
             Message message = MessageBuilder.withBody(delivery.payload().getBytes(StandardCharsets.UTF_8))
+                    .setCorrelationId(delivery.requestId().toString())
                     .setMessageId(delivery.id().toString()).setContentType("application/cloudevents+json")
                     .setDeliveryMode(MessageDeliveryMode.PERSISTENT).build();
             // The confirm identifier is per attempt. The public message id never changes.
@@ -67,6 +72,8 @@ public class RabbitEvents {
             if (!confirmation.getFuture().get(5, TimeUnit.SECONDS).isAck() || confirmation.getReturned() != null) {
                 throw new IllegalStateException("Event not confirmed or unroutable");
             }
+            LOG.info("fleet.confirmed requestId={} eventId={} attempt={}",
+                    delivery.requestId(), delivery.id(), delivery.attempts());
         }
     }
 }

@@ -131,6 +131,29 @@ class FleetRabbitTest {
     }
 
     @Test
+    void requestCorrelationSurvivesPersistenceBrokerAndPilotConsumption() throws Exception {
+        bind();
+        UUID vehicle = UUID.randomUUID();
+        var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/v1/fleet/vehicles/" + vehicle).contentType("application/json")
+                .content("{\"vehicleType\":\"BICYCLE\"}")).andReturn().getResponse();
+        assertThat(result.getStatus()).isEqualTo(201);
+        var trace = UUID.fromString(result.getHeader("X-Correlation-Id"));
+        assertThat(db.queryForObject("SELECT request_id FROM fleet_outbox", UUID.class)).isEqualTo(trace);
+        assertThat(relay.sendNext()).isTrue();
+        var consumer = new PilotConsumer(db, tx, this::snapshot);
+        rabbit.execute(channel -> {
+            var delivery = channel.basicGet(name, false);
+            assertThat(delivery.getProps().getCorrelationId()).isEqualTo(trace.toString());
+            assertThat(consumer.accept(json.readTree(delivery.getBody()))).isTrue();
+            assertThat(db.queryForObject("SELECT id FROM pilot_inbox", UUID.class).toString())
+                    .isEqualTo(delivery.getProps().getMessageId());
+            channel.basicAck(delivery.getEnvelope().getDeliveryTag(), false);
+            return null;
+        });
+    }
+
+    @Test
     void versionGapUsesOwnerSnapshotAndOlderEventsCannotOverwriteIt() throws Exception {
         bind();
         UUID id = UUID.randomUUID(), op = UUID.randomUUID();

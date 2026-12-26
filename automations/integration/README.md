@@ -29,6 +29,10 @@ La salida indica el SHA y, ante una ruptura estructural, la ruta afectada. Las r
 
 Los [ensayos](tests/test_fleet_contracts.py) modifican copias en memoria. Una eliminación deliberada de `Vehicle.status` debe producir un diagnóstico de incompatibilidad y añadir `Vehicle.color` opcional debe aceptarse. El trabajo `verify` falla si se incumple cualquiera de esas expectativas. La obligatoriedad de este trabajo para fusionar depende de la protección de la rama.
 
+## Entorno de caos
+
+Los dos escenarios usan la API v2 con tokens sintéticos de administrador y Reservas firmados con una clave aleatoria de la ejecución. El SQL de arranque del proyecto crea los roles de PostgreSQL con contraseñas temporales distintas. No se monta el volumen del entorno habitual. Solo el Compose de pruebas habilita métricas HTTP en un puerto dinámico de la interfaz local. Los identificadores de correlación HTTP y AMQP deben coincidir.
+
 ## CH-FLT-01
 
 **Hipótesis.** Durante un corte de RabbitMQ, Flota debe confirmar una edición en PostgreSQL y dejar pendiente el evento. Al volver el broker, el publicador debe entregarlo conservando su identificador sin repetir la petición.
@@ -41,6 +45,18 @@ python -m automations.integration CH-FLT-01 --remove-test-volumes
 
 El [adaptador de Compose](adapters/outbound/fleet_chaos.py) crea un proyecto `ch-flt-01-<id>` nuevo con [Flota, PostgreSQL 17 y RabbitMQ 4](adapters/outbound/fleet-chaos.compose.yaml). Genera credenciales temporales por ejecución. Los puertos HTTP usan direcciones locales dinámicas. PostgreSQL usa memoria temporal. El volumen privado del broker se conserva durante el corte. Al salir, incluso tras un fallo de verificación, se solicita retirar los contenedores, la red y la imagen local del proyecto de prueba. Con `--remove-test-volumes` se retira también su volumen al terminar. Sin esa opción se conserva el volumen. El nombre del proyecto se imprime al inicio para poder identificarlo si se interrumpe Docker.
 
-El [caso de uso](application/fleet_chaos.py) muestra cinco fases. El éxito termina con `CH-FLT-01 OK` y código 0. Un error o un tiempo de espera agotado devuelve un código distinto de cero. Cada espera de salud o entrega tiene un límite de 90 segundos más la duración de la comprobación en curso.
+El [caso de uso](application/fleet_chaos.py) muestra cinco fases. El ensayo exige que la alarma de retraso se active durante el corte y se desactive tras la entrega. Contrasta también la correlación HTTP y AMQP. El éxito termina con `CH-FLT-01 OK` y código 0. Un error o un tiempo de espera agotado devuelve un código distinto de cero. Cada espera de salud o entrega tiene un límite de 90 segundos más la duración de la comprobación en curso.
 
 [Workflow de caos](../../.github/workflows/fleet-chaos.yml) para ejecución manual o PR a `main`. Los controles rápidos pueden ejecutarse sin Docker con `python -m unittest discover -s automations/integration/tests -p "test_fleet_chaos.py"` y `python -m unittest discover -s automations/integration/tests -p "test_architecture.py"`. Fleet CI incluye estas pruebas en el descubrimiento habitual. Consultar [criterios y resultados](../../docs/pruebas-y-demostracion.md#ch-flt-01).
+
+## CH-FLT-02
+
+Desde la raíz, con los mismos requisitos de CH-FLT-01, ejecutar:
+
+```sh
+python -m automations.integration CH-FLT-02 --remove-test-volumes
+```
+
+El [caso de uso](application/replica.py) solicita dos instancias del mismo servicio y dirige las peticiones a sus puertos locales. La prueba comprueba primero las credenciales de Reservas contra su base y exige el rechazo de la conexión a Flota. Envía dos asignaciones de forma concurrente y localiza el contenedor ganador dentro del proyecto temporal. Interrumpe ese proceso con `docker kill` y lo reincorpora mediante `docker start`. Las comprobaciones posteriores a la caída usan exclusivamente la asignación persistida y la clave del cliente.
+
+El resultado correcto termina en `CH-FLT-02 OK`. La prueba descarta el contenido de la respuesta inicial después de identificar la réplica con el 201. No corta el tráfico en la red. El balanceador gestionado y la restauración de PostgreSQL desde copia pertenecen a la prueba de portabilidad. El workflow de caos ejecuta ambos escenarios por separado. Los dobles de prueba cubren también el caso de dos ganadores y el de pérdida de la asignación.

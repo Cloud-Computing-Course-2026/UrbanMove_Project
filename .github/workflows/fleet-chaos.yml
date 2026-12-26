@@ -6,7 +6,11 @@ on:
 permissions:
   contents: read
 jobs:
-  CH-FLT-01:
+  recovery:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [CH-FLT-01, CH-FLT-02]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -16,4 +20,4 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m automations.integration CH-FLT-01 --remove-test-volumes
+      - run: python -m automations.integration ${{ matrix.scenario }} --remove-test-volumes
