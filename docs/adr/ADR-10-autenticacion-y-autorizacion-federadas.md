@@ -25,6 +25,12 @@ Los identificadores internos de usuario no dependerán directamente del identifi
 | Microsoft Entra ID | Alternativa |
 | Auth0 | Alternativa |
 
+### Fase provisional
+
+Este ADR sigue propuesto. Mientras no se adopte un proveedor, Identidad emite JWT propios firmados con HS256, según el [contrato del token](../../applications/services/users/docs/contrato-token.md). La ampliación con emisor, audiencia y permisos está pendiente de implementar. Los servicios obtendrán el suyo con *client credentials* de OAuth 2.0, un flujo que también ofrecen Keycloak y Cognito, para facilitar el cambio posterior.
+
+Quedan para después Keycloak y Cognito, RS256 con clave pública y MFA para administradores. Con HS256, cada servicio que verifica tokens conoce la clave con la que se firman.
+
 ### Justificación
 
 Permite cambiar de proveedor de identidad manteniendo perfiles, roles y datos de negocio.

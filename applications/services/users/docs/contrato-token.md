@@ -1,0 +1,129 @@
+# Contrato del token de Identidad
+
+**Versión 1.0.0 · 26 de diciembre de 2026.** Contrato previo a la implementación, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad todavía no emite `iss`, `aud`, `subject_type` ni `scope`, ni ofrece `POST /auth/token`. El trabajo se sigue en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
+
+Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son JWT firmados con HS256 y la clave `JWT_SECRET`.
+
+## Contenido
+
+| Claim | Token de persona | Token de servicio |
+| --- | --- | --- |
+| `iss` | Emisor del entorno, configurado con `JWT_ISSUER`: `urbanmove-local` o `urbanmove-aws` | Igual |
+| `aud` | `["users", "history", "fleet"]` | `["fleet"]` |
+| `sub` | UUID del usuario | Id del cliente: `reservations` o `rentals` |
+| `subject_type` | `user` | `service` |
+| `scope` | Permisos según el rol, separados por espacios | Permisos del servicio, separados por espacios |
+| `email`, `role` | Presentes. `role` es `USER`, `MAINTENANCE` o `ADMIN` | Ausentes |
+| `iat`, `exp` | Segundos Unix. `exp` = `iat` + 900 (15 minutos) | Igual. No hay refresh token |
+
+- `aud` es siempre una lista, aunque tenga un solo valor. Usa los nombres de dominio del [ADR-01](../../../../docs/adr/ADR-01-microservicios-y-contenerizacion-portable.md): `users` cubre Identidad y Perfiles, que son un solo servicio.
+- Cada servicio nuevo que reciba tokens de personas (Reservas, Viajes, Monedero…) tendrá que añadirse a `aud` antes de validarlos. Identidad mantendrá esa lista en un único punto de su código, así que será un cambio pequeño y compatible. Los tokens emitidos antes del cambio no llevarán el valor nuevo hasta que se renueven.
+- El orden de los permisos dentro de `scope` no significa nada.
+- Un servicio debe ignorar los claims y permisos que no conozca. Añadirlos es un cambio compatible.
+
+## Permisos
+
+Los nombres son los de la [especificación de Flota](../../fleet/docs/especificacion.md#permisos-propuestos).
+
+| Quién | `scope` |
+| --- | --- |
+| USER | `fleet.read` |
+| MAINTENANCE | `fleet.read fleet.maintenance` |
+| ADMIN | `fleet.read fleet.inventory fleet.audit` |
+| Reservas (`reservations`) | `fleet.assign fleet.release` |
+| Viajes (`rentals`) | `fleet.release` |
+
+`fleet.assign` y `fleet.release` nunca se conceden a personas. `fleet.purchase` y `fleet.relocate` no se conceden a nadie hasta que existan las operaciones de F09 y F10.
+
+## Validación
+
+En cada petición, incluidas las repetidas:
+
+1. **401** si falta el token o falla la firma (admitir solo HS256), `exp`, `iss`, `aud` (debe contener el nombre del propio servicio) o `subject_type`.
+2. **403** si el token es válido pero `scope` no incluye el permiso de la operación.
+
+Para saber si llama una persona o un servicio, usar `subject_type`, no el formato de `sub`.
+
+## Ejemplos
+
+Contenido de los tokens ya decodificado. No se versionan tokens firmados.
+
+Técnico de mantenimiento:
+
+```json
+{
+  "iss": "urbanmove-local",
+  "aud": ["users", "history", "fleet"],
+  "sub": "3f1c0c1e-8a52-4a57-9d0e-5b1f6c2d7e10",
+  "subject_type": "user",
+  "email": "tecnico@example.com",
+  "role": "MAINTENANCE",
+  "scope": "fleet.read fleet.maintenance",
+  "iat": 1798293600,
+  "exp": 1798294500
+}
+```
+
+Servicio de Reservas:
+
+```json
+{
+  "iss": "urbanmove-local",
+  "aud": ["fleet"],
+  "sub": "reservations",
+  "subject_type": "service",
+  "scope": "fleet.assign fleet.release",
+  "iat": 1798293600,
+  "exp": 1798294500
+}
+```
+
+Casos que se deben rechazar, vistos desde un Flota local:
+
+| Caso | Respuesta |
+| --- | --- |
+| `iss` = `urbanmove-aws`, o sin `iss` | 401 |
+| `aud` = `["users", "history"]`, o sin `aud` | 401 |
+| `exp` ya pasado, o firma hecha con otra clave | 401 |
+| Sin `subject_type`, o con un valor distinto de `user` y `service` | 401 |
+| Token de USER al asignar un vehículo (`fleet.assign`) | 403 |
+| Token de Viajes al asignar un vehículo (`fleet.assign`) | 403 |
+
+Mientras Identidad no emita estos claims, un servicio puede probar su validación firmando tokens en sus tests con una clave exclusiva de pruebas.
+
+## Cómo obtiene su token un servicio
+
+Reservas y Viajes usan el flujo *client credentials* de OAuth 2.0, cada uno con su propio id y secreto, que llegan por variable de entorno:
+
+```http
+POST /auth/token
+Authorization: Basic base64(id:secreto)
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials
+```
+
+```json
+{
+  "access_token": "<JWT>",
+  "token_type": "Bearer",
+  "expires_in": 900,
+  "scope": "fleet.assign fleet.release"
+}
+```
+
+| Respuesta | Cuándo |
+| --- | --- |
+| 200 | Credenciales correctas. Lleva `Cache-Control: no-store` |
+| 400 | Falta `grant_type` o no es `client_credentials` |
+| 401 | Credenciales ausentes o incorrectas, con `WWW-Authenticate: Basic`. El mensaje no indica si falla el id o el secreto |
+
+El servicio reutiliza el token hasta poco antes de que caduque y entonces pide otro. No necesita conocer `JWT_SECRET`.
+
+Un token de servicio no vale como token de una persona: Usuarios e Historial no están en su `aud`, su `subject_type` es `service` y no lleva `email` ni `role`.
+
+## Límites conocidos
+
+- Con HS256, quien puede verificar un token también puede firmarlo. `JWT_SECRET` solo debe llegar a los servicios que validan tokens y tiene que ser distinto en cada entorno. RS256 lo resolvería y queda como trabajo futuro.
+- Un token no se puede revocar. Un cambio de rol tarda como máximo 15 minutos en notarse.
+- El [ADR-10](../../../../docs/adr/ADR-10-autenticacion-y-autorizacion-federadas.md#fase-provisional) sitúa este contrato como fase provisional antes de Keycloak o Cognito.
