@@ -10,4 +10,6 @@ Los contratos actuales se mantienen junto al servicio propietario.
 | Historial | [OpenAPI](../../../applications/services/history/src/main/resources/static/openapi.yaml) |
 | Reservas | [Controlador esqueleto](../../../applications/services/reservations/src/main/java/com/urbanmove/reservations/infrastructure/controller/ReservationController.java), con respuestas 501 |
 
+El [contrato del token](../../../applications/services/users/docs/contrato-token.md) define los claims y permisos que emite Identidad y cómo los valida cada servicio. Su implementación está pendiente.
+
 [ADR-13](../../adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) exige definir el contrato antes de implementar y comprobar su compatibilidad en CI. Este índice enlaza las fuentes vigentes. Los controles automáticos completos siguen pendientes.
