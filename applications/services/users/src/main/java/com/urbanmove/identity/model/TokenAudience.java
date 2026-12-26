@@ -7,7 +7,9 @@ import java.util.List;
  * un servicio nuevo que reciba tokens de personas se añade a FOR_PEOPLE y al contrato del token.
  */
 public final class TokenAudience {
-    public static final List<String> FOR_PEOPLE = List.of("users", "history", "fleet");
+    /** Nombre de este servicio, Usuarios: Identidad y Perfiles. */
+    public static final String USERS = "users";
+    public static final List<String> FOR_PEOPLE = List.of(USERS, "history", "fleet");
     public static final List<String> FOR_SERVICES = List.of("fleet");
 
     private TokenAudience() {

@@ -74,7 +74,7 @@ Las reglas y casos de uso deben ser independientes de Spring. En [Flota](../appl
 | --- | --- |
 | Reservas | Controlador esqueleto con respuestas 501. El SQL define tablas e índices parciales. Lógica de bloqueo y publicación pendientes. |
 | Flota | API de alta, consulta individual, [catálogo paginado con filtros](../applications/services/fleet/README.md#catálogo-de-vehículos), [edición y baja lógica](../applications/services/fleet/README.md#edición-y-baja-lógica), [inmovilización y reincorporación](../applications/services/fleet/README.md#inmovilización-y-reincorporación), asignación exclusiva y liberación idempotente en PostgreSQL. Recuperación por identificador persistente, [historial por vehículo y Outbox con RabbitMQ](../applications/services/fleet/README.md#historial-y-eventos). Integración real con Reservas y Viajes pendiente. |
-| Identidad | Persistencia JDBC/Flyway, JWT propios, sesiones y outbox. La federación OIDC del ADR-10 requiere integración y migración. |
+| Identidad | Persistencia JDBC/Flyway, [JWT propios con emisor, audiencia y permisos](../applications/services/users/docs/contrato-token.md), tokens de servicio, sesiones y outbox. La federación OIDC del ADR-10 requiere integración y migración. |
 | Viajes | Demo Java 21 con Maven Wrapper, H2/PostgreSQL, gateway demo y outbox RabbitMQ. Organización del ADR-21. Integración remota pendiente. |
 | Estaciones | Arranque, salud y esquema PostgreSQL. [Contrato del piloto](../applications/services/stations/README.md#piloto-propuesto) pendiente. |
 | Historial | Consumidor idempotente de UserRegistered y [API del historial propio](../applications/services/history/README.md). Reservas, viajes e historial de vehículo pendientes. |

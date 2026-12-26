@@ -118,6 +118,13 @@ jobs:
           done
           jq -e '.totalItems == 1 and .items[0].activityType == "ACCOUNT_CREATED"' <<< "$history"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8111/history/me)" = 401
+      - name: El token de Reservas no vale como token de una persona
+        run: |
+          secret=$(grep '^RESERVATIONS_CLIENT_SECRET=' .env | cut -d= -f2)
+          token=$(curl -fsS -u "reservations:$secret" -d grant_type=client_credentials http://localhost:8100/auth/token | jq -r .access_token)
+          for url in http://localhost:8111/history/me http://localhost:8100/profiles/me; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url")" = 401
+          done
       - name: Registros si algo falla
         if: failure()
         run: docker compose --profile domains logs --tail 100 postgres rabbitmq identity-service history-service
