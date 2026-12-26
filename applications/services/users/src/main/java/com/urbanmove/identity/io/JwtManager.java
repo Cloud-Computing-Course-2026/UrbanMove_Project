@@ -2,9 +2,13 @@ package com.urbanmove.identity.io;
 
 import com.urbanmove.identity.model.AuthenticatedUser;
 import com.urbanmove.identity.model.Role;
+import com.urbanmove.identity.model.Scope;
+import com.urbanmove.identity.model.ServiceClient;
+import com.urbanmove.identity.model.TokenAudience;
 import com.urbanmove.identity.model.UserCredential;
 import com.urbanmove.identity.tasks.ports.AccessTokens;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,23 +19,27 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 
-/** Adaptador del puerto AccessTokens: firma y verifica JWT HS256 con jjwt. */
+/** Adaptador del puerto AccessTokens: firma y verifica JWT HS256 con jjwt. Claims en docs/contrato-token.md. */
 @Component
 public class JwtManager implements AccessTokens {
     /** HS256 exige una clave de al menos 256 bits (32 bytes). */
     static final int MIN_SECRET_BYTES = 32;
 
     private final SecretKey key;
+    private final String issuer;
     private final Duration accessTokenTtl;
     private final Clock clock;
 
     /**
-     * El secreto llega de la variable de entorno JWT_SECRET (ver application.properties).
-     * Si falta o es corto, el servicio no arranca: es preferible fallar al inicio que firmar tokens con una clave débil.
+     * El secreto y el emisor llegan de JWT_SECRET y JWT_ISSUER (ver application.properties).
+     * Si falta alguno, el servicio no arranca: es preferible fallar al inicio que firmar tokens con una clave débil
+     * o sin decir de qué entorno son.
      */
     public JwtManager(@Value("${urbanmove.jwt.secret:}") String secret,
+                      @Value("${urbanmove.jwt.issuer:}") String issuer,
                       @Value("${identity.tokens.access-ttl:PT15M}") Duration accessTokenTtl,
                       Clock clock) {
         byte[] secretBytes = secret.getBytes(StandardCharsets.UTF_8);
@@ -39,7 +47,11 @@ public class JwtManager implements AccessTokens {
             throw new IllegalStateException(
                     "JWT_SECRET no definido o demasiado corto: se necesitan al menos " + MIN_SECRET_BYTES + " bytes");
         }
+        if (issuer.isBlank()) {
+            throw new IllegalStateException("JWT_ISSUER no definido: indica el entorno, p. ej. urbanmove-local");
+        }
         this.key = Keys.hmacShaKeyFor(secretBytes);
+        this.issuer = issuer;
         this.accessTokenTtl = accessTokenTtl;
         this.clock = clock;
     }
@@ -52,15 +64,30 @@ public class JwtManager implements AccessTokens {
 
     @Override
     public String generateToken(UserCredential user) {
-        Instant now = clock.instant();
-        return Jwts.builder()
-                .subject(user.getId().toString())          // sub = userId (UUID): identificador estable
+        // sub = userId (UUID): identificador estable
+        return token(user.getId().toString(), "user", TokenAudience.FOR_PEOPLE, user.getRole().scopes())
                 .claim("email", user.getEmail())
                 .claim("role", user.getRole().name())
+                .compact();
+    }
+
+    @Override
+    public String generateServiceToken(ServiceClient client) {
+        return token(client.clientId(), "service", TokenAudience.FOR_SERVICES, client.account().scopes()).compact();
+    }
+
+    /** Lo común a los dos tipos de token: emisor, audiencia, sujeto, permisos, caducidad y firma. */
+    private JwtBuilder token(String subject, String subjectType, List<String> audience, List<Scope> scopes) {
+        Instant now = clock.instant();
+        return Jwts.builder()
+                .issuer(issuer)
+                .audience().add(audience).and()
+                .subject(subject)
+                .claim("subject_type", subjectType)
+                .claim("scope", Scope.format(scopes))
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
-                .signWith(key)
-                .compact();
+                .signWith(key);
     }
 
     /**

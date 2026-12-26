@@ -1,0 +1,25 @@
+package com.urbanmove.identity.model;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+/** Permisos que concede Identidad, con los nombres de la especificación de Flota (docs/contrato-token.md). */
+public enum Scope {
+    FLEET_READ("fleet.read"),
+    FLEET_INVENTORY("fleet.inventory"),
+    FLEET_ASSIGN("fleet.assign"),
+    FLEET_RELEASE("fleet.release"),
+    FLEET_MAINTENANCE("fleet.maintenance"),
+    FLEET_AUDIT("fleet.audit");
+
+    private final String value;
+
+    Scope(String value) {
+        this.value = value;
+    }
+
+    /** Formato del claim scope: permisos separados por espacios. */
+    public static String format(List<Scope> scopes) {
+        return scopes.stream().map(scope -> scope.value).collect(Collectors.joining(" "));
+    }
+}
