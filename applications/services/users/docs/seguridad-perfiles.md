@@ -4,10 +4,11 @@
 ## Contexto
 Perfiles necesita saber qué usuario llama para aplicar la regla "propietario o ADMIN". El enunciado dice que
 Perfiles "no debe emitir tokens ni controlar sesiones" (enunciado, p. 4): eso sigue siendo de Identidad.
-Identidad emite access tokens JWT HS256 de 15 min con `sub` = userId, `email` y `role`.
+Identidad emite access tokens JWT HS256 de 15 min, con los claims del [contrato del token](contrato-token.md).
 
 ## Implementación del componente
-1. **Cada servicio verifica el JWT en local** con el `JWT_SECRET` compartido (`JwtVerifier`): firma, caducidad,
+1. **Cada servicio verifica el JWT en local** con el `JWT_SECRET` compartido (`JwtVerifier`): firma (solo HS256), caducidad,
+   emisor (`iss`), que `aud` incluya `users`, que sea de una persona (`subject_type`),
    `sub` como UUID y rol conocido. Perfiles solo verifica; nunca firma.
 2. **En local no hay API Gateway; en AWS iría delante, pero sin sustituir esta verificación.** En clase hemos visto
    REST APIs delante de Lambdas (P10, p. 11, con `Authorization` en `NONE`) y APIs HTTP como proxy
@@ -51,6 +52,7 @@ Identidad emite access tokens JWT HS256 de 15 min con `sub` = userId, `email` y 
 - (+) Un fallo de Identidad no tumba Perfiles.
 - (−) El secreto se comparte entre servicios: si se filtra, se pueden fabricar tokens. Por eso solo llega por
   variable de entorno, nunca al repositorio, y en AWS se cifraría con KMS.
+- (+) Un token de otro entorno, de otro servicio o emitido para Reservas o Viajes se rechaza con 401.
 - (−) Un token robado vale hasta que caduca; por eso el access token dura solo 15 min (logout y rotación de
   refresh tokens en Identidad).
 

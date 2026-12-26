@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,7 +22,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 /** Contrato del token (docs/contrato-token.md). Los valores se escriben a mano para detectar cualquier cambio. */
 class TokenClaimsTest {
     private static final String SECRET = "test-only-jwt-secret-not-for-real-use-0123456789";
-    private static final Instant NOW = Instant.parse("2026-12-26T14:00:00Z");
+    private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
     @Test
     void personTokenCarriesTheWholeContract() throws Exception {
@@ -30,8 +32,8 @@ class TokenClaimsTest {
         JsonNode expected = new ObjectMapper().readTree("""
                 {"iss": "urbanmove-test", "aud": ["users", "history", "fleet"], "sub": "%s", "subject_type": "user",
                  "email": "tecnico@test.local", "role": "MAINTENANCE", "scope": "fleet.read fleet.maintenance",
-                 "iat": 1798293600, "exp": 1798294500}
-                """.formatted(user.getId()));
+                 "iat": %d, "exp": %d}
+                """.formatted(user.getId(), NOW.getEpochSecond(), NOW.getEpochSecond() + 900));
 
         assertThat(payload(manager("urbanmove-test").generateToken(user))).isEqualTo(expected);
     }
@@ -58,6 +60,19 @@ class TokenClaimsTest {
         assertThat(payload(manager("urbanmove-aws").generateToken(user)).get("iss").asText()).isEqualTo("urbanmove-aws");
     }
 
+    /** Con 64 bytes o más, jjwt elegiría HS512 si no se fija el algoritmo; el contrato dice HS256. */
+    @Test
+    void signsWithHs256WhateverTheSecretLength() throws Exception {
+        UserCredential user = UserCredential.newUser("clave@test.local", "hash", Role.USER);
+        JwtManager longKeyManager = new JwtManager("test-only-".repeat(7), "urbanmove-test", Duration.ofMinutes(15), CLOCK);
+
+        String token = longKeyManager.generateToken(user);
+
+        JsonNode header = new ObjectMapper().readTree(Base64.getUrlDecoder().decode(token.split("\\.")[0]));
+        assertThat(header.get("alg").asText()).isEqualTo("HS256");
+        assertThat(longKeyManager.validate(token).userId()).isEqualTo(user.getId());
+    }
+
     @Test
     void refusesToStartWithoutIssuer() {
         assertThatThrownBy(() -> manager(" "))
@@ -70,7 +85,7 @@ class TokenClaimsTest {
     }
 
     private static JwtManager manager(String issuer) {
-        return new JwtManager(SECRET, issuer, Duration.ofMinutes(15), Clock.fixed(NOW, ZoneOffset.UTC));
+        return new JwtManager(SECRET, issuer, Duration.ofMinutes(15), CLOCK);
     }
 
     private static JsonNode payload(String token) throws Exception {

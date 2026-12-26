@@ -87,17 +87,21 @@ public class JwtManager implements AccessTokens {
                 .claim("scope", Scope.format(scopes))
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
-                .signWith(key);
+                .signWith(key, Jwts.SIG.HS256); // sin indicarlo, jjwt usa HS512 si la clave tiene 64 bytes o más
     }
 
     /**
-     * Comprueba firma y expiración; lanza una excepción si el token no es válido
+     * Comprueba firma, expiración, emisor, audiencia y que sea de una persona; si no, lanza una excepción
      * (también si el sub no es un UUID, p. ej. tokens antiguos que llevaban el email en sub).
      */
     @Override
     public AuthenticatedUser validate(String token) {
         Claims claims = Jwts.parser()
+                .sig().clear().add(Jwts.SIG.HS256).and() // solo HS256: no se acepta el algoritmo que diga el token
                 .verifyWith(key)
+                .requireIssuer(issuer)
+                .requireAudience(TokenAudience.USERS)
+                .require("subject_type", "user")
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: UrbanMove History
-  version: 1.0.0
+  version: 1.0.1
   description: |
     Historial de actividad (ADR-22). API de solo lectura: el historial se construye con eventos.
     Los errores son application/problem+json.
@@ -59,7 +59,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access token emitido por Identidad
+      description: Access token de una persona emitido por Identidad, con history en aud
   schemas:
     UserHistoryPage:
       type: object

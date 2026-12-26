@@ -1,6 +1,6 @@
 # Contrato del token de Identidad
 
-**Versión 1.0.0 · 26 de diciembre de 2026.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad ya emite estos tokens y ofrece `POST /auth/token`. Falta que Usuarios e Historial comprueben `iss`, `aud` y `subject_type`. El trabajo se sigue en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
+**Versión 1.0.0 · 26 de diciembre de 2026.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad emite estos tokens, y Usuarios e Historial los validan. La validación en Flota es F07 ([#29](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/29)). El trabajo se siguió en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
 
 Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son JWT firmados con HS256 y la clave `JWT_SECRET`.
 
@@ -43,6 +43,10 @@ En cada petición, incluidas las repetidas:
 2. **403** si el token es válido pero `scope` no incluye el permiso de la operación.
 
 Para saber si llama una persona o un servicio, usar `subject_type`, no el formato de `sub`.
+
+### Activar la comprobación en un entorno desplegado
+
+Los tokens emitidos antes de añadir estos claims no los llevan. Desplegar primero Identidad y esperar 15 minutos, para que caduquen, antes de desplegar el servicio que los exige. Quien aún tenga uno antiguo recibe 401 y obtiene otro con `/auth/refresh`, sin volver a iniciar sesión.
 
 ## Ejemplos
 
@@ -120,7 +124,7 @@ grant_type=client_credentials
 
 El servicio reutiliza el token hasta poco antes de que caduque y entonces pide otro. No necesita conocer `JWT_SECRET`.
 
-Un token de servicio no vale como token de una persona: Usuarios e Historial no están en su `aud`, su `sub` no es un UUID, su `subject_type` es `service` y no lleva `email` ni `role`.
+Un token de servicio no vale como token de una persona: Usuarios e Historial no están en su `aud`, su `subject_type` es `service` y no lleva `email` ni `role`.
 
 ## Límites conocidos
 

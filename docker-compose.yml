@@ -315,6 +315,7 @@ services:
       DB_USER: history
       DB_PASSWORD: ${HISTORY_DB_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:-}
+      JWT_ISSUER: ${JWT_ISSUER:-urbanmove-local}
       HISTORY_EVENTS_ENABLED: ${HISTORY_EVENTS_ENABLED:-true}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
