@@ -33,8 +33,8 @@ El 15 de diciembre de 2026 se acepta ADR-06 para Docker local y AWS, con ECS Far
 | [ADR-21](ADR-21-organizacion-de-viajes-por-responsabilidad.md) | Organización de Viajes por responsabilidad | Aceptado, con el alcance del registro original |
 | [ADR-22](ADR-22-historial-como-microservicio-independiente.md) | Historial como microservicio independiente | Aceptado el 20 de diciembre de 2026. Primer incremento implementado, historial de vehículo pendiente |
 | [ADR-23](ADR-23-estructura-del-repositorio.md) | Estructura del repositorio por ciclo de vida | Aceptado el 21 de diciembre de 2026. Carpetas migradas, automatización pendiente |
-| [ADR-24](ADR-24-estrategia-de-pruebas.md) | Estrategia de pruebas, cobertura y fallos provocados | Aceptado el 21 de diciembre de 2026. Implementación y verificación pendientes |
-| [ADR-25](ADR-25-devops-en-arquitectura-hexagonal.md) | Automatización DevOps con puertos y adaptadores | Aceptado el 21 de diciembre de 2026. Implementación y verificación pendientes |
+| [ADR-24](ADR-24-estrategia-de-pruebas.md) | Estrategia de pruebas, cobertura y fallos provocados | Aceptado el 21 de diciembre de 2026. CH-FLT-01 verificado en Docker local. Aplicación parcial |
+| [ADR-25](ADR-25-devops-en-arquitectura-hexagonal.md) | Automatización DevOps con puertos y adaptadores | Aceptado el 21 de diciembre de 2026. Primeros controles y ensayo de Flota en integración. Aplicación parcial |
 
 
 ## Criterio adoptado

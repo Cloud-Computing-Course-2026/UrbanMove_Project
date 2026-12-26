@@ -5,7 +5,7 @@ Compila y prueba cada cambio. Responde a la pregunta «¿este commit funciona?»
 - Entrada: un commit.
 - Salida: resultado e informes de pruebas.
 
-[Fleet CI](../../.github/workflows/fleet-ci.yml) ejecuta el primer control de integración de Flota según [ADR-25](../../docs/adr/ADR-25-devops-en-arquitectura-hexagonal.md). El resto de la automatización y los escenarios de fallo del [ADR-24](../../docs/adr/ADR-24-estrategia-de-pruebas.md) siguen pendientes.
+[Fleet CI](../../.github/workflows/fleet-ci.yml) ejecuta el primer control de integración de Flota según [ADR-25](../../docs/adr/ADR-25-devops-en-arquitectura-hexagonal.md). El ensayo de caída de RabbitMQ se ejecuta por separado según el [ADR-24](../../docs/adr/ADR-24-estrategia-de-pruebas.md).
 
 ## Compatibilidad de Flota
 
@@ -28,3 +28,19 @@ Usar una referencia actualizada. El comando lee los tres [contratos de Flota](..
 La salida indica el SHA y, ante una ruptura estructural, la ruta afectada. Las reglas conservadoras pueden rechazar otras modificaciones que requieran revisión. Si se necesita una ruptura, conservar v1 durante la transición y acordar el nuevo contrato, consumidores y retirada. Cambiar únicamente la versión mayor falla. La revisión debe comprobar además el incremento de versión adecuado y los cambios semánticos, por ejemplo el resultado de un reintento. Los controles estructurales se complementan con las pruebas Java de productores, consumidores y persistencia.
 
 Los [ensayos](tests/test_fleet_contracts.py) modifican copias en memoria. Una eliminación deliberada de `Vehicle.status` debe producir un diagnóstico de incompatibilidad y añadir `Vehicle.color` opcional debe aceptarse. El trabajo `verify` falla si se incumple cualquiera de esas expectativas. La obligatoriedad de este trabajo para fusionar depende de la protección de la rama.
+
+## CH-FLT-01
+
+**Hipótesis.** Durante un corte de RabbitMQ, Flota debe confirmar una edición en PostgreSQL y dejar pendiente el evento. Al volver el broker, el publicador debe entregarlo conservando su identificador sin repetir la petición.
+
+Desde la raíz, con Python 3.12 y Docker Compose v2 o posterior sobre un motor local de contenedores Linux, ejecutar lo siguiente. El ensayo solo necesita la biblioteca estándar de Python.
+
+```sh
+python -m automations.integration CH-FLT-01 --remove-test-volumes
+```
+
+El [adaptador de Compose](adapters/outbound/fleet_chaos.py) crea un proyecto `ch-flt-01-<id>` nuevo con [Flota, PostgreSQL 17 y RabbitMQ 4](adapters/outbound/fleet-chaos.compose.yaml). Genera credenciales temporales por ejecución. Los puertos HTTP usan direcciones locales dinámicas. PostgreSQL usa memoria temporal. El volumen privado del broker se conserva durante el corte. Al salir, incluso tras un fallo de verificación, se solicita retirar los contenedores, la red y la imagen local del proyecto de prueba. Con `--remove-test-volumes` se retira también su volumen al terminar. Sin esa opción se conserva el volumen. El nombre del proyecto se imprime al inicio para poder identificarlo si se interrumpe Docker.
+
+El [caso de uso](application/fleet_chaos.py) muestra cinco fases. El éxito termina con `CH-FLT-01 OK` y código 0. Un error o un tiempo de espera agotado devuelve un código distinto de cero. Cada espera de salud o entrega tiene un límite de 90 segundos más la duración de la comprobación en curso.
+
+[Workflow de caos](../../.github/workflows/fleet-chaos.yml) para ejecución manual o PR a `main`. Los controles rápidos pueden ejecutarse sin Docker con `python -m unittest discover -s automations/integration/tests -p "test_fleet_chaos.py"` y `python -m unittest discover -s automations/integration/tests -p "test_architecture.py"`. Fleet CI incluye estas pruebas en el descubrimiento habitual. Consultar [criterios y resultados](../../docs/pruebas-y-demostracion.md#ch-flt-01).

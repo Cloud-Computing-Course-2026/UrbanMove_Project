@@ -113,7 +113,7 @@ Las pruebas usan datos desechables y credenciales generadas para la ejecución o
 | RP-FLT-01 | Dos asignaciones simultáneas del mismo vehículo | Una gana y la otra recibe 409 | Hecho |
 | RP-FLT-02 | Misma clave con otro contenido, o versión antigua | 409 o 412 sin efectos | Hecho |
 | RP-FLT-03 | Evento inválido, duplicado o con salto de versión | DLQ, un solo efecto, o reconstrucción desde la API | Hecho |
-| CH-FLT-01 | RabbitMQ detenido durante una edición | Cambio guardado y evento pendiente hasta recuperar el broker | Hecho a mano; nuevo como escenario automático |
+| CH-FLT-01 | RabbitMQ detenido durante una edición | Cambio guardado y evento pendiente hasta recuperar el broker | [Automatizado y verificado en Docker local](../pruebas-y-demostracion.md#ch-flt-01) |
 | CH-FLT-02 | Una réplica muere tras asignar un vehículo | La otra réplica conserva la asignación | Hecho a mano; nuevo como escenario automático |
 | RP-VIA-01 | Inicio repetido, o dos inicios simultáneos del mismo vehículo | Un viaje y un evento | Hecho |
 | RP-VIA-02 | Reserva caducada, ajena o ya consumida | Rechazo sin iniciar el viaje | Hecho con la demo |
