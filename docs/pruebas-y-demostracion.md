@@ -51,7 +51,7 @@ El éxito de la PR #21 precede a estos controles. Solo sirve como línea base de
 
 Para cerrar el núcleo en Compose, ejecutar los casos 1 a 4 con dos procesos o réplicas y un cliente que pueda dirigir peticiones a ambos. La comprobación del balanceador gestionado, el emisor del otro entorno y la infraestructura del caso 5 corresponden a la comparación de portabilidad.
 
-Batería pendiente para el [primer piloto](plan-implementacion.md#piloto-de-flota). Ejecutar los mismos casos [F01–F08](../applications/services/fleet/README.md#núcleo-funcional) con datos equivalentes en Docker local y aws-dev. Mantener el digest OCI, la arquitectura de CPU y las capas de dominio y aplicación. Externalizar endpoints, credenciales y configuración. Usar cuentas y datos de prueba aislados.
+Batería del [primer piloto](plan-implementacion.md#piloto-de-flota). Ejecutar los mismos casos [F01–F08](../applications/services/fleet/README.md#núcleo-funcional) con datos equivalentes en Docker local y aws-dev. Mantener el digest OCI, la arquitectura de CPU y las capas de dominio y aplicación. Externalizar endpoints, credenciales y configuración. Usar cuentas y datos de prueba aislados.
 
 1. **Preparación.** Aplicar las migraciones a una base limpia y a una copia V1 con una asignación activa. Verificar integridad y permisos. Probar que otro servicio no puede acceder a la base. Validar contratos y aislamiento del núcleo en CI.
 2. **Inventario y permisos.** Registrar bicicleta y patinete, comprobar filtros y paginación, editar con versiones concurrentes y probar retirada, reincorporación y baja. Repetir con permisos insuficientes y token de otro entorno. Comparar códigos HTTP, versiones, historial y ausencia de efectos ante rechazo. Comprobar los [permisos de Flota](../applications/services/fleet/docs/especificacion.md#permisos-propuestos) por separado. Tras editar, cambiar de nuevo el activo y reenviar la primera edición. Verificar respuesta original, 409 con contenido diferente y 412 con otra clave sobre versión antigua. Revocar el permiso y exigir 403 incluso al repetir la petición original.
@@ -144,7 +144,7 @@ Seguir las [instrucciones de Flota](../applications/services/fleet/README.md#pru
 
 Para reproducir el corte real en un entorno aislado con la cola piloto vacía y el envío activo, registrar un vehículo y esperar su confirmación. Detener solo RabbitMQ, editar el vehículo con su ETag y comprobar la versión 1 en la API y una fila pendiente en fleet_outbox. Reiniciar el mismo broker conservando su volumen y puerto. Esperar al siguiente reintento sin repetir la edición.
 
-En la ejecución local las versiones 0 y 1 quedaron confirmadas, con dos mensajes en fleet.pilot y cero en fleet.pilot.dlq. La entrega a consumidores reales, la CI remota de F06, los permisos de F07 y la equivalencia en AWS siguen pendientes.
+En la ejecución local las versiones 0 y 1 quedaron confirmadas, con dos mensajes en fleet.pilot y cero en fleet.pilot.dlq. La entrega a consumidores reales, los permisos de F07 y la equivalencia en AWS siguen pendientes.
 
 ## Verificación de la primera entrega de Flota
 
@@ -179,3 +179,17 @@ En AWS verificar por separado el rechazo de la invocación por el destino y un f
 Para F08, ejecutar los [pasos de integración](../automations/integration/README.md#compatibilidad-de-flota) y después las [pruebas de Flota](../applications/services/fleet/README.md#pruebas-con-postgresql-real). La referencia local inicial es `9880840`, con OpenAPI 1.4.0, AsyncAPI de Flota 1.0.0 y el esquema de vehículo 1.0.0. En CI la referencia se obtiene del evento de GitHub.
 
 La comparación de la versión actual debe terminar con código 0. En una copia temporal se admite añadir `color` opcional a la respuesta `Vehicle`. Eliminar `status` de propiedades y obligatorios debe terminar con código 1 aunque el documento siga siendo OpenAPI válido. Comprobar también que una referencia inexistente genera error. Estas pruebas se añaden a la verificación con PostgreSQL y RabbitMQ. Los escenarios con réplicas y la comparación con AWS se evalúan por separado.
+
+## CH-FLT-01
+
+[Ejecutar el ensayo aislado de RabbitMQ](../automations/integration/README.md#ch-flt-01). Cubre el corte del broker durante una edición dentro del caso 4 del piloto. El publicador permanece activo durante todo el ensayo.
+
+1. Verificar la salud de Flota y RabbitMQ. Registrar una bicicleta y comprobar el alta en la cola duradera `fleet.pilot` y la confirmación en el Outbox.
+2. Detener solo RabbitMQ y comprobar que está parado.
+3. Enviar una sola edición con ETag y clave de idempotencia. Verificar modelo, versión 1, historial de alta y edición, evento sin confirmar y al menos un intento fallido con la concesión liberada.
+4. Arrancar el mismo broker conservando su volumen. Esperar la recuperación sin volver a enviar la edición.
+5. Contrastar las versiones, el vehículo, el origen, los tipos y los identificadores de ambos mensajes con el Outbox. Verificar que la DLQ está vacía y el historial sigue teniendo dos cambios.
+
+**Resultado local.** Dos ejecuciones independientes desde la rama basada en `7524fde` terminaron con código 0. El primer evento de edición se confirmó en el intento 4 y el segundo en el 6. En ambos casos se conservó el identificador de la edición, con un alta, una actualización y cero mensajes en la DLQ. El número de intentos depende del tiempo de recuperación.
+
+El recuento corresponde a estas ejecuciones. La entrega sigue siendo al menos una vez y los consumidores deben deduplicar. Quedan fuera del ensayo la caída del publicador o del consumidor, la pérdida de una réplica (CH-FLT-02) y la ejecución en AWS.

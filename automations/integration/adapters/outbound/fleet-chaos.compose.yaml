@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: fleet_test
+      POSTGRES_USER: fleet
+      POSTGRES_PASSWORD: ${CHAOS_DB_PASSWORD:?}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "fleet", "-d", "fleet_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: broker
+    environment:
+      RABBITMQ_DEFAULT_USER: pilot
+      RABBITMQ_DEFAULT_PASS: ${CHAOS_MQ_PASSWORD:?}
+    volumes:
+      - broker:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1::15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 4s
+      timeout: 8s
+      retries: 30
+  fleet:
+    build:
+      context: ../../../../applications
+      dockerfile: services/fleet/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/fleet_test
+      DB_USER: fleet
+      DB_PASSWORD: ${CHAOS_DB_PASSWORD:?}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: pilot
+      SPRING_RABBITMQ_PASSWORD: ${CHAOS_MQ_PASSWORD:?}
+      FLEET_EVENTS_ENABLED: "true"
+      FLEET_EVENTS_PILOT_QUEUE: "true"
+    ports:
+      - "127.0.0.1::8103"
+volumes:
+  broker:

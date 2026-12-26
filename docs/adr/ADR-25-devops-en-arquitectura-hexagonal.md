@@ -176,7 +176,7 @@ Los nombres de los controles se conservan durante el cambio, porque la protecci�
 
 ## Verificación y seguimiento
 
-Pendiente en su totalidad: `automations/` no existe todavía. La decisión se considera aplicada cuando:
+Aplicación parcial en [integración](../../automations/integration/README.md). El comparador de contratos y CH-FLT-01 separan las reglas de los adaptadores. Hay pruebas de importaciones y del ensayo con dobles. La decisión se considera aplicada cuando:
 
 - Una prueba lee las importaciones de cada módulo con `ast`, de la biblioteca estándar, y falla si `domain` o `application` usan un adaptador, `subprocess` o `boto3`. Es el equivalente a ArchUnit que el ADR-16 pide para Python.
 - Una infracción introducida a propósito hace fallar esa prueba.
