@@ -1,0 +1,14 @@
+package com.urbanmove.identity.model;
+
+import java.util.List;
+
+/**
+ * Servicios para los que vale cada token (claim aud). Es el único sitio donde se define:
+ * un servicio nuevo que reciba tokens de personas se añade a FOR_PEOPLE y al contrato del token.
+ */
+public final class TokenAudience {
+    public static final List<String> FOR_PEOPLE = List.of("users", "history", "fleet");
+
+    private TokenAudience() {
+    }
+}
