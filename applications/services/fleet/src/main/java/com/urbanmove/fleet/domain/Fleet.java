@@ -133,7 +133,17 @@ public final class Fleet {
 
     public record Activity(boolean assigned, boolean inTransfer, UUID workOrderId, UUID clearedForRetirement) { }
 
-    public record Assignment(UUID operationId, UUID vehicleId, Instant releasedAt) {
+    public record Assignment(UUID operationId, UUID vehicleId, Instant releasedAt, String holder) {
+        public Assignment(UUID operationId, UUID vehicleId, Instant releasedAt) {
+            this(operationId, vehicleId, releasedAt, "local");
+        }
+
+        public void requireHolder(String actor) {
+            if (holder == null || !holder.equals(actor)) {
+                throw new Failure("FORBIDDEN", "Assignment outside caller scope");
+            }
+        }
+
         public boolean released() { return releasedAt != null; }
         public String status() { return released() ? "RELEASED" : "ACTIVE"; }
 

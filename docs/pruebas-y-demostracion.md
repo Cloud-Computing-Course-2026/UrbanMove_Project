@@ -144,7 +144,7 @@ Seguir las [instrucciones de Flota](../applications/services/fleet/README.md#pru
 
 Para reproducir el corte real en un entorno aislado con la cola piloto vacía y el envío activo, registrar un vehículo y esperar su confirmación. Detener solo RabbitMQ, editar el vehículo con su ETag y comprobar la versión 1 en la API y una fila pendiente en fleet_outbox. Reiniciar el mismo broker conservando su volumen y puerto. Esperar al siguiente reintento sin repetir la edición.
 
-En la ejecución local las versiones 0 y 1 quedaron confirmadas, con dos mensajes en fleet.pilot y cero en fleet.pilot.dlq. La entrega a consumidores reales, los permisos de F07 y la equivalencia en AWS siguen pendientes.
+En la ejecución local las versiones 0 y 1 quedaron confirmadas, con dos mensajes en fleet.pilot y cero en fleet.pilot.dlq. La entrega a consumidores reales, la validación con Identidad desplegada y la equivalencia en AWS siguen pendientes.
 
 ## Verificación de la primera entrega de Flota
 
@@ -193,3 +193,7 @@ La comparación de la versión actual debe terminar con código 0. En una copia 
 **Resultado local.** Dos ejecuciones independientes desde la rama basada en `7524fde` terminaron con código 0. El primer evento de edición se confirmó en el intento 4 y el segundo en el 6. En ambos casos se conservó el identificador de la edición, con un alta, una actualización y cero mensajes en la DLQ. El número de intentos depende del tiempo de recuperación.
 
 El recuento corresponde a estas ejecuciones. La entrega sigue siendo al menos una vez y los consumidores deben deduplicar. Quedan fuera del ensayo la caída del publicador o del consumidor, la pérdida de una réplica (CH-FLT-02) y la ejecución en AWS.
+
+## Seguridad de Flota
+
+[Pruebas de F07](../applications/services/fleet/src/test/java/com/urbanmove/fleet/FleetSecurityTest.java) con PostgreSQL desechable y JWT de prueba. Verifican los once accesos sin credenciales y sin permisos, el rechazo de otro emisor, audiencia, firma o vigencia incorrectas, operaciones de personas y servicios, reintentos, bajas y titularidad. La transferencia a Viajes se simula preparando el titular en la base de prueba. No prueba el flujo distribuido de F11. La batería anterior conserva v1 en modo aislado.

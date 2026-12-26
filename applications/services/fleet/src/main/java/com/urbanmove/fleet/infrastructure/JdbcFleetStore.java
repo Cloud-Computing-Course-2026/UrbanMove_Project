@@ -26,7 +26,7 @@ public class JdbcFleetStore implements FleetStore {
     private static final RowMapper<Assignment> ASSIGNMENT = (rs, row) -> {
         var released = rs.getTimestamp("released_at");
         return new Assignment(rs.getObject("operation_id", UUID.class),
-                rs.getObject("vehicle_id", UUID.class), released == null ? null : released.toInstant());
+                rs.getObject("vehicle_id", UUID.class), released == null ? null : released.toInstant(), rs.getString("holder"));
     };
     private final JdbcTemplate jdbc;
 
@@ -221,8 +221,8 @@ public class JdbcFleetStore implements FleetStore {
 
     @Override
     public void insertAssignment(Assignment assignment) {
-        jdbc.update("INSERT INTO assignments(id, vehicle_id, operation_id) VALUES (?, ?, ?)",
-                UUID.randomUUID(), assignment.vehicleId(), assignment.operationId());
+        jdbc.update("INSERT INTO assignments(id, vehicle_id, operation_id, holder) VALUES (?, ?, ?, ?)",
+                UUID.randomUUID(), assignment.vehicleId(), assignment.operationId(), assignment.holder());
     }
 
     @Override
@@ -230,7 +230,7 @@ public class JdbcFleetStore implements FleetStore {
         return jdbc.queryForObject("""
                 UPDATE assignments SET released_at = CURRENT_TIMESTAMP
                 WHERE operation_id = ? AND released_at IS NULL
-                RETURNING operation_id, vehicle_id, released_at
+                RETURNING operation_id, vehicle_id, released_at, holder
                 """, ASSIGNMENT, operationId);
     }
 

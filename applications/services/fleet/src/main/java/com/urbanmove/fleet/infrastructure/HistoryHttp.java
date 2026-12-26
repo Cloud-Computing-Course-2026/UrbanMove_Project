@@ -18,7 +18,8 @@ public class HistoryHttp {
 
     public HistoryHttp(FleetOperations fleet) { this.fleet = fleet; }
 
-    @GetMapping("/api/v1/fleet/vehicles/{id}/history")
+    @GetMapping("/api/${fleet.api-version:v2}/fleet/vehicles/{id}/history")
+    @Requires("fleet.audit")
     public Page history(@PathVariable("id") UUID id, @RequestParam MultiValueMap<String, String> params) {
         if (!Set.of("limit", "cursor").containsAll(params.keySet())
                 || params.values().stream().anyMatch(values -> values.size() != 1)) throw invalid();

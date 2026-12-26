@@ -5,7 +5,7 @@ Los contratos actuales se mantienen junto al servicio propietario.
 | Servicio | Fuente |
 | --- | --- |
 | Identidad | [OpenAPI](../../../applications/services/users/src/main/resources/static/openapi.yaml) |
-| Flota | [OpenAPI](../../../applications/services/fleet/src/main/resources/static/openapi.yaml) para las once operaciones actuales, incluido el historial por vehículo. [Ampliaciones pendientes](../../../applications/services/fleet/docs/especificacion.md) |
+| Flota | [API v2 protegida](../../../applications/services/fleet/README.md#acceso-protegido-de-f07) en `/openapi-v2.json`. Piloto v1 aislado.  [OpenAPI](../../../applications/services/fleet/src/main/resources/static/openapi.yaml) para las once operaciones actuales, incluido el historial por vehículo. [Ampliaciones pendientes](../../../applications/services/fleet/docs/especificacion.md) |
 | Viajes | [OpenAPI](../../../applications/services/rentals/src/main/resources/static/openapi.yaml) |
 | Historial | [OpenAPI](../../../applications/services/history/src/main/resources/static/openapi.yaml) |
 | Reservas | [Controlador esqueleto](../../../applications/services/reservations/src/main/java/com/urbanmove/reservations/infrastructure/controller/ReservationController.java), con respuestas 501 |

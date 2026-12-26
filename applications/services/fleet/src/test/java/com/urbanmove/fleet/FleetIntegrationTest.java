@@ -38,6 +38,8 @@ class FleetIntegrationTest {
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
+        registry.add("fleet.api-version", () -> "v1");
+        registry.add("JWT_ISSUER", () -> "urbanmove-local");
         registry.add("fleet.events.enabled", () -> "false");
         registry.add("spring.datasource.url", () -> System.getenv("FLEET_TEST_DB_URL"));
         registry.add("spring.datasource.username", () -> System.getenv("FLEET_TEST_DB_USER"));
