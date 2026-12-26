@@ -86,9 +86,11 @@ public final class FleetService implements FleetOperations {
     }
 
     @Override
-    public Assignment assignment(UUID operationId) {
-        return store.findAssignment(operationId)
+    public Assignment assignment(UUID operationId, String actor) {
+        Assignment result = store.findAssignment(operationId)
                 .orElseThrow(() -> new Failure("NOT_FOUND", "Assignment not found"));
+        result.requireHolder(actor);
+        return result;
     }
 
     @Override
@@ -98,12 +100,13 @@ public final class FleetService implements FleetOperations {
             var existing = store.findAssignment(operationId);
             if (existing.isPresent()) {
                 Assignment previous = existing.get();
+                previous.requireHolder(actor);
                 previous.requireVehicle(vehicleId);
                 return new Result<>(previous, false);
             }
             Vehicle vehicle = store.lockVehicle(vehicleId).orElseThrow(FleetService::missingVehicle);
             Vehicle assigned = vehicle.assign();
-            Assignment assignment = new Assignment(operationId, vehicleId, null);
+            Assignment assignment = new Assignment(operationId, vehicleId, null, actor);
             store.insertAssignment(assignment);
             store.updateVehicle(assigned);
             store.append(new ChangeRecord("VehicleAssigned", vehicle, assigned, operationId, null, actor, null));
@@ -115,7 +118,7 @@ public final class FleetService implements FleetOperations {
     public Assignment release(UUID operationId, String actor) {
         return store.atomic(() -> {
             store.lockOperation(operationId);
-            Assignment current = assignment(operationId);
+            Assignment current = assignment(operationId, actor);
             // A completed operation must never touch a later claim on the same vehicle.
             if (current.released()) return current;
             Vehicle vehicle = store.lockVehicle(current.vehicleId()).orElseThrow(FleetService::missingVehicle);

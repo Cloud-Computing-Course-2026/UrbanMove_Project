@@ -22,6 +22,8 @@ public class FleetErrors extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Failure.class)
     ProblemDetail domain(Failure failure) {
         var status = switch (failure.code()) {
+            case "FORBIDDEN" -> HttpStatus.FORBIDDEN;
+            case "UNAUTHORIZED" -> HttpStatus.UNAUTHORIZED;
             case "NOT_FOUND" -> HttpStatus.NOT_FOUND;
             case "BAD_REQUEST" -> HttpStatus.BAD_REQUEST;
             case "INVALID_CONTENT" -> HttpStatus.UNPROCESSABLE_ENTITY;

@@ -1,6 +1,6 @@
 # Flota · Especificación funcional y técnica
 
-**Fase 1 · 16 de diciembre de 2026 · Diseño aceptado y propuestas de detalle.** Esta guía desarrolla los [criterios F01–F11](../README.md#criterios-de-cierre-de-flota) y el [plan del piloto](../../../../docs/plan-implementacion.md#piloto-de-flota). El [OpenAPI 1.4.0](../src/main/resources/static/openapi.yaml) sigue siendo el contrato de las once operaciones implementadas. F02, [F03](../README.md#edición-y-baja-lógica), [F05](../README.md#inmovilización-y-reincorporación) y [F06](../README.md#historial-y-eventos) están implementados en Flota. Siguen pendientes la integración real con taller, los traslados, permisos y consumidores reales. Para cada incremento se actualizarán primero los contratos ejecutables y las pruebas de compatibilidad.
+**Fase 1 · 16 de diciembre de 2026 · Diseño aceptado y propuestas de detalle.** Esta guía desarrolla los [criterios F01–F11](../README.md#criterios-de-cierre-de-flota) y el [plan del piloto](../../../../docs/plan-implementacion.md#piloto-de-flota). El [OpenAPI 1.4.0](../src/main/resources/static/openapi.yaml) sigue siendo el contrato de las once operaciones implementadas. F02, [F03](../README.md#edición-y-baja-lógica), [F05](../README.md#inmovilización-y-reincorporación) y [F06](../README.md#historial-y-eventos) están implementados en Flota. Siguen pendientes la integración real con taller, los traslados y consumidores reales. Para cada incremento se actualizarán primero los contratos ejecutables y las pruebas de compatibilidad.
 
 ## Alcance y autoridad
 
@@ -20,7 +20,7 @@ F01–F08 forman el núcleo. F09–F11 amplían el servicio tras el piloto. Dura
 
 Base actual `/api/v1/fleet`. Los identificadores de vehículo, asignación e intervención son UUID. Se mantiene `BICYCLE` o `SCOOTER`. El adaptador de un consumidor antiguo traduce `BIKE` a `BICYCLE`. Un identificador numérico de reserva se guarda como referencia externa con su origen, nunca se convierte en el UUID de operación.
 
-Conservar las respuestas actuales de alta, consulta, asignación y liberación, incluida la devolución del estado **actual** al repetir una operación conocida. Los campos nuevos serán opcionales para clientes existentes. La autenticación obligatoria cambia el acceso. Planificar una versión mayor para accesos incompatibles y migrar los clientes antes de exigirla. Si un consumidor no admite los estados ampliados o el nuevo contrato, introducir una versión mayor y acordar la retirada de la anterior antes del despliegue. Ninguna versión anónima se expondrá en AWS.
+Conservar las respuestas actuales de alta, consulta, asignación y liberación, incluida la devolución del estado **actual** al repetir una operación conocida. Los campos nuevos serán opcionales para clientes existentes. La autenticación obligatoria cambia el acceso. La [versión mayor 2](../README.md#acceso-protegido-de-f07) exige tokens en todas las operaciones. Migrar los clientes antes de activarla. Si un consumidor no admite los estados ampliados o el nuevo contrato, introducir una versión mayor y acordar la retirada de la anterior antes del despliegue. Ninguna versión anónima se expondrá en AWS.
 
 | Caso | Operación adicional | Entrada y resultado |
 | --- | --- | --- |
@@ -56,7 +56,9 @@ Usar `application/problem+json` con código estable y correlación, sin datos in
 
 ## Permisos propuestos
 
-Aplicar la [política de identidad](../../../../docs/seguridad-limpieza.md). Validar tokens de acceso, firma, vigencia, emisor y audiencia del servicio. Traducir permisos externos a capacidades internas y denegar por defecto. Identificar servicios por identidad de carga y personas por identidad interna. Exigir MFA en la administración.
+F07 aplica el [contrato de tokens](../../users/docs/contrato-token.md) en v2. Los permisos de compra y traslado siguen pendientes.
+
+Aplicar la [política de identidad](../../../../docs/seguridad-limpieza.md). Validar tokens de acceso, firma, vigencia, emisor y audiencia del servicio. Traducir permisos externos a capacidades internas y denegar por defecto. Identificar servicios por identidad de carga y personas por identidad interna. El MFA administrativo corresponde a la fase federada pendiente del ADR-10.
 
 | Permiso interno | Actor previsto y alcance |
 | --- | --- |
@@ -65,7 +67,7 @@ Aplicar la [política de identidad](../../../../docs/seguridad-limpieza.md). Val
 | `fleet.assign` | Reservas. Crear y consultar asignaciones propias. |
 | `fleet.release` | Reservas o Viajes según titular de la operación. Consultar y liberar solo la asignación vinculada. |
 | `fleet.maintenance` | Mantenimiento. Retirar, comunicar cierre y reincorporar con orden verificable. |
-| `fleet.audit` | Personal autorizado a consultar el historial y sus motivos. |
+| `fleet.audit` | Personal autorizado a consultar el historial. La API sigue excluyendo los motivos. |
 | `fleet.purchase` / `fleet.relocate` | Gestión de compras / coordinación logística. Separar la propuesta automática de la autorización para ejecutar traslados. |
 
 El piloto usa una identidad de prueba con permisos explícitos de asignación y liberación. Antes de activar la autorización sobre datos históricos, reconciliar las asignaciones sin titular. Bloquear su manipulación ordinaria hasta acreditar la vinculación. Registrar las excepciones operativas con autorización y trazabilidad.

@@ -4,7 +4,14 @@ Servicio Java 17/Spring Boot, puerto 8103, con PostgreSQL privado y Flyway. La A
 
 ## Contrato implementado
 
-Base: `/api/v1/fleet`. El [contrato OpenAPI](src/main/resources/static/openapi.yaml) se sirve también en `/openapi.yaml`.
+## Acceso protegido de F07
+
+El servicio y Compose arrancan en `/api/v2/fleet`. La [especificación protegida](src/main/java/com/urbanmove/fleet/infrastructure/FleetSpec.java) se sirve en `/openapi-v2.json`. Comparte las operaciones y esquemas de [v1](src/main/resources/static/openapi.yaml), añade Bearer, errores 401/403 y `x-scopes` (al menos uno). Aplicar a las once operaciones el [contrato de Identidad](../users/docs/contrato-token.md). Usar el mismo `JWT_ISSUER` y `JWT_SECRET` que Identidad, con al menos 32 bytes y una clave distinta por entorno. Nunca registrar credenciales.
+
+- Enviar `Authorization: Bearer <access_token>` también al repetir una petición. La falta de token válido, incluida una audiencia sin `fleet` o un emisor diferente, produce 401. Permisos insuficientes o titular ajeno producen 403.
+- Las personas necesitan `fleet.read` para el catálogo y la ficha, además de `fleet.inventory` para ver bajas. Inventario permite altas, edición y baja. `fleet.maintenance` permite retirar y reincorporar. `fleet.audit` permite consultar el historial sin motivos ni actores.
+- Reservas usa `fleet.assign` para crear asignaciones y `fleet.release` para liberarlas. Viajes solo recibe `fleet.release`. Cualquiera de esos permisos permite consultar una asignación propia. Flota valida el titular incluso en una repetición. V5 deja sin titular las asignaciones antiguas. Antes del cambio, conciliar las activas con sus propietarios y acreditar su titularidad. Mientras tanto se bloquean las operaciones sobre ellas. La transferencia efectiva y el inicio directo siguen en F11.
+- Migrar primero Identidad, renovar las credenciales anteriores y adaptar los clientes. Los ejemplos v1 de esta guía solo se ejecutan en una instancia aislada de pruebas con `FLEET_API_VERSION=v1` y `JWT_ISSUER=urbanmove-local`. Cada instancia sirve una única versión de la API. Nunca conectar la demo anónima a datos reales ni compartir su base con v2. Para v2 sustituir el prefijo y añadir el token correspondiente. MFA y federación quedan fuera de esta fase provisional del ADR-10.
 
 | Método y ruta | Comportamiento |
 | --- | --- |
@@ -45,7 +52,7 @@ Para dar de baja el vehículo, enviar `PUT` a la misma URL con sufijo `/retireme
 - Ante una respuesta perdida, repetir la acción con la misma clave, precondición y cuerpo equivalente. PostgreSQL conserva el resultado original y su versión, incluso si después hubo otra edición. Consultar el GET para leer el estado más reciente.
 - La falta de `If-Match` produce 428. Un formato incorrecto, clave ausente, nulos, campos ajenos o inmutables producen 400. Texto vacío o demasiado largo y fecha futura producen 422. Una versión obsoleta produce 412. Una clave reutilizada con otra intención o una transición incompatible producen 409.
 - La baja exige ausencia de asignación, traslado e intervención abiertos. Desde `WITHDRAWN` se exige además `workOrderId` y cierre técnico para baja de esa misma orden. La migración [V2](src/main/resources/db/migration/V2__inventory.sql) añade estas referencias locales. F05 mantiene la orden vigente. La comunicación del dictamen de baja desde Mantenimiento y los traslados de F10 siguen pendientes. El cliente de inventario no puede certificar el cierre.
-- El adaptador usa la identidad del servidor si existe y, en el piloto sin autenticación, comparte el ámbito `local`. Usar solo en entornos aislados hasta F07. El motivo se guarda en Flota y queda fuera de las respuestas públicas.
+- El adaptador usa la identidad del servidor si existe y, en el piloto sin autenticación, comparte el ámbito `local`. Reservar ese ámbito para la demo aislada. El motivo se guarda en Flota y queda fuera de las respuestas públicas.
 
 ## Inmovilización y reincorporación
 
@@ -126,7 +133,7 @@ Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externo
 
 ## Historial y eventos
 
-`GET /api/v1/fleet/vehicles/{id}/history?limit=25` devuelve `items` en versión ascendente y `nextCursor`. Enviar el valor como `cursor` para continuar hasta obtener `null`. El límite admite de 1 a 100 y por defecto vale 25. Una consulta inválida o un cursor de otro vehículo devuelve 400. Un vehículo desconocido devuelve 404. La respuesta muestra instante, operación, versión, estados anterior y resultante y retirada pendiente. El actor y el motivo se conservan internamente y quedan fuera de la respuesta y del evento. Usar en un entorno aislado hasta incorporar `fleet.audit` en F07.
+`GET /api/v1/fleet/vehicles/{id}/history?limit=25` devuelve `items` en versión ascendente y `nextCursor`. Enviar el valor como `cursor` para continuar hasta obtener `null`. El límite admite de 1 a 100 y por defecto vale 25. Una consulta inválida o un cursor de otro vehículo devuelve 400. Un vehículo desconocido devuelve 404. La respuesta muestra instante, operación, versión, estados anterior y resultante y retirada pendiente. El actor y el motivo se conservan internamente y quedan fuera de la respuesta y del evento. En v2 se exige `fleet.audit`.
 
 [Flyway V4](src/main/resources/db/migration/V4__history_outbox.sql) guarda una fila `BASELINE` por activo previo con su versión actual y la hora de migración, sin reconstruir cambios ni emitir altas ficticias. Cada cambio posterior confirma en PostgreSQL el estado, el resultado idempotente cuando procede, `vehicle_history` y `fleet_outbox` en una transacción. Las repeticiones sin cambio conservan la versión. El piloto conserva los registros sin purga automática.
 
@@ -185,7 +192,7 @@ El [plan](../../../docs/plan-implementacion.md#piloto-de-flota) prioriza este se
 | F04 | Asignación y liberación implementadas | Con dos solicitantes y un vehículo disponible, solo uno obtiene la asignación y el otro recibe 409. Una clave reutilizada para otro vehículo falla. Tras perder la respuesta y reiniciar, consultar o repetir recupera el resultado. Una liberación antigua nunca afecta a la nueva asignación. |
 | F05 | Inmovilización y reincorporación implementadas en Flota | Aplicar las [transiciones de Flota](../../../docs/estados.md#transiciones-de-flota). Conservar motivo, referencia de intervención y autor. Probar competición entre asignación, retirada y baja. Solo una operación incompatible puede ganar. Repetir una orden antigua nunca anula otra posterior. |
 | F06 | [Historial y eventos](#historial-y-eventos) implementados en el piloto | Registrar por vehículo operación, instante, actor autorizado, versión y cambio. Persistir cambio, resultado idempotente y evento Outbox en una transacción. Un fallo revierte todo. Un reintento sin cambio no avanza versión ni genera eventos adicionales. Publicar altas, modificaciones, asignaciones, liberaciones, retiradas, reincorporaciones y bajas con esquema versionado. |
-| F07 | Acceso protegido pendiente | Separar permisos de consulta, gestión de inventario, asignación por servicios e intervención técnica. Autenticar y autorizar también las repeticiones. Probar cada permiso concedido y denegado, 401 sin token válido y 403 sin autorización, sin efectos ni exposición de resultados ajenos. |
+| F07 | [Acceso protegido v2](#acceso-protegido-de-f07) implementado | Separar permisos de consulta, gestión de inventario, asignación por servicios e intervención técnica. Autenticar y autorizar también las repeticiones. Probar cada permiso concedido y denegado, 401 sin token válido y 403 sin autorización, sin efectos ni exposición de resultados ajenos. |
 | F08 | [Control de compatibilidad](#compatibilidad-de-contratos) y [CH-FLT-01](#caída-de-rabbitmq) implementados, operación parcial | Actualizar OpenAPI y publicar AsyncAPI con ejemplos válidos e inválidos. Detectar cambios incompatibles en CI. Verificar límites del núcleo, migraciones incrementales desde V1 con asignaciones activas, aislamiento de credenciales, salud, métricas y trazas correlacionadas. Superar los casos locales 1 a 4 de la [batería de fallos](../../../docs/pruebas-y-demostracion.md#piloto-de-flota). |
 
 El núcleo queda cerrado al superar F01–F08 con PostgreSQL real, mensajería y autorización activas. Se admite un consumidor de prueba para verificar efectos. Las pruebas actuales acreditan parte de esta base. La portabilidad requiere ejecutar los cinco casos en ambos destinos.

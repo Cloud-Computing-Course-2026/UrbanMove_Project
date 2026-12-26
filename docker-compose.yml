@@ -150,6 +150,8 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_fleet
       DB_USER: fleet
       DB_PASSWORD: ${FLEET_DB_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_ISSUER: ${JWT_ISSUER:-urbanmove-local}
       FLEET_EVENTS_ENABLED: 'true'
       FLEET_EVENTS_PILOT_QUEUE: 'true'
       SPRING_RABBITMQ_HOST: rabbitmq

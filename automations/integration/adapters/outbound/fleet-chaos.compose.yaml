@@ -43,6 +43,8 @@ services:
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: pilot
       SPRING_RABBITMQ_PASSWORD: ${CHAOS_MQ_PASSWORD:?}
+      FLEET_API_VERSION: v1
+      JWT_ISSUER: urbanmove-local
       FLEET_EVENTS_ENABLED: "true"
       FLEET_EVENTS_PILOT_QUEUE: "true"
     ports:

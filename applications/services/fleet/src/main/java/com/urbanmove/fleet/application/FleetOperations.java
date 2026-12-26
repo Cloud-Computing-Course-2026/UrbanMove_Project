@@ -19,7 +19,11 @@ public interface FleetOperations {
     default Result<Assignment> claim(UUID operationId, UUID vehicleId) {
         return claim(operationId, vehicleId, "local");
     }
-    Assignment assignment(UUID operationId);
+    Assignment assignment(UUID operationId, String actor);
+
+    default Assignment assignment(UUID operationId) {
+        return assignment(operationId, "local");
+    }
     Assignment release(UUID operationId, String actor);
 
     default Assignment release(UUID operationId) {
