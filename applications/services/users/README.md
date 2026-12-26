@@ -15,10 +15,15 @@ Base canónica aislada: `urbanmove_users` en PostgreSQL (tabla `users_auth`, mig
 | `POST /auth/refresh` `{refreshToken}` | 200 par de tokens nuevo (rotación) · 400 · 401 sesión inválida, caducada o reutilizada |
 | `POST /auth/logout` `{refreshToken}` | 204 (idempotente) · 400 |
 | `GET /auth/verify` (`Authorization: Bearer`) | 200 `{userId, email, role}` · 401 |
+| `POST /auth/token` `grant_type=client_credentials` (`Authorization: Basic`) | 200 `{access_token, token_type, expires_in, scope}` · 400 · 401. Solo para servicios |
 | `POST /admin/users` `{email, password, role}` (token de ADMIN) | 201 · 400 · 401 · 403 no es ADMIN · 409 |
 
 Los errores son JSON `application/problem+json` (RFC 9457) con `status`, `detail`, `correlationId` y, si falla la
 validación, `errors[]` con campo y motivo (nunca el valor enviado). Los 401 llevan `WWW-Authenticate: Bearer`.
+
+### Tokens
+El [contrato del token](docs/contrato-token.md) define emisor, audiencia y permisos. Los de cada rol están en `Role`, los de
+cada servicio en `ServiceAccount` y la lista de `aud` en `TokenAudience`.
 
 ### Sesiones
 - Access token JWT de 15 min (`IDENTITY_ACCESS_TOKEN_TTL`) y refresh token opaco de 7 días
@@ -31,7 +36,7 @@ validación, `errors[]` con campo y motivo (nunca el valor enviado). Los 401 lle
 - `X-Correlation-ID`: se reutiliza si llega (o se genera), se devuelve en la respuesta y va en logs, errores y eventos.
 - Logs en JSON (formato logstash), una línea por petición (`http_request`) sin cuerpos ni cabeceras.
 - `/actuator/health` (y `/liveness`, `/readiness`) y `/actuator/prometheus` con `identity_registrations_total`,
-  `identity_logins_total{result}`, `identity_events_total{result}` e `identity_outbox_pending`.
+  `identity_logins_total{result}`, `identity_service_tokens_total{result}`, `identity_events_total{result}` e `identity_outbox_pending`.
 
 ### Contrato, Docker y CI
 - Contrato OpenAPI en `src/main/resources/static/openapi.yaml`, servido en `GET /openapi.yaml`.
@@ -47,6 +52,9 @@ validación, `errors[]` con campo y motivo (nunca el valor enviado). Los 401 lle
 | --- | --- | --- |
 | `PORT` | Puerto HTTP | `8100` |
 | `JWT_SECRET` | Clave HMAC de los JWT (mínimo 32 bytes). **Obligatoria** | — |
+| `JWT_ISSUER` | Emisor de los tokens, distinto en cada entorno. **Obligatoria** | — (`urbanmove-local` en Compose) |
+| `RESERVATIONS_CLIENT_ID` / `RESERVATIONS_CLIENT_SECRET` | Credenciales de Reservas para `/auth/token` (secreto de 32 bytes o más) | `reservations` / desactivado |
+| `RENTALS_CLIENT_ID` / `RENTALS_CLIENT_SECRET` | Lo mismo para Viajes | `rentals` / desactivado |
 | `IDENTITY_ADMIN_EMAIL` / `IDENTITY_ADMIN_PASSWORD` | Administrador inicial (opcional, a la vez) | — |
 | `DB_URL` / `DB_USER` / `DB_PASSWORD` | PostgreSQL `urbanmove_users` | H2 en fichero `./data/identity` |
 | `IDENTITY_EVENTS_ENABLED` | Enviar eventos de la outbox a RabbitMQ | `false` (quedan pendientes en `outbox_events`) |

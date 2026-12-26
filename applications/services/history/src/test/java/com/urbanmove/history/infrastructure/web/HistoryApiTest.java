@@ -56,6 +56,13 @@ class HistoryApiTest {
     }
 
     @Test
+    void withATokenForOtherServicesOrFromAServiceItAnswers401() throws Exception {
+        for (String token : TestTokens.withOneWrongClaim(UUID.randomUUID()).values()) {
+            myHistory(token).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
     void anEmptyHistoryIsAnEmptyPage() throws Exception {
         myHistory(TestTokens.validFor(UUID.randomUUID()))
                 .andExpect(status().isOk())

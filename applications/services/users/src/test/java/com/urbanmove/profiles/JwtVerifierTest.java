@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 /** Paso 2: Perfiles acepta los tokens de Identidad y rechaza cualquier otro. */
 class JwtVerifierTest {
 
-    private final JwtVerifier verifier = new JwtVerifier(TestTokens.SECRET);
+    private final JwtVerifier verifier = new JwtVerifier(TestTokens.SECRET, TestTokens.ISSUER);
 
     @Test
     void acceptsIdentityTokenAndReadsUserIdEmailAndRole() {
@@ -44,9 +44,31 @@ class JwtVerifierTest {
     }
 
     @Test
+    void rejectsTokensWithAWrongIssuerAudienceOrSubjectType() {
+        TestTokens.withOneWrongClaim(UUID.randomUUID()).forEach((reason, token) ->
+                assertThatThrownBy(() -> verifier.verify(token)).as(reason)
+                        .isInstanceOf(AuthenticationFailedException.class));
+    }
+
+    @Test
+    void onlyAcceptsHs256EvenIfTheSignatureIsCorrect() {
+        String longSecret = "test-only-".repeat(7); // 70 bytes: también valdría para HS512
+        JwtVerifier longKeyVerifier = new JwtVerifier(longSecret, TestTokens.ISSUER);
+
+        assertThatThrownBy(() -> longKeyVerifier.verify(TestTokens.signedWithHs512(UUID.randomUUID(), longSecret)))
+                .isInstanceOf(AuthenticationFailedException.class);
+    }
+
+    @Test
+    void refusesToStartWithoutIssuer() {
+        assertThatThrownBy(() -> new JwtVerifier(TestTokens.SECRET, " "))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("JWT_ISSUER");
+    }
+
+    @Test
     void refusesToStartWithMissingOrShortSecret() {
-        assertThatThrownBy(() -> new JwtVerifier("")).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new JwtVerifier("demasiado-corto")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new JwtVerifier("", TestTokens.ISSUER)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new JwtVerifier("demasiado-corto", TestTokens.ISSUER)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

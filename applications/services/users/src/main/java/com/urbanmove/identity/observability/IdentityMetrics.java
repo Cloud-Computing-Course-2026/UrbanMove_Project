@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
  * - identity_registrations_total{result=created|duplicate}
  * - identity_logins_total{result=success|failure}   (un pico de failure puede indicar un ataque de fuerza bruta)
  * - identity_token_refreshes_total{result=success|failure|reuse}  (reuse = posible robo de token)
+ * - identity_service_tokens_total{result=success|failure}  (tokens pedidos por otros servicios)
  * - identity_outbox_pending                          (eventos aún no enviados: si crece, el broker no responde)
  */
 @Component
@@ -38,6 +39,11 @@ public class IdentityMetrics implements AuthenticationMetrics {
     @Override
     public void tokenRefresh(String result) {
         registry.counter("identity.token.refreshes", "result", result).increment();
+    }
+
+    @Override
+    public void serviceToken(String result) {
+        registry.counter("identity.service.tokens", "result", result).increment();
     }
 
     public void eventPublication(String result) {

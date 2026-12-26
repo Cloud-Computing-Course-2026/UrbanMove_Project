@@ -1,7 +1,7 @@
 # Peticiones de prueba manuales (cliente HTTP de IntelliJ).
 # Variables:
 #   - baseUrl: en http-client.env.json (entorno "local").
-#   - userPassword, adminEmail y adminPassword: en http-client.private.env.json (NO se versiona; ver .gitignore).
+#   - userPassword, adminEmail, adminPassword y reservationsClientSecret: en http-client.private.env.json (NO se versiona; ver .gitignore).
 #     userPassword la eliges tú; las de admin, con los valores de IDENTITY_ADMIN_EMAIL / IDENTITY_ADMIN_PASSWORD.
 # Los tokens no se escriben aqui: se capturan de la respuesta del login.
 
@@ -121,3 +121,17 @@ Content-Type: application/json
 {
   "refreshToken": "{{refreshToken}}"
 }
+
+### 13. Token del servicio de Reservas -> 200 con scope "fleet.assign fleet.release"
+POST {{baseUrl}}/auth/token
+Authorization: Basic reservations {{reservationsClientSecret}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials
+
+### 14. Secreto de servicio incorrecto -> 401
+POST {{baseUrl}}/auth/token
+Authorization: Basic reservations clave_falsa
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials

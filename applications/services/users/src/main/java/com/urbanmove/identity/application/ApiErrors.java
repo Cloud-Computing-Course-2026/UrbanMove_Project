@@ -2,6 +2,7 @@ package com.urbanmove.identity.application;
 
 import com.urbanmove.identity.model.AuthenticationFailedException;
 import com.urbanmove.identity.model.ForbiddenException;
+import com.urbanmove.identity.model.InvalidClientException;
 import com.urbanmove.identity.model.InvalidRequestException;
 import com.urbanmove.identity.model.UserAlreadyExistsException;
 import com.urbanmove.identity.observability.CorrelationFilter;
@@ -65,6 +66,14 @@ public class ApiErrors {
     ResponseEntity<ProblemDetail> unauthorized(AuthenticationFailedException ex, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .body(problem(HttpStatus.UNAUTHORIZED, ex.getMessage(), request));
+    }
+
+    /** Igual, pero en /auth/token: los servicios se autentican con Basic (id y secreto), no con un token. */
+    @ExceptionHandler(InvalidClientException.class)
+    ResponseEntity<ProblemDetail> invalidClient(InvalidClientException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"urbanmove\"")
                 .body(problem(HttpStatus.UNAUTHORIZED, ex.getMessage(), request));
     }
 

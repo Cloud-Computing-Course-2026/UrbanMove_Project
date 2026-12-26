@@ -86,6 +86,7 @@ Razonamiento y citas del temario en la [nota técnica de seguridad de Perfiles](
 | `PORT` | 8100 | Puerto de la API |
 | `MANAGEMENT_PORT` | igual que `PORT` | Puerto de Actuator (8180 en el Compose integrado) |
 | `JWT_SECRET` | — (obligatoria) | La misma clave que Identidad; sin ella no arranca (`StartupWithoutSecretTest`) |
+| `JWT_ISSUER` | — (obligatoria; `urbanmove-local` en Compose) | Emisor que se acepta, el mismo que en Identidad |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | H2 en `./data` | PostgreSQL `urbanmove_users` |
 | `PROFILES_EVENTS_ENABLED` | `false` (`true` en compose) | Consumir `UserRegistered` |
 | `RABBITMQ_HOST/PORT/USER/PASSWORD` | localhost/5672/—/— | Broker |

@@ -119,8 +119,8 @@ class SecurityTest {
 
     @Test
     void refusesToStartWithMissingOrShortJwtSecret() {
-        assertThatThrownBy(() -> new JwtManager("", Duration.ofMinutes(15), Clock.systemUTC())).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new JwtManager("demasiado-corto", Duration.ofMinutes(15), Clock.systemUTC())).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new JwtManager("", "urbanmove-test", Duration.ofMinutes(15), Clock.systemUTC())).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new JwtManager("demasiado-corto", "urbanmove-test", Duration.ofMinutes(15), Clock.systemUTC())).isInstanceOf(IllegalStateException.class);
     }
 
     private String login(String email, String password) throws Exception {

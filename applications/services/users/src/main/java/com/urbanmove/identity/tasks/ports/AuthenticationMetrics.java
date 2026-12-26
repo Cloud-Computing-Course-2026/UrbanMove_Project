@@ -10,4 +10,7 @@ public interface AuthenticationMetrics {
 
     /** @param result success, failure o reuse */
     void tokenRefresh(String result);
+
+    /** @param result success o failure */
+    void serviceToken(String result);
 }

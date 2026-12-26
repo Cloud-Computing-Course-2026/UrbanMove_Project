@@ -1,6 +1,7 @@
 package com.urbanmove.identity.tasks.ports;
 
 import com.urbanmove.identity.model.AuthenticatedUser;
+import com.urbanmove.identity.model.ServiceClient;
 import com.urbanmove.identity.model.UserCredential;
 import java.time.Duration;
 
@@ -10,6 +11,9 @@ public interface AccessTokens {
     Duration accessTokenTtl();
 
     String generateToken(UserCredential user);
+
+    /** Token de un servicio: sin datos de persona y válido solo donde los servicios se llaman entre sí. */
+    String generateServiceToken(ServiceClient client);
 
     /** Comprueba firma y caducidad; lanza una excepción si el token no es válido. */
     AuthenticatedUser validate(String token);

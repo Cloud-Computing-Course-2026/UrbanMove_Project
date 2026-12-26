@@ -11,20 +11,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.urbanmove.identity.model.AuthenticatedUser;
 import com.urbanmove.identity.model.Role;
 import com.urbanmove.identity.io.JwtManager;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
-import java.nio.charset.StandardCharsets;
+import com.urbanmove.profiles.TestTokens;
 import java.util.Base64;
-import java.util.Date;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 /** Pruebas de la mejora 3: el token identifica al usuario por su userId (UUID) en sub. */
 @SpringBootTest
@@ -40,8 +38,6 @@ class TokenTest {
     private JwtManager jwtManager;
     @Autowired
     private ObjectMapper json;
-    @Value("${urbanmove.jwt.secret}")
-    private String testSecret;
 
     @Test
     void tokenCarriesUserIdAsSubjectPlusEmailAndRole() throws Exception {
@@ -83,16 +79,23 @@ class TokenTest {
 
     @Test
     void rejectsOldFormatTokenWithEmailAsSubject() throws Exception {
-        // Firmado con la clave correcta pero con el formato anterior (sub = email): ya no es válido.
-        String oldToken = Jwts.builder()
-                .subject("antiguo@test.local")
-                .claim("role", "USER")
-                .expiration(new Date(System.currentTimeMillis() + 60_000))
-                .signWith(Keys.hmacShaKeyFor(testSecret.getBytes(StandardCharsets.UTF_8)))
-                .compact();
+        // Todo correcto salvo el formato anterior de sub (el email): ya no es válido.
+        verify(TestTokens.withSubject("antiguo@test.local")).andExpect(status().isUnauthorized());
+    }
 
-        mvc.perform(get("/auth/verify").header("Authorization", "Bearer " + oldToken))
-                .andExpect(status().isUnauthorized());
+    @Test
+    void rejectsTokensWithAWrongIssuerAudienceOrSubjectType() throws Exception {
+        UUID userId = UUID.randomUUID();
+        // Control: el mismo token sin cambios sí vale, luego cada rechazo se debe al claim cambiado.
+        verify(TestTokens.token(userId, "ana@test.local", "USER")).andExpect(status().isOk());
+
+        for (String token : TestTokens.withOneWrongClaim(userId).values()) {
+            verify(token).andExpect(status().isUnauthorized());
+        }
+    }
+
+    private ResultActions verify(String token) throws Exception {
+        return mvc.perform(get("/auth/verify").header("Authorization", "Bearer " + token));
     }
 
     private void register(String email) throws Exception {

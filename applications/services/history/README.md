@@ -11,13 +11,13 @@ Servicio de solo lectura que construye el historial de actividad a partir de eve
 
 ## API
 
-`GET /history/me?page=0&size=20` devuelve las entradas del usuario del token, de la más reciente a la más antigua según el instante del hecho. El usuario sale del `sub` del JWT de Identidad, verificado en local. Contrato en [openapi.yaml](src/main/resources/static/openapi.yaml), servido también en `/openapi.yaml`.
+`GET /history/me?page=0&size=20` devuelve las entradas del usuario del token, de la más reciente a la más antigua según el instante del hecho. El usuario sale del `sub` del JWT de Identidad, verificado en local según el [contrato del token](../users/docs/contrato-token.md). Contrato en [openapi.yaml](src/main/resources/static/openapi.yaml), servido también en `/openapi.yaml`.
 
 | Respuesta | Cuándo |
 | --- | --- |
 | 200 | Página del historial, vacía si no hay actividad |
 | 400 | `page` negativa o no numérica, o `size` fuera de 1 a 100 |
-| 401 | Falta el token, está manipulado o ha caducado |
+| 401 | Falta el token, está manipulado, ha caducado, es de otro emisor, no incluye `history` en `aud` o es de un servicio |
 
 ## Eventos
 
@@ -41,6 +41,7 @@ urbanmove.events --UserRegistered--> urbanmove.history.user-registered
 | --- | --- |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | Base `urbanmove_history`. En Compose la contraseña es `HISTORY_DB_PASSWORD` |
 | `JWT_SECRET` | El mismo que Identidad, mínimo 32 bytes. Sin él el servicio no arranca |
+| `JWT_ISSUER` | Emisor que se acepta, el mismo que Identidad. Sin él el servicio no arranca. `urbanmove-local` en Compose |
 | `HISTORY_EVENTS_ENABLED` | Consumo de eventos. `false` por defecto, `true` en Compose |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | Conexión con RabbitMQ |
 | `PORT`, `MANAGEMENT_PORT` | API (8111) y Actuator interno (8181) |

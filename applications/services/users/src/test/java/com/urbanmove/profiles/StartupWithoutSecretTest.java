@@ -32,6 +32,7 @@ class StartupWithoutSecretTest {
     private static ConfigurableApplicationContext start(String jwtSecret) {
         return new SpringApplicationBuilder(ProfilesServiceApplication.class).run(
                 "--JWT_SECRET=" + jwtSecret,
+                "--JWT_ISSUER=" + TestTokens.ISSUER,
                 "--PORT=0",
                 "--PROFILES_EVENTS_ENABLED=false",
                 "--DB_URL=jdbc:h2:mem:startup;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE",
