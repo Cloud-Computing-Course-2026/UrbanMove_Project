@@ -1,6 +1,6 @@
 # Contrato del token de Identidad
 
-**Versión 1.0.0 · 26 de diciembre de 2026.** Contrato previo a la implementación, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad todavía no emite `iss`, `aud`, `subject_type` ni `scope`, ni ofrece `POST /auth/token`. El trabajo se sigue en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
+**Versión 1.0.0 · 26 de diciembre de 2026.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad ya emite estos tokens y ofrece `POST /auth/token`. Falta que Usuarios e Historial comprueben `iss`, `aud` y `subject_type`. El trabajo se sigue en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
 
 Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son JWT firmados con HS256 y la clave `JWT_SECRET`.
 
@@ -17,7 +17,7 @@ Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son 
 | `iat`, `exp` | Segundos Unix. `exp` = `iat` + 900 (15 minutos) | Igual. No hay refresh token |
 
 - `aud` es siempre una lista, aunque tenga un solo valor. Usa los nombres de dominio del [ADR-01](../../../../docs/adr/ADR-01-microservicios-y-contenerizacion-portable.md): `users` cubre Identidad y Perfiles, que son un solo servicio.
-- Cada servicio nuevo que reciba tokens de personas (Reservas, Viajes, Monedero…) tendrá que añadirse a `aud` antes de validarlos. Identidad mantendrá esa lista en un único punto de su código, así que será un cambio pequeño y compatible. Los tokens emitidos antes del cambio no llevarán el valor nuevo hasta que se renueven.
+- Cada servicio nuevo que reciba tokens de personas (Reservas, Viajes, Monedero…) tendrá que añadirse a `aud` antes de validarlos. La lista está solo en [TokenAudience](../src/main/java/com/urbanmove/identity/model/TokenAudience.java), así que es un cambio pequeño y compatible. Los tokens emitidos antes del cambio no llevarán el valor nuevo hasta que se renueven.
 - El orden de los permisos dentro de `scope` no significa nada.
 - Un servicio debe ignorar los claims y permisos que no conozca. Añadirlos es un cambio compatible.
 
@@ -89,7 +89,7 @@ Casos que se deben rechazar, vistos desde un Flota local:
 | Token de USER al asignar un vehículo (`fleet.assign`) | 403 |
 | Token de Viajes al asignar un vehículo (`fleet.assign`) | 403 |
 
-Mientras Identidad no emita estos claims, un servicio puede probar su validación firmando tokens en sus tests con una clave exclusiva de pruebas.
+Un servicio puede probar su validación sin arrancar Identidad firmando tokens en sus tests con una clave exclusiva de pruebas.
 
 ## Cómo obtiene su token un servicio
 
@@ -120,7 +120,7 @@ grant_type=client_credentials
 
 El servicio reutiliza el token hasta poco antes de que caduque y entonces pide otro. No necesita conocer `JWT_SECRET`.
 
-Un token de servicio no vale como token de una persona: Usuarios e Historial no están en su `aud`, su `subject_type` es `service` y no lleva `email` ni `role`.
+Un token de servicio no vale como token de una persona: Usuarios e Historial no están en su `aud`, su `sub` no es un UUID, su `subject_type` es `service` y no lleva `email` ni `role`.
 
 ## Límites conocidos
 

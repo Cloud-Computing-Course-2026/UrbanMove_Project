@@ -1,5 +1,9 @@
 package com.urbanmove.identity;
 
+import com.urbanmove.identity.tasks.ServiceTokenTask;
+import com.urbanmove.identity.tasks.ports.AccessTokens;
+import com.urbanmove.identity.tasks.ports.AuthenticationMetrics;
+import com.urbanmove.identity.tasks.ports.ServiceCredentials;
 import java.time.Clock;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -22,5 +26,12 @@ public class IdentityServiceApplication {
     @Bean
     Clock clock() {
         return Clock.systemUTC();
+    }
+
+    /** Se crea aquí y no con @Service: así el caso de uso no depende de Spring (ADR-16). */
+    @Bean
+    ServiceTokenTask serviceTokenTask(ServiceCredentials credentials, AccessTokens accessTokens,
+                                      AuthenticationMetrics metrics) {
+        return new ServiceTokenTask(credentials, accessTokens, metrics);
     }
 }

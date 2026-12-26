@@ -3,10 +3,12 @@ package com.urbanmove.identity.io;
 import com.urbanmove.identity.model.AuthenticatedUser;
 import com.urbanmove.identity.model.Role;
 import com.urbanmove.identity.model.Scope;
+import com.urbanmove.identity.model.ServiceClient;
 import com.urbanmove.identity.model.TokenAudience;
 import com.urbanmove.identity.model.UserCredential;
 import com.urbanmove.identity.tasks.ports.AccessTokens;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,6 +19,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 
 /** Adaptador del puerto AccessTokens: firma y verifica JWT HS256 con jjwt. Claims en docs/contrato-token.md. */
@@ -61,19 +64,30 @@ public class JwtManager implements AccessTokens {
 
     @Override
     public String generateToken(UserCredential user) {
+        // sub = userId (UUID): identificador estable
+        return token(user.getId().toString(), "user", TokenAudience.FOR_PEOPLE, user.getRole().scopes())
+                .claim("email", user.getEmail())
+                .claim("role", user.getRole().name())
+                .compact();
+    }
+
+    @Override
+    public String generateServiceToken(ServiceClient client) {
+        return token(client.clientId(), "service", TokenAudience.FOR_SERVICES, client.account().scopes()).compact();
+    }
+
+    /** Lo común a los dos tipos de token: emisor, audiencia, sujeto, permisos, caducidad y firma. */
+    private JwtBuilder token(String subject, String subjectType, List<String> audience, List<Scope> scopes) {
         Instant now = clock.instant();
         return Jwts.builder()
                 .issuer(issuer)
-                .audience().add(TokenAudience.FOR_PEOPLE).and()
-                .subject(user.getId().toString())          // sub = userId (UUID): identificador estable
-                .claim("subject_type", "user")
-                .claim("email", user.getEmail())
-                .claim("role", user.getRole().name())
-                .claim("scope", Scope.format(user.getRole().scopes()))
+                .audience().add(audience).and()
+                .subject(subject)
+                .claim("subject_type", subjectType)
+                .claim("scope", Scope.format(scopes))
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
-                .signWith(key)
-                .compact();
+                .signWith(key);
     }
 
     /**

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: UrbanMove Identity
-  version: 1.0.0
+  version: 1.1.0
   description: 'Autenticación, tokens JWT y roles (USER, MAINTENANCE, ADMIN).
 
     Todas las respuestas devuelven la cabecera X-Correlation-ID; los errores son application/problem+json.
@@ -116,6 +116,63 @@ paths:
                 $ref: '#/components/schemas/User'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /auth/token:
+    post:
+      summary: Token para un servicio (client credentials de OAuth 2.0)
+      description: Solo para Reservas y Viajes. El token vale para Flota y no sirve
+        como token de una persona. No hay refresh token; al caducar se pide otro.
+      security:
+      - clientBasic: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+              - grant_type
+              properties:
+                grant_type:
+                  type: string
+                  enum:
+                  - client_credentials
+      responses:
+        '200':
+          description: Token emitido
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceTokenResponse'
+              example:
+                access_token: <JWT>
+                token_type: Bearer
+                expires_in: 900
+                scope: fleet.assign fleet.release
+        '400':
+          description: grant_type ausente o distinto de client_credentials
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Credenciales de servicio ausentes o incorrectas. No indica
+            si falla el id o el secreto.
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+                example: Basic realm="urbanmove"
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /admin/users:
     post:
       summary: Alta de usuario con rol (solo ADMIN)
@@ -287,7 +344,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access token emitido por Identidad
+      description: Access token emitido por Identidad. Claims y permisos en docs/contrato-token.md.
+    clientBasic:
+      type: http
+      scheme: basic
+      description: Id y secreto del servicio
   parameters:
     CorrelationId:
       name: X-Correlation-ID
@@ -382,7 +443,8 @@ components:
       properties:
         accessToken:
           type: string
-          description: JWT HS256 con sub=userId y claims email y role
+          description: JWT HS256 con iss, aud, sub=userId, subject_type=user, email,
+            role y scope (permisos según el rol)
         refreshToken:
           type: string
           description: Opaco; el servicio solo guarda su hash SHA-256
@@ -393,6 +455,29 @@ components:
         expiresIn:
           type: integer
           description: Segundos de vida del access token (900 por defecto)
+    ServiceTokenResponse:
+      type: object
+      description: Nombres de campo de OAuth 2.0
+      required:
+      - access_token
+      - token_type
+      - expires_in
+      - scope
+      properties:
+        access_token:
+          type: string
+          description: JWT HS256 con iss, aud=[fleet], sub=id del servicio, subject_type=service
+            y scope. Sin email ni role
+        token_type:
+          type: string
+          enum:
+          - Bearer
+        expires_in:
+          type: integer
+          description: Segundos de vida del token (900 por defecto)
+        scope:
+          type: string
+          description: Permisos separados por espacios
     Problem:
       type: object
       properties:

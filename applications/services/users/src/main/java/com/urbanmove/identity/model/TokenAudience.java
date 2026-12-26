@@ -8,6 +8,7 @@ import java.util.List;
  */
 public final class TokenAudience {
     public static final List<String> FOR_PEOPLE = List.of("users", "history", "fleet");
+    public static final List<String> FOR_SERVICES = List.of("fleet");
 
     private TokenAudience() {
     }
