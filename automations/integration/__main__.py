@@ -6,7 +6,11 @@ if __name__ == "__main__":
         from .adapters.outbound.fleet_chaos import ComposeFleet
 
         scenario = sys.argv.pop(1)
-        raise SystemExit(run(ComposeFleet(2 if scenario == "CH-FLT-02" else 1), scenario))
+        fleet = ComposeFleet(2 if scenario == "CH-FLT-02" else 1)
+        if scenario == "CH-FLT-02":
+            from .adapters.outbound.nginx import Nginx
+            fleet.balancer = Nginx(fleet.compose)
+        raise SystemExit(run(fleet, scenario))
 
     from .adapters.inbound.contracts import run
     from .adapters.outbound.contracts import Repository

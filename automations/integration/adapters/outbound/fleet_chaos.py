@@ -8,17 +8,25 @@ import json
 import os
 from pathlib import Path
 from secrets import token_hex
+import ssl
 import subprocess
 from uuid import UUID
-from urllib.request import build_opener, ProxyHandler, Request
+from urllib.request import build_opener, HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request
 
 from ...domain.fleet_chaos import Delivery
 
 COMPOSE = Path(__file__).with_name("fleet-chaos.compose.yaml")
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 class ComposeFleet:
     def __init__(self, replicas=1):
+        self.balancer = None
+        self.stopped = None
         self.replicas = replicas
         self.project = f"ch-flt-0{replicas}-" + token_hex(8)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("COMPOSE_")}
@@ -30,7 +38,10 @@ class ComposeFleet:
         self.client = build_opener(ProxyHandler({}))
 
     def compose(self, *args, timeout=60):
-        command = ["docker", "compose", "-p", self.project, "-f", str(COMPOSE), *args]
+        command = ["docker", "compose", "-p", self.project, "-f", str(COMPOSE)]
+        if self.balancer:
+            command.extend(["-f", str(COMPOSE.with_name("fleet-balancing.compose.yaml"))])
+        command.extend(args)
         try:
             return subprocess.run(command, env=self.env, stdout=subprocess.PIPE,
                                   check=True, text=True, timeout=timeout).stdout.strip()
@@ -44,12 +55,23 @@ class ComposeFleet:
             env=self.env, text=True, timeout=15).strip()
         if not all(host.startswith(("unix://", "npipe://")) for host in
                    (endpoint, self.env.get("DOCKER_HOST") or endpoint)):
-            raise RuntimeError("CH-FLT-01 requiere un motor Docker local")
+            raise RuntimeError("El ensayo requiere un motor Docker local")
         print(f"Proyecto desechable {self.project}", flush=True)
         try:
             self.compose("up", "--scale", f"fleet={self.replicas}", "--build", "--wait", "--wait-timeout", "150", timeout=600)
-            self.nodes = [self.address("fleet", 8103, n + 1) for n in range(self.replicas)]
-            self.fleet = self.nodes[0]
+            if self.balancer:
+                context = ssl.create_default_context(cadata=self.balancer.certificate())
+                self.client = build_opener(ProxyHandler({}), NoRedirect(), HTTPSHandler(context=context))
+                self.fleet = self.balancer.origin
+                try:
+                    self.request("/actuator/health/readiness")
+                except HTTPError as error:
+                    if error.code != 404:
+                        raise
+                else:
+                    raise RuntimeError("Sonda privada accesible por el balanceador")
+            else:
+                self.fleet = self.address("fleet", 8103)
             self.broker = self.address("rabbitmq", 15672)
             yield self
         finally:
@@ -71,8 +93,8 @@ class ComposeFleet:
         self.compose("start", "rabbitmq", timeout=150)
         self.broker = self.address("rabbitmq", 15672)
 
-    def request(self, path, *, method="GET", body=None, headers=None, broker=False, node=None, with_status=False):
-        url = (self.broker if broker else node or self.fleet) + path
+    def request(self, path, *, method="GET", body=None, headers=None, broker=False, with_status=False):
+        url = (self.broker if broker else self.fleet) + path
         req = Request(url, method=method, headers=headers or {})
         if path.startswith("/api/v2/"):
             req.add_header("Authorization", "Bearer " + self.token("/assignments/" in path))
@@ -83,7 +105,9 @@ class ComposeFleet:
             req.add_header("Content-Type", "application/json")
             req.data = json.dumps(body).encode()
         with self.client.open(req, timeout=5) as response:
-            return json.load(response), response.status if with_status else response.headers
+            if with_status:
+                return json.load(response), response.status, UUID(response.headers["X-Correlation-Id"])
+            return json.load(response), response.headers
 
     def token(self, service):
         # Synthetic clients only. The ephemeral key is unique to this Compose project.
@@ -100,10 +124,11 @@ class ComposeFleet:
 
     def healthy(self):
         try:
-            for node in self.nodes:
-                health, _ = self.request("/actuator/health/readiness", node=node)
-                if health["status"] != "UP":
+            if self.balancer:
+                if len(self.balancer.ready()) != self.replicas:
                     return False
+            elif self.request("/actuator/health/readiness")[0]["status"] != "UP":
+                return False
             self.request("/api/overview", broker=True)
             return True
         except OSError:
@@ -163,33 +188,42 @@ psql -h 127.0.0.1 -U reservations -d "$1" -Atc 'SELECT 1' 2>&1 || true"""
             if database == "urbanmove_fleet" and "permission denied for database" not in output:
                 raise RuntimeError("No se pudo demostrar el aislamiento de Flota")
 
-    def assignment(self, node, operation, vehicle=None, release=False):
+    def probe(self, vehicle):
+        _, headers = self.request("/api/v2/fleet/vehicles/" + vehicle)
+        return UUID(headers["X-Correlation-Id"])
+
+    def assignment(self, operation, vehicle=None, release=False):
         path = "/api/v2/fleet/assignments/" + operation + ("/release" if release else "")
         try:
-            return self.request(path, node=self.nodes[node], with_status=True,
+            return self.request(path, with_status=True,
                                 method="PUT" if release or vehicle else "GET",
                                 body={"vehicleId": vehicle} if vehicle else None)
         except HTTPError as error:
             if error.code == 409:
-                return {}, error.code
+                return {}, error.code, UUID(error.headers["X-Correlation-Id"])
             raise
 
-    def stop_node(self, node):
+    def interrupt(self, replica):
         ids = self.compose("ps", "-q", "fleet").splitlines()
-        if len(ids) != 2:
-            raise RuntimeError("Se requieren dos réplicas")
+        if len(ids) != 2 or replica not in {"r1", "r2"} or self.stopped:
+            raise RuntimeError("Destinos de prueba no verificables")
+        expected = f"/{self.project}-fleet-{replica[1]}"
         for cid in ids:
-            port = subprocess.check_output(["docker", "port", cid, "8103/tcp"], env=self.env,
-                                           text=True, timeout=15).strip()
-            if "http://" + port == self.nodes[node]:
-                self.stopped = cid
-                self.fleet = self.nodes[1 - node]
+            name = subprocess.check_output(["docker", "inspect", "--format", "{{.Name}}", cid],
+                                           env=self.env, text=True, timeout=15).strip()
+            if name == expected:
+                self.stopped = replica, cid
                 subprocess.run(["docker", "kill", cid], env=self.env, check=True, timeout=30)
-                if self.compose("ps", "-q", "fleet").splitlines() != [next(x for x in ids if x != cid)]:
+                if set(self.compose("ps", "-q", "fleet").splitlines()) != set(ids) - {cid}:
                     raise RuntimeError("La caída no dejó exactamente una réplica")
                 return
         raise RuntimeError("Réplica ganadora no identificada")
 
-    def restart_node(self, node):
-        subprocess.run(["docker", "start", self.stopped], env=self.env, check=True, timeout=45)
-        self.nodes[node] = self.address("fleet", 8103, node + 1)
+    def restore(self, replica):
+        if not self.stopped:
+            return
+        target, cid = self.stopped
+        if replica != target:
+            raise RuntimeError("Destino de recuperación distinto del interrumpido")
+        subprocess.run(["docker", "start", cid], env=self.env, check=True, timeout=45)
+        self.stopped = None

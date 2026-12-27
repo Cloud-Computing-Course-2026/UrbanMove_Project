@@ -1,0 +1,19 @@
+services:
+  fleet:
+    ports: !reset []
+  edge:
+    image: nginx:1.28.3@sha256:146adea4768b83c607d0bdfa4188464e3da6e0a3ad4475db1d1d8f64f27c29cc
+    environment:
+      PROJECT: ${COMPOSE_PROJECT_NAME:?}
+    entrypoint: ["/bin/sh", "/probe.sh"]
+    volumes:
+      - ./fleet-nginx.sh:/probe.sh:ro
+    tmpfs:
+      - /run/pilot
+    ports:
+      - "127.0.0.1::8443"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/ready"]
+      interval: 2s
+      timeout: 3s
+      retries: 65

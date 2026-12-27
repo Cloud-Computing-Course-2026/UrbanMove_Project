@@ -51,14 +51,16 @@ El [caso de uso](application/fleet_chaos.py) muestra cinco fases. El ensayo exig
 
 ## CH-FLT-02
 
-El [contrato de balanceo](../../docs/contracts/balanceo-flota.md) define la variante futura con origen único. El comando siguiente sigue probando las réplicas directamente.
-
-Desde la raíz, con los mismos requisitos de CH-FLT-01, ejecutar:
+Desde la raíz, usar los requisitos de CH-FLT-01 y una versión de Compose compatible con `!reset` y los nombres estándar de contenedores con guiones.
 
 ```sh
 python -m automations.integration CH-FLT-02 --remove-test-volumes
 ```
 
-El [caso de uso](application/replica.py) solicita dos instancias del mismo servicio y dirige las peticiones a sus puertos locales. La prueba comprueba primero las credenciales de Reservas contra su base y exige el rechazo de la conexión a Flota. Envía dos asignaciones de forma concurrente y localiza el contenedor ganador dentro del proyecto temporal. Interrumpe ese proceso con `docker kill` y lo reincorpora mediante `docker start`. Las comprobaciones posteriores a la caída usan exclusivamente la asignación persistida y la clave del cliente.
+El [entorno de balanceo](adapters/outbound/fleet-balancing.compose.yaml) retira los puertos de ambas réplicas. Solo NGINX publica el acceso a Flota en `https://localhost` con un puerto dinámico de loopback. El cliente confía en el certificado efímero de esta ejecución, verifica su nombre y rechaza redirecciones. La clave y los registros privados del proxy permanecen en memoria temporal. El cliente comprueba que la sonda de disponibilidad devuelve 404 por la entrada pública.
 
-El resultado correcto termina en `CH-FLT-02 OK`. La prueba descarta el contenido de la respuesta inicial después de identificar la réplica con el 201. No corta el tráfico en la red. El balanceador gestionado y la restauración de PostgreSQL desde copia pertenecen a la prueba de portabilidad. El workflow de caos ejecuta ambos escenarios por separado. Los dobles de prueba cubren también el caso de dos ganadores y el de pérdida de la asignación.
+El [monitor local](adapters/outbound/fleet-nginx.sh) consulta las sondas privadas, valida la configuración cuando cambia el conjunto de destinos y recarga NGINX. El [adaptador](adapters/outbound/nginx.py) consulta los destinos activos y atribuye respuestas mediante el identificador de correlación del servicio. No se usa el orden de envío para identificar al ganador. Véase el [contrato común](../../docs/contracts/balanceo-flota.md).
+
+El [caso de uso](application/replica.py) comprueba el aislamiento de Reservas y la distribución de lecturas. Tras dos asignaciones concurrentes exige un 201 y un 409. Interrumpe el contenedor ganador del proyecto temporal y descarta el cuerpo de la respuesta. Espera la retirada del destino antes de consultar y repetir por la misma dirección. Restaura la réplica incluso ante fallo y vuelve a comprobar ambas mediante lecturas nuevas. La salida muestra las réplicas, las correlaciones y la duración de las lecturas por fase. Debe terminar en `CH-FLT-02 OK`.
+
+El ensayo simula la pérdida de respuesta. No mide indisponibilidad durante la convergencia. La restauración desde copia y el balanceo en AWS se verifican aparte.

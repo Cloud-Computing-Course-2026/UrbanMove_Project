@@ -203,9 +203,13 @@ El recuento corresponde a estas ejecuciones. La entrega sigue siendo al menos un
 [Ejecutar el escenario](../automations/integration/README.md#ch-flt-02). Hipótesis según ADR-14 y ADR-24: si el proceso ganador cae tras confirmar una asignación, otra réplica debe recuperarla por su identificador sin asignar dos veces el vehículo.
 
 1. Comprobar la salud de las dos réplicas y el aislamiento de la base de Flota respecto a Reservas. Registrar un vehículo y lanzar dos solicitudes concurrentes. Exigir un 201 y un 409.
-2. Apagar la réplica ganadora. Conservar solo los identificadores del cliente para la recuperación.
+2. Identificar la réplica ganadora por la correlación del 201 en NGINX. Apagarla y verificar su retirada. Conservar solo los identificadores del cliente para la recuperación.
 3. Consultar y repetir en la superviviente. Exigir 200, la misma operación activa y versión 1. Comprobar el conflicto de una segunda operación, liberar dos veces y exigir versión 2. Crear otra asignación.
 4. Reiniciar el proceso interrumpido y esperar que ambas réplicas estén disponibles.
 5. Repetir la liberación antigua desde la réplica recuperada. La nueva asignación debe seguir activa en versión 3 y el historial tener exactamente cuatro cambios.
+
+Evidencia local en Docker con dos instancias de Flota, PostgreSQL 17 y RabbitMQ 4. Se observó el rechazo de acceso de Reservas a la base de Flota, un único ganador, recuperación por la superviviente y una liberación tardía inocua. La prueba empleó tokens de ensayo y un único origen HTTPS en NGINX. Se observaron lecturas en r1 y r2 antes del fallo, solo en r2 al retirar r1 y en ambas después de reincorporarla. La liberación tardía conservó la versión 3 y el historial de cuatro cambios. Quedan fuera los clientes reales, el DNS de despliegue y AWS.
+
+### Referencia histórica del ensayo anterior a NGINX
 
 Evidencia local en Docker con dos instancias de Flota, PostgreSQL 17 y RabbitMQ 4. Se observó el rechazo de acceso de Reservas a la base de Flota, un único ganador, recuperación por la superviviente y una liberación tardía inocua. La prueba usa tokens de ensayo y puertos directos. El recorrido con los servicios reales, el balanceador y AWS se verifica aparte.
