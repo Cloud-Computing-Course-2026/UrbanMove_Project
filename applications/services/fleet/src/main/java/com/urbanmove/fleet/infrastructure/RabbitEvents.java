@@ -45,6 +45,15 @@ public class RabbitEvents {
                 BindingBuilder.bind(queue).to(fleetExchange).with("urbanmove.fleet.*.v1"));
     }
 
+    @Bean
+    @ConditionalOnProperty(name = {"fleet.events.pilot-queue", "fleet.events.pilot-consumer"}, havingValue = "true")
+    PilotListener pilotListener(org.springframework.jdbc.core.JdbcTemplate db,
+                                org.springframework.transaction.support.TransactionTemplate tx,
+                                io.micrometer.core.instrument.MeterRegistry meters,
+                                com.fasterxml.jackson.databind.ObjectMapper json) {
+        return new PilotListener(new PilotInbox(db, tx, meters), json);
+    }
+
     @Scheduled(fixedDelayString = "${fleet.events.interval-ms:1000}")
     public void publishBatch() {
         try {
