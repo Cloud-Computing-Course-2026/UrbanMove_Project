@@ -2,13 +2,28 @@ services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: fleet_test
-      POSTGRES_USER: fleet
-      POSTGRES_PASSWORD: ${CHAOS_DB_PASSWORD:?}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${CHAOS_ROOT_PASSWORD:?}
+      USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:?}
+      FLEET_DB_PASSWORD: ${FLEET_DB_PASSWORD:?}
+      STATIONS_DB_PASSWORD: ${STATIONS_DB_PASSWORD:?}
+      RESERVATIONS_DB_PASSWORD: ${RESERVATIONS_DB_PASSWORD:?}
+      RENTALS_DB_PASSWORD: ${RENTALS_DB_PASSWORD:?}
+      WALLET_DB_PASSWORD: ${WALLET_DB_PASSWORD:?}
+      PRICING_DB_PASSWORD: ${PRICING_DB_PASSWORD:?}
+      MAINTENANCE_DB_PASSWORD: ${MAINTENANCE_DB_PASSWORD:?}
+      GEOLOCATION_DB_PASSWORD: ${GEOLOCATION_DB_PASSWORD:?}
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?}
+      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?}
+      ADMINISTRATION_DB_PASSWORD: ${ADMINISTRATION_DB_PASSWORD:?}
+      HISTORY_DB_PASSWORD: ${HISTORY_DB_PASSWORD:?}
+    volumes:
+      - ../../../../applications/infrastructure/init.sql:/opt/urbanmove/init.sql:ro
+      - ./fleet-test-init.sql:/docker-entrypoint-initdb.d/10-domains.sql:ro
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "fleet", "-d", "fleet_test"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fleet", "-d", "urbanmove_fleet"]
       interval: 2s
       timeout: 5s
       retries: 30
@@ -37,13 +52,17 @@ services:
       rabbitmq:
         condition: service_healthy
     environment:
-      DB_URL: jdbc:postgresql://postgres:5432/fleet_test
+      DB_URL: jdbc:postgresql://postgres:5432/urbanmove_fleet
       DB_USER: fleet
-      DB_PASSWORD: ${CHAOS_DB_PASSWORD:?}
+      DB_PASSWORD: ${FLEET_DB_PASSWORD:?}
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: pilot
       SPRING_RABBITMQ_PASSWORD: ${CHAOS_MQ_PASSWORD:?}
-      FLEET_API_VERSION: v1
+      FLEET_API_VERSION: v2
+      JWT_SECRET: ${CHAOS_JWT:?}
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,metrics
+      FLEET_MONITOR_MS: "1000"
+      FLEET_ALERT_SECONDS: "1"
       JWT_ISSUER: urbanmove-local
       FLEET_EVENTS_ENABLED: "true"
       FLEET_EVENTS_PILOT_QUEUE: "true"

@@ -24,9 +24,9 @@ public class JdbcOutbox implements Outbox {
                 UPDATE fleet_outbox o SET lease = ?, attempts = attempts + 1,
                     available_at = CURRENT_TIMESTAMP + INTERVAL '30 seconds'
                 FROM candidate c WHERE o.event_id = c.event_id
-                RETURNING o.event_id, routing_key, payload, lease, attempts
+                RETURNING o.event_id, routing_key, payload, lease, attempts, request_id
                 """, (rs, row) -> new Delivery(rs.getObject(1, UUID.class), rs.getString(2),
-                        rs.getString(3), rs.getObject(4, UUID.class), rs.getInt(5)), UUID.randomUUID())
+                        rs.getString(3), rs.getObject(4, UUID.class), rs.getInt(5), rs.getObject(6, UUID.class)), UUID.randomUUID())
                 .stream().findFirst();
     }
 

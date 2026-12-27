@@ -32,7 +32,7 @@ public class FleetErrors extends ResponseEntityExceptionHandler {
             default -> HttpStatus.CONFLICT;
         };
         var detail = ProblemDetail.forStatusAndDetail(status, failure.getMessage());
-        detail.setProperty("correlationId", java.util.UUID.randomUUID());
+        detail.setProperty("correlationId", FleetTrace.currentOr(java.util.UUID.randomUUID()));
         detail.setProperty("code", failure.code());
         return detail;
     }

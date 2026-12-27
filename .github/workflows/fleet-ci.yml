@@ -18,7 +18,7 @@ jobs:
         image: rabbitmq:4-management-alpine
         env:
           RABBITMQ_DEFAULT_USER: fleet_test
-          RABBITMQ_DEFAULT_PASS: fleet_test
+          RABBITMQ_DEFAULT_PASS: ${{ secrets.CI_RABBIT_PASSWORD }}
         ports: ['5672:5672']
         options: >-
           --health-cmd "rabbitmq-diagnostics -q check_running"
@@ -28,7 +28,7 @@ jobs:
         env:
           POSTGRES_DB: fleet_test
           POSTGRES_USER: fleet_test
-          POSTGRES_PASSWORD: fleet_test
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U fleet_test -d fleet_test"
@@ -38,10 +38,10 @@ jobs:
       FLEET_EVENTS_ENABLED: 'false'
       SPRING_RABBITMQ_HOST: localhost
       SPRING_RABBITMQ_USERNAME: fleet_test
-      SPRING_RABBITMQ_PASSWORD: fleet_test
+      SPRING_RABBITMQ_PASSWORD: ${{ secrets.CI_RABBIT_PASSWORD }}
       FLEET_TEST_DB_URL: jdbc:postgresql://localhost:5432/fleet_test
       FLEET_TEST_DB_USER: fleet_test
-      FLEET_TEST_DB_PASSWORD: fleet_test
+      FLEET_TEST_DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
     steps:
       - uses: actions/checkout@v5
         with:

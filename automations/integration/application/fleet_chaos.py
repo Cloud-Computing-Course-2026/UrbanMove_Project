@@ -9,6 +9,7 @@ from ..domain.fleet_chaos import CREATED, UPDATED, MODEL, Delivery, check_messag
 class TestEnvironment(Protocol):
     def healthy(self) -> bool: ...
     def register(self, vehicle: str) -> str: ...
+    def lag_alert(self) -> bool: ...
     def stop_broker(self) -> None: ...
     def start_broker(self) -> None: ...
     def edit(self, vehicle: str, etag: str, key: str, model: str) -> None: ...
@@ -61,6 +62,7 @@ def run_chaos(env: TestEnvironment, report, wait=wait_for):
         pending = delivery(1)
         require(not pending.sent, "Evento confirmado durante el corte")
         wait(lambda: delivery(1).retry_scheduled(), "No se observó un reintento pendiente")
+        wait(env.lag_alert, "La alerta de retraso no se activó")
         report(f"Evento pendiente {pending.event_id} · versión 1")
     finally:
         report("4/5 · Arrancar el mismo RabbitMQ")
@@ -69,6 +71,7 @@ def run_chaos(env: TestEnvironment, report, wait=wait_for):
     report("5/5 · Verificar recuperación sin reenviar la edición")
     wait(env.healthy, "El sistema no recuperó la salud")
     wait(lambda: delivery(1).sent, "No se recuperó la entrega")
+    wait(lambda: not env.lag_alert(), "Alerta activa después de la recuperación")
     final = delivery(1)
     require(final.event_id == pending.event_id and final.attempts >= 2,
             "El reintento no conserva la identidad del evento")
