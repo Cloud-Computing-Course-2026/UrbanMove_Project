@@ -51,6 +51,8 @@ El [caso de uso](application/fleet_chaos.py) muestra cinco fases. El ensayo exig
 
 ## CH-FLT-02
 
+El [contrato de balanceo](../../docs/contracts/balanceo-flota.md) define la variante futura con origen único. El comando siguiente sigue probando las réplicas directamente.
+
 Desde la raíz, con los mismos requisitos de CH-FLT-01, ejecutar:
 
 ```sh

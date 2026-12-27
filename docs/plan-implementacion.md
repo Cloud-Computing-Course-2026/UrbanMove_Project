@@ -80,7 +80,7 @@ La definición de cada criterio permanece únicamente en [ADR-06](adr/ADR-06-inf
 | INF-01 | E2 local, E5 AWS; E7 consolida evidencia | Pendiente |
 | INF-02 | E2 local, E5 AWS; E7 consolida evidencia | Pendiente |
 | INF-03 | E5 y E7, con funcionalidades de E3/E4 disponibles | Pendiente |
-| INF-04 | E2 local y E5 AWS; E6 para garantías específicas de producción | Pendiente |
+| INF-04 | E2 local y E5 AWS; E6 para garantías específicas de producción | [Contrato de balanceo de Flota](contracts/balanceo-flota.md) diseñado. Pendientes adaptadores NGINX y ALB y verificación por entorno. |
 | INF-05 | E2 y E5, con permisos y pruebas negativas por servicio | Pendiente |
 | INF-06 | E4 y E5 prueban reentregas, lotes y fallos de ejecución de las funciones. E7 contrasta ambos entornos. | Pendiente |
 | INF-07 | E4 local y E5 AWS, con autorizaciones SES y adaptadores disponibles | Pendiente |
