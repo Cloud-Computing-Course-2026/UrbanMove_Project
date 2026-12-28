@@ -1,6 +1,6 @@
 # Registro de decisiones arquitectónicas de UrbanMove
 
-Cada fichero ADR es la fuente de su decisión. El registro reúne 25 decisiones. Están aceptados ADR-01, ADR-02, ADR-06, ADR-13, ADR-14, ADR-16, ADR-17, ADR-20, ADR-21, ADR-22, ADR-23, ADR-24 y ADR-25. ADR-19 está aprobado. Siguen propuestos ADR-03 a ADR-05, ADR-07 a ADR-12, ADR-15 y ADR-18.
+Cada fichero ADR es la fuente de su decisión. El registro reúne 26 decisiones. Están aceptados ADR-01, ADR-02, ADR-06, ADR-13, ADR-14, ADR-16, ADR-17, ADR-20, ADR-21, ADR-22, ADR-23, ADR-24, ADR-25 y ADR-26. ADR-19 está aprobado. Siguen propuestos ADR-03 a ADR-05, ADR-07 a ADR-12, ADR-15 y ADR-18.
 
 Los ADR-20 y ADR-21 conservan decisiones específicas de Viajes adicionales a las decisiones ADR-01 a ADR-19. La reorganización documental se realizó el 14 de diciembre de 2026.
 
@@ -35,6 +35,7 @@ El 15 de diciembre de 2026 se acepta ADR-06 para Docker local y AWS, con ECS Far
 | [ADR-23](ADR-23-estructura-del-repositorio.md) | Estructura del repositorio por ciclo de vida | Aceptado el 21 de diciembre de 2026. Carpetas migradas, automatización pendiente |
 | [ADR-24](ADR-24-estrategia-de-pruebas.md) | Estrategia de pruebas, cobertura y fallos provocados | Aceptado el 21 de diciembre de 2026. CH-FLT-01 y CH-FLT-02 verificados en Docker local. Aplicación parcial |
 | [ADR-25](ADR-25-devops-en-arquitectura-hexagonal.md) | Automatización DevOps con puertos y adaptadores | Aceptado el 21 de diciembre de 2026. Primeros controles y ensayo de Flota en integración. Aplicación parcial |
+| [ADR-26](ADR-26-gestion-y-estimacion-de-costes-cloud.md) | Gestión y estimación de costes cloud (FinOps) | Aceptado el 28 de diciembre de 2026. Pendientes estimación, automatización y seguimiento del gasto |
 
 
 ## Criterio adoptado

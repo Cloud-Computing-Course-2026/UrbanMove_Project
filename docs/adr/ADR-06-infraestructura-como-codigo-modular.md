@@ -15,6 +15,8 @@ Los otros ADR conservan sus estados. Las elecciones de recursos de este document
 
 ### Contexto
 
+El [ADR-26](ADR-26-gestion-y-estimacion-de-costes-cloud.md) desarrolla la estimación de costes, la revisión de presupuesto y el seguimiento del gasto de las configuraciones de este ADR.
+
 La infraestructura debe poder reproducirse, versionarse y sustituirse sin configuraciones manuales no documentadas. UrbanMove tiene trece dominios, persistencia políglota y tres marts conforme a ADR-01/02/17. AWS es el primer destino cloud y ADR-19 exige probar portabilidad sin cambiar las capas de dominio y aplicación.
 
 La implementación actual utiliza Docker Compose, PostgreSQL, MongoDB, RabbitMQ y LocalStack. Existen imágenes, scripts de inicialización, consumidores y workflows de pruebas; todavía no hay módulos Terraform ni balanceador común. Notificaciones dispone de aplicación de arranque y esquema, pero requiere implementar consumidores y entregas. Algunas topologías RabbitMQ se declaran al arrancar los consumidores. Los volúmenes y datos existentes deben conservarse durante la transición.
