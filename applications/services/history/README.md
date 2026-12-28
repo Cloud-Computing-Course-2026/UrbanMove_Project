@@ -63,4 +63,4 @@ cd applications
 ./mvnw -B -ntp -pl services/history verify
 ~~~
 
-Usa H2 y omite las pruebas de RabbitMQ. Para ejecutarlas todas con servicios reales, definir `TEST_DB_URL`, `TEST_DB_USER`, `TEST_DB_PASSWORD`, `RUN_RABBIT_TESTS=true` y las variables `RABBITMQ_*`. [History CI](../../../.github/workflows/history.yml) lo hace en cada cambio y además prueba en Compose el recorrido de registro a historial.
+Usa H2 y omite las pruebas de RabbitMQ. Para ejecutarlas todas con servicios reales, definir `TEST_DB_URL`, `TEST_DB_USER`, `TEST_DB_PASSWORD`, `RUN_RABBIT_TESTS=true` y las variables `RABBITMQ_*`. [History CI](../../../.github/workflows/history.yml) lo hace en cada cambio y además prueba en Compose el recorrido de registro a historial. La cobertura queda en `target/site/jacoco/index.html` ([resultados](../../../docs/pruebas-y-demostracion.md#cobertura-de-las-pruebas)).
