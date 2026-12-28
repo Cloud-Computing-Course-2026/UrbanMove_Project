@@ -68,6 +68,14 @@ jobs:
         with:
           name: history-tests
           path: applications/services/history/target/surefire-reports
+      - name: Tabla de cobertura
+        run: |
+          echo "### Cobertura con PostgreSQL y RabbitMQ" >> "$GITHUB_STEP_SUMMARY"
+          python3 -m automations.integration.coverage history >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: history-coverage
+          path: applications/services/history/target/site/jacoco
 
   # Imagen Docker, bootstrap de la base y recorrido real: registro en Identidad -> evento -> GET /history/me.
   compose:
