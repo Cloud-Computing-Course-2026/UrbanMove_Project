@@ -120,14 +120,34 @@ class FleetRabbitTest {
                 GetResponse delivery = channel.basicGet(name, false);
                 assertThat(delivery.getProps().getMessageId()).isEqualTo(first.id().toString());
                 assertThat(subscriber.accept(json.readTree(delivery.getBody()))).isTrue();
+                assertThat(subscriber.meters.get("fleet.pilot.duplicates").counter().count()).isEqualTo(attempt);
                 long tag = delivery.getEnvelope().getDeliveryTag();
                 if (attempt == 0) channel.basicNack(tag, false, true);
                 else channel.basicAck(tag, false);
             }
             return null;
         });
-        assertThat(db.queryForObject("SELECT count(*) FROM pilot_inbox", Integer.class)).isOne();
+        assertThat(db.queryForObject("SELECT count(*) FROM fleet_pilot_inbox", Integer.class)).isOne();
         assertThat(db.queryForObject("SELECT count(*) FROM pilot_projection", Integer.class)).isOne();
+    }
+
+    @Test
+    void duplicateCounterIgnoresInvalidEventsAndRolledBackTransactions() throws Exception {
+        fleet.register(UUID.randomUUID(), VehicleType.BICYCLE);
+        var event = json.readTree(outbox.claim().orElseThrow().payload());
+        var consumer = new PilotConsumer(db, tx, this::snapshot);
+        var counter = consumer.meters.get("fleet.pilot.duplicates").counter();
+        assertThat(counter.getId().getTags()).isEmpty();
+        assertThat(consumer.accept(event)).isTrue();
+        assertThat(consumer.accept(json.createObjectNode())).isFalse();
+        tx.executeWithoutResult(status -> {
+            assertThat(consumer.accept(event)).isTrue();
+            status.setRollbackOnly();
+        });
+        assertThat(counter.count()).isZero();
+        var other = new com.urbanmove.fleet.infrastructure.PilotInbox(db, tx, consumer.meters);
+        assertThat(other.accept(event, () -> fail("Duplicate applied twice"))).isTrue();
+        assertThat(counter.count()).isOne();
     }
 
     @Test
@@ -146,7 +166,7 @@ class FleetRabbitTest {
             var delivery = channel.basicGet(name, false);
             assertThat(delivery.getProps().getCorrelationId()).isEqualTo(trace.toString());
             assertThat(consumer.accept(json.readTree(delivery.getBody()))).isTrue();
-            assertThat(db.queryForObject("SELECT id FROM pilot_inbox", UUID.class).toString())
+            assertThat(db.queryForObject("SELECT id FROM fleet_pilot_inbox", UUID.class).toString())
                     .isEqualTo(delivery.getProps().getMessageId());
             channel.basicAck(delivery.getEnvelope().getDeliveryTag(), false);
             return null;
@@ -192,7 +212,7 @@ class FleetRabbitTest {
         });
         var rejected = rabbit.receive(dead.getName(), 3000);
         assertThat(rejected.getMessageProperties().getMessageId()).isEqualTo(row.id().toString());
-        assertThat(db.queryForObject("SELECT count(*) FROM pilot_inbox", Integer.class)).isZero();
+        assertThat(db.queryForObject("SELECT count(*) FROM fleet_pilot_inbox", Integer.class)).isZero();
         sender.publish(row);
         outbox.sent(row);
         rabbit.execute(channel -> {
@@ -201,6 +221,6 @@ class FleetRabbitTest {
             channel.basicAck(delivery.getEnvelope().getDeliveryTag(), false);
             return null;
         });
-        assertThat(db.queryForObject("SELECT id FROM pilot_inbox", UUID.class)).isEqualTo(row.id());
+        assertThat(db.queryForObject("SELECT id FROM fleet_pilot_inbox", UUID.class)).isEqualTo(row.id());
     }
 }

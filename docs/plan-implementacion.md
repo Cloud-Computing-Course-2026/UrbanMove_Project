@@ -51,7 +51,7 @@ Los identificadores F remiten a los [criterios de cierre del servicio](../applic
 | --- | --- |
 | F02–F03 | F02 integrado en la PR #43. F03 [verificado localmente](pruebas-y-demostracion.md#verificación-del-inventario-de-flota) con PostgreSQL 17. OpenAPI 1.2.0 conserva las seis operaciones anteriores. F03 integrado en la PR #46 con CI superada. El control de compatibilidad forma parte de F08. |
 | F05–F06 | F05 implementado en [Flota](../applications/services/fleet/README.md#inmovilización-y-reincorporación) según ADR-14 y [verificado localmente](pruebas-y-demostracion.md#verificación-de-la-retirada-de-flota). Validar lectores y retirar los liberadores antiguos antes del despliegue. F06 implementado con [historial, Outbox y contratos v1](../applications/services/fleet/README.md#historial-y-eventos) y [pruebas locales](pruebas-y-demostracion.md#verificación-de-f06). Validar con Mantenimiento y Analítica los consumidores reales, la recuperación y la retención según ADR-13. |
-| F07–F08 | [Autorización v2](../applications/services/fleet/README.md#acceso-protegido-de-f07), [contratos](pruebas-y-demostracion.md#compatibilidad-de-flota), [operación](../applications/services/fleet/README.md#operación-de-f08) y escenarios [CH-FLT-01](pruebas-y-demostracion.md#ch-flt-01) y [CH-FLT-02](pruebas-y-demostracion.md#ch-flt-02). Pendientes la revisión y CI remotas de estos incrementos, reconciliar titulares históricos y verificar el recorrido con clientes reales. |
+| F07–F08 | [Autorización v2](../applications/services/fleet/README.md#acceso-protegido-de-f07), [contratos](pruebas-y-demostracion.md#compatibilidad-de-flota), [operación](../applications/services/fleet/README.md#operación-de-f08) y escenarios [CH-FLT-01](pruebas-y-demostracion.md#ch-flt-01) y [CH-FLT-02](pruebas-y-demostracion.md#ch-flt-02). F07 cerrada tras la PR #61. La PR #62 integra la primera parte de F08. La [métrica de duplicados](pruebas-y-demostracion.md#duplicados-de-flota) y CH-FLT-02 con NGINX y TLS se han verificado en Docker local. Antes del despliegue, reconciliar titulares históricos y verificar el recorrido con clientes reales. |
 | F09–F11 | Validar incorporación por lotes, exclusión durante traslados y transferencia de control entre Reservas y Viajes con sus propietarios. |
 
 | Orden y entrega | Trabajo prioritario | Condición para avanzar |
@@ -80,7 +80,7 @@ La definición de cada criterio permanece únicamente en [ADR-06](adr/ADR-06-inf
 | INF-01 | E2 local, E5 AWS; E7 consolida evidencia | Pendiente |
 | INF-02 | E2 local, E5 AWS; E7 consolida evidencia | Pendiente |
 | INF-03 | E5 y E7, con funcionalidades de E3/E4 disponibles | Pendiente |
-| INF-04 | E2 local y E5 AWS; E6 para garantías específicas de producción | Pendiente |
+| INF-04 | E2 local y E5 AWS; E6 para garantías específicas de producción | [Balanceo de Flota](contracts/balanceo-flota.md) verificado en CH-FLT-02 con NGINX y TLS temporal. Pendientes despliegue común, DNS y TLS por entorno y adaptador ALB. |
 | INF-05 | E2 y E5, con permisos y pruebas negativas por servicio | Pendiente |
 | INF-06 | E4 y E5 prueban reentregas, lotes y fallos de ejecución de las funciones. E7 contrasta ambos entornos. | Pendiente |
 | INF-07 | E4 local y E5 AWS, con autorizaciones SES y adaptadores disponibles | Pendiente |
