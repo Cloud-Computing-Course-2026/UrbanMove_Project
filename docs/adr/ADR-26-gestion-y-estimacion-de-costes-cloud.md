@@ -1,10 +1,10 @@
 # ADR-26 · Gestión y estimación de costes cloud (FinOps)
 
-- **Estado** — Propuesto
+- **Estado** — Aceptado
 - **Fecha de registro** — 28 de diciembre de 2026
-- **Aceptación** — Pendiente de revisión del equipo
+- **Fecha de aceptación** — 28 de diciembre de 2026
 - **Alcance** — Coste del piloto de Flota y del sistema UrbanMove completo, desde el diseño hasta la operación. AWS es el primer destino.
-- **Relacionados** — [ADR-06](ADR-06-infraestructura-como-codigo-modular.md), [ADR-16](ADR-16-arquitectura-hexagonal.md), [ADR-25](ADR-25-devops-en-arquitectura-hexagonal.md) y [propuesta #67](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/67).
+- **Relacionados** — [ADR-06](ADR-06-infraestructura-como-codigo-modular.md), [ADR-16](ADR-16-arquitectura-hexagonal.md), [ADR-25](ADR-25-devops-en-arquitectura-hexagonal.md) y [seguimiento #67](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/67).
 
 ## Contexto
 
@@ -12,7 +12,9 @@ ADR-06 exige revisar el presupuesto por configuración antes de desplegar. La ar
 
 El equipo necesita comparar dos alcances. El primero incluye Flota y los recursos que necesita el piloto. El segundo comprende los [dominios de UrbanMove](../arquitectura.md#catálogo-de-dominios), consumidores, funciones y recursos comunes. No se puede extrapolar el segundo multiplicando el coste del primero por el número de dominios.
 
-## Decisión propuesta
+## Decisión
+
+Se adopta un proceso común para estimar costes antes del despliegue, revisar los cambios de infraestructura en cada PR y conciliar el gasto observado. La decisión fija los criterios de cálculo y la evidencia exigible. La elección de herramientas, los presupuestos y los umbrales de aviso requieren validación por entorno. Se mantienen las autorizaciones de despliegue del ADR-06.
 
 ### Escenarios y entradas
 
@@ -82,4 +84,4 @@ El equipo podrá justificar decisiones de dimensionamiento y detectar desviacion
 | [FinOps-02 · #69](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/69) | PR de prueba sin cambios, con aumento, reducción y recurso sin tarifa. Verificar el informe, la revisión de presupuesto y la ausencia de secretos. |
 | [FinOps-03 · #70](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/70) | Conciliación de un periodo real y ensayo controlado de avisos y escalado. Documentar de forma separada cualquier verificación bloqueada. |
 
-Revisar el modelo al cambiar región, topología, precios o patrón de uso. Al registrar esta propuesta no hay aún estimaciones monetarias verificadas, integración de costes en CI ni alertas de facturación configuradas.
+Revisar el modelo al cambiar región, topología, precios o patrón de uso. A fecha de aceptación siguen pendientes la primera estimación monetaria, la integración del cálculo en CI y la configuración y verificación de alertas de facturación.
