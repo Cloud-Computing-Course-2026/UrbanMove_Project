@@ -1,6 +1,8 @@
 # Flota · Especificación funcional y técnica
 
-**Fase 1 · 16 de diciembre de 2026 · Diseño aceptado y propuestas de detalle.** Esta guía desarrolla los [criterios F01–F11](../README.md#criterios-de-cierre-de-flota) y el [plan del piloto](../../../../docs/plan-implementacion.md#piloto-de-flota). El [OpenAPI 1.4.0](../src/main/resources/static/openapi.yaml) sigue siendo el contrato de las once operaciones originales. La [compra por lotes F09](acquisitions.md) añade dos operaciones protegidas en v2. F02, [F03](../README.md#edición-y-baja-lógica), [F05](../README.md#inmovilización-y-reincorporación) y [F06](../README.md#historial-y-eventos) están implementados en Flota. Siguen pendientes la integración real con taller, los traslados y consumidores reales. Para cada incremento se actualizarán primero los contratos ejecutables y las pruebas de compatibilidad.
+**Estado a 28 de diciembre de 2026.** El [núcleo F01–F08](../README.md#núcleo-funcional) está verificado en Docker y CI. La [API protegida v2](../README.md#acceso-protegido-de-f07) ofrece trece operaciones. Conserva las once originales de [OpenAPI 1.4.0](../src/main/resources/static/openapi.yaml) y añade el registro y la consulta de [compras por lote de F09](acquisitions.md).
+
+El [plan del piloto](../../../../docs/plan-implementacion.md#piloto-de-flota) separa las pruebas de portabilidad de las ampliaciones del servicio. Quedan pendientes F10, F11 y la integración con los consumidores reales. Cada incremento requiere actualizar los contratos ejecutables y las pruebas de compatibilidad.
 
 ## Alcance y autoridad
 
@@ -14,11 +16,11 @@ Flota decide si un activo se puede asignar. Un listado es una instantánea infor
 | Estaciones y Geolocalización | Validan capacidad, destino y posición por contratos propios. Ningún recuento derivado autoriza una asignación. |
 | Analítica | Consume eventos o exportaciones. Su proyección de demanda alimenta las propuestas de recolocación. Flota decide y registra su ejecución. |
 
-F01–F08 forman el núcleo. F09–F11 amplían el servicio tras el piloto. Durante las pruebas locales se admiten consumidores y clientes de prueba identificados como tales. El cierre distribuido exige los propietarios reales.
+F01–F08 forman el núcleo. F09 amplía el inventario con adquisiciones. F10 cubre la recolocación y F11 la coordinación distribuida. Durante las pruebas locales se admiten consumidores y clientes de prueba identificados como tales. El cierre distribuido exige los propietarios reales.
 
 ## Contrato HTTP y ampliaciones previstas
 
-Base actual `/api/v1/fleet`. Los identificadores de vehículo, asignación e intervención son UUID. Se mantiene `BICYCLE` o `SCOOTER`. El adaptador de un consumidor antiguo traduce `BIKE` a `BICYCLE`. Un identificador numérico de reserva se guarda como referencia externa con su origen, nunca se convierte en el UUID de operación.
+La base protegida es `/api/v2/fleet`. La versión `/api/v1/fleet` se reserva para pruebas aisladas y excluye las compras. Los identificadores de vehículo, asignación e intervención son UUID. Se mantiene `BICYCLE` o `SCOOTER`. El adaptador de un consumidor antiguo traduce `BIKE` a `BICYCLE`. Un identificador numérico de reserva se guarda como referencia externa con su origen, nunca se convierte en el UUID de operación.
 
 Conservar las respuestas actuales de alta, consulta, asignación y liberación, incluida la devolución del estado **actual** al repetir una operación conocida. Los campos nuevos serán opcionales para clientes existentes. La autenticación obligatoria cambia el acceso. La [versión mayor 2](../README.md#acceso-protegido-de-f07) exige tokens en todas las operaciones. Migrar los clientes antes de activarla. Si un consumidor no admite los estados ampliados o el nuevo contrato, introducir una versión mayor y acordar la retirada de la anterior antes del despliegue. Ninguna versión anónima se expondrá en AWS.
 
@@ -30,6 +32,8 @@ Conservar las respuestas actuales de alta, consulta, asignación y liberación, 
 | F05 implementado | `PUT /vehicles/{id}/withdrawals/{workOrderId}` | `reason` obligatorio. 200 con retirada efectiva o 202 con `pendingWithdrawal=true` si hay asignación activa. |
 | F05 implementado | `PUT /vehicles/{id}/withdrawals/{workOrderId}/return` | La petición sin cuerpo confirma cierre y aptitud para servicio. 200 con el activo reincorporado. |
 | F06 implementado | `GET /vehicles/{id}/history` | 200 con cambios por versión ascendente y paginación por cursor. Devuelve instante UTC, operación, versión y transición. Restringir actor y motivo a auditoría. |
+| F09 implementado | `PUT /purchases/{batchId}` | Requiere `fleet.purchase`. Devuelve 201 al registrar el lote, 200 al repetirlo y 409 si cambia el contenido o ya existe un activo. |
+| F09 implementado | `GET /purchases/{batchId}` | Requiere `fleet.purchase`. Devuelve el recibo original con el coste total o 404 si el lote no existe. |
 
 **Consulta F02.** El [catálogo](../README.md#catálogo-de-vehículos) busca por UUID exacto. El puerto de aplicación solicita una fila adicional para determinar si existe otra página. JDBC aplica filtros parametrizados, frontera exclusiva y límite en la consulta sobre la clave primaria de activos. El adaptador HTTP codifica el último UUID y una suma de comprobación ligada a los filtros y al orden. El cursor no otorga permisos ni representa una instantánea persistente.
 
@@ -74,7 +78,7 @@ El piloto usa una identidad de prueba con permisos explícitos de asignación y 
 
 ## Persistencia y componentes
 
-El módulo conserva Java 17 y el reactor requiere JDK 21. Las once operaciones actuales tienen [núcleo y adaptador separados](../README.md#arquitectura-y-pruebas-del-núcleo). El puerto de salida cubre lectura, escritura, bloqueos y ejecución transaccional. Las pruebas de ArchUnit verifican que dominio y aplicación se mantienen independientes de Spring, JDBC y SDK cloud. VehicleHistory permite leer cambios. FleetStore registra los cambios y Outbox gestiona la entrega fuera de la transacción.
+El módulo conserva Java 17 y el reactor requiere JDK 21. Las trece operaciones de v2 tienen [núcleo y adaptador separados](../README.md#arquitectura-y-pruebas-del-núcleo). El puerto de salida cubre lectura, escritura, bloqueos y ejecución transaccional. Las pruebas de ArchUnit verifican que dominio y aplicación se mantienen independientes de Spring, JDBC y SDK cloud. VehicleHistory permite leer cambios. FleetStore registra los cambios y Outbox gestiona la entrega fuera de la transacción.
 
 Ampliar exclusivamente PostgreSQL `urbanmove_fleet` mediante migraciones Flyway posteriores a V1. Los nombres siguientes son lógicos. Conservar UUID, versiones, resultados previos, índice único parcial de asignaciones activas y unicidad de `operation_id`.
 
@@ -111,7 +115,7 @@ La liberación con retirada pendiente genera un solo `VehicleReleased` con estad
 
 ## Integraciones posteriores
 
-| Caso | Contrato funcional que deberá concretarse antes de integrar |
+| Caso | Contrato funcional y estado |
 | --- | --- |
 | F09 | [Compra implementada](acquisitions.md) con UUID de lote, proveedor, moneda, costes exactos y lista de activos únicos. Validar todo el lote antes de incorporarlo en una transacción. Repetir con otra composición implica conflicto. Usar `VehiclePurchased` en lugar de `VehicleRegistered` para la versión inicial de cada activo de compra. Identificar el lote para evitar doble recuento en Analítica. |
 | F10 | Propuesta identificada, origen, destino y responsable. Flota acepta o rechaza y reserva en exclusiva el vehículo para el traslado. Confirmar destino antes del cierre. Una cancelación con ubicación incierta pasa a conciliación. La función de recolocación propone, nunca modifica la base. |

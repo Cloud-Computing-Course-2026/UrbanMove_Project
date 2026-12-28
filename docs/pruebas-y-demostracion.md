@@ -37,7 +37,7 @@ Los [criterios INF-01 a INF-12](adr/ADR-06-infraestructura-como-codigo-modular.m
 
 ## Verificación de contratos, estados y dependencias
 
-Decisiones aceptadas el 16 de diciembre de 2026. La tabla define la evidencia exigida por incremento. La [verificación local de Flota](#verificación-de-la-primera-entrega-de-flota) cubre el núcleo actual. Quedan pendientes los demás servicios y la validación completa en CI.
+Decisiones aceptadas el 16 de diciembre de 2026. La tabla define la evidencia exigida por incremento. La [verificación de Flota](#cierre-de-f08) recoge las pruebas locales y de CI del núcleo. Cada servicio debe aportar su propia evidencia.
 
 | Entrega | Control | Evidencia mínima |
 | --- | --- | --- |
@@ -47,9 +47,27 @@ Decisiones aceptadas el 16 de diciembre de 2026. La tabla define la evidencia ex
 
 El éxito de la PR #21 precede a estos controles. Solo sirve como línea base de regresión.
 
+## Cierre de F08
+
+El 28 de diciembre de 2026 se cerró [F08, issue #30](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/30) al integrar la [PR #63](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/pull/63) en `develop`. La revisión `b024323` y el commit de fusión `84beb4b` tienen el mismo contenido. La ejecución conjunta en local superó 76 pruebas Java y 43 pruebas Python. Los 15 controles de la PR pasaron.
+
+| Criterio | Evidencia |
+| --- | --- |
+| Contratos y dependencias | [Fleet CI](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/52174802320) comprueba [compatibilidad](#compatibilidad-de-flota) y límites del núcleo con ArchUnit. |
+| Migración, aislamiento y recuperación | [Migración desde V1](../applications/services/fleet/src/test/java/com/urbanmove/fleet/InventoryMigrationTest.java) sobre PostgreSQL. [Ejecución manual en GitHub Actions](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/52174800725) de [CH-FLT-01](#ch-flt-01) y [CH-FLT-02](#ch-flt-02) en Docker con el mismo commit. |
+| Observabilidad | [Correlación HTTP, Outbox y consumidor](../applications/services/fleet/src/test/java/com/urbanmove/fleet/FleetRabbitTest.java), [salud y alertas](../applications/services/fleet/README.md#operación-de-f08) y [recuento de duplicados](#duplicados-de-flota). |
+
+La verificación usa JWT de ensayo y un consumidor piloto. La integración con clientes reales, la restauración desde copia y la comparación con AWS se prueban por separado.
+
+## Verificación de F09
+
+La [PR #65](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/pull/65) incorporó las [compras por lote](../applications/services/fleet/docs/acquisitions.md) en `d85699d`. En esta revisión pasaron 85 pruebas de Flota, 99 de Identidad y Perfiles con PostgreSQL y RabbitMQ y 43 de automatización. La PR superó sus 15 controles. Estos recuentos corresponden a la revisión de F09 y no se suman a los de F08.
+
+Las [pruebas de la API](../applications/services/fleet/src/test/java/com/urbanmove/fleet/FleetSecurityTest.java) comprueban el permiso `fleet.purchase` en las dos operaciones nuevas, los reintentos, la concurrencia y la reversión del lote. La [prueba de mensajería](../applications/services/fleet/src/test/java/com/urbanmove/fleet/FleetRabbitTest.java) verifica la entrega de `VehiclePurchased` y la deduplicación en el consumidor piloto. La ingesta por Analítica y la ejecución en AWS quedan pendientes.
+
 ## Piloto de Flota
 
-Para cerrar el núcleo en Compose, ejecutar los casos 1 a 4 con dos procesos o réplicas y un cliente que pueda dirigir peticiones a ambos. La comprobación del balanceador gestionado, el emisor del otro entorno y la infraestructura del caso 5 corresponden a la comparación de portabilidad.
+Para reproducir el cierre del núcleo en Docker, ejecutar los casos 1 a 4. En el caso 3 el cliente accede a las dos réplicas mediante el mismo origen HTTPS de NGINX. La comprobación del balanceador gestionado, el emisor del otro entorno y la infraestructura del caso 5 corresponden a la comparación de portabilidad.
 
 Batería del [primer piloto](plan-implementacion.md#piloto-de-flota). Ejecutar los mismos casos [F01–F08](../applications/services/fleet/README.md#núcleo-funcional) con datos equivalentes en Docker local y aws-dev. Mantener el digest OCI, la arquitectura de CPU y las capas de dominio y aplicación. Externalizar endpoints, credenciales y configuración. Usar cuentas y datos de prueba aislados.
 
@@ -196,7 +214,7 @@ El recuento corresponde a estas ejecuciones. La entrega sigue siendo al menos un
 
 ## Seguridad de Flota
 
-[Pruebas de F07](../applications/services/fleet/src/test/java/com/urbanmove/fleet/FleetSecurityTest.java) con PostgreSQL desechable y JWT de prueba. Verifican los once accesos sin credenciales y sin permisos, el rechazo de otro emisor, audiencia, firma o vigencia incorrectas, operaciones de personas y servicios, reintentos, bajas y titularidad. La transferencia a Viajes se simula preparando el titular en la base de prueba. No prueba el flujo distribuido de F11. La batería anterior conserva v1 en modo aislado.
+[Pruebas de F07](../applications/services/fleet/src/test/java/com/urbanmove/fleet/FleetSecurityTest.java) con PostgreSQL desechable y JWT de prueba. Verifican los trece accesos de v2 sin credenciales y sin permisos, el rechazo de otro emisor, audiencia, firma o vigencia incorrectas, operaciones de personas y servicios, reintentos, bajas y titularidad. La transferencia a Viajes se simula preparando el titular en la base de prueba. No prueba el flujo distribuido de F11. La batería anterior conserva v1 en modo aislado.
 
 ## CH-FLT-02
 
