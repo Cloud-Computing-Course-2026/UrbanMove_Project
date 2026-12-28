@@ -22,7 +22,8 @@ final class FleetSpec {
             Map.entry("withdrawVehicle", "fleet.maintenance"),
             Map.entry("returnVehicleToService", "fleet.maintenance"),
             Map.entry("claimVehicle", "fleet.assign"), Map.entry("getAssignment", "fleet.assign fleet.release"),
-            Map.entry("releaseVehicle", "fleet.release"));
+            Map.entry("releaseVehicle", "fleet.release"),
+            Map.entry("acquireVehicles", "fleet.purchase"), Map.entry("getPurchase", "fleet.purchase"));
     private final ObjectNode document;
 
     FleetSpec(ObjectMapper mapper) throws IOException {
@@ -30,8 +31,14 @@ final class FleetSpec {
             Object base = new Yaml().load(stream);
             document = mapper.valueToTree(base);
         }
+        try (var stream = getClass().getResourceAsStream("/purchases.yaml")) {
+            Object extra = new Yaml().load(stream);
+            ObjectNode purchases = mapper.valueToTree(extra);
+            ((ObjectNode) document.get("paths")).setAll((ObjectNode) purchases.get("paths"));
+            ((ObjectNode) document.at("/components/schemas")).setAll((ObjectNode) purchases.get("schemas"));
+        }
         var info = (ObjectNode) document.get("info");
-        info.put("version", "2.0.0");
+        info.put("version", "2.1.0");
         info.put("description", "Bearer JWT for fleet. One of x-scopes required on every attempt. "
                 + "Assignment operations require the service holder. Retired vehicles require fleet.inventory.");
         document.putArray("security").addObject().putArray("bearer");

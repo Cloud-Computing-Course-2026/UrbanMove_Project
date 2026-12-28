@@ -49,7 +49,7 @@ class FleetSecurityTest {
 
     @BeforeEach
     void clean() {
-        db.execute("TRUNCATE assignments, assets, fleet_operations CASCADE");
+        db.execute("TRUNCATE fleet_purchases, assignments, assets, fleet_operations CASCADE");
     }
 
     String token(String id, String type, String scopes, String issuer, String audience, int ttl, String key) {
@@ -91,7 +91,9 @@ class FleetSecurityTest {
     @Test
     void contractDocumentsProtectedEndpoints() throws Exception {
         mvc.perform(get("/openapi-v2.json")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.info.version").value("2.0.0"))
+                .andExpect(jsonPath("$.info.version").value("2.1.0"))
+                .andExpect(jsonPath("$.paths['/api/v2/fleet/purchases/{batchId}'].put['x-scopes'][0]").value("fleet.purchase"))
+                .andExpect(jsonPath("$.components.schemas.PurchaseReceipt.properties.vehicles.maxItems").value(500))
                 .andExpect(jsonPath("$.paths['/api/v2/fleet/vehicles'].get['x-scopes'][0]").value("fleet.read"))
                 .andExpect(jsonPath("$.paths['/api/v2/fleet/vehicles'].get.responses['401']").exists());
     }
@@ -115,7 +117,8 @@ class FleetSecurityTest {
         String order = bike + "/withdrawals/" + UUID.randomUUID();
         for (var request : new MockHttpServletRequestBuilder[] {get(ROOT + "vehicles"), get(bike),
                 put(bike), patch(bike), put(bike + "/retirement"), put(order), put(order + "/return"),
-                get(bike + "/history"), put(assignment), get(assignment), put(assignment + "/release")}) {
+                get(bike + "/history"), put(assignment), get(assignment), put(assignment + "/release"),
+                put(ROOT + "purchases/" + op), get(ROOT + "purchases/" + op)}) {
             mvc.perform(request).andExpect(status().isUnauthorized());
             mvc.perform(as(request, user("unrelated"))).andExpect(status().isForbidden());
         }
@@ -168,5 +171,110 @@ class FleetSecurityTest {
         mvc.perform(as(put(assignment + "/release"), rides)).andExpect(status().isOk());
         mvc.perform(as(put(assignment + "/release"), reservations)).andExpect(status().isForbidden());
         assertThat(db.queryForObject("SELECT count(*) FROM fleet_outbox", Integer.class)).isEqualTo(3);
+    }
+
+    private final String purchases = ROOT + "purchases/" + op;
+    private final String buyer = user("fleet.purchase");
+
+    private String batch(UUID first, UUID second) {
+        return """
+                {"supplier":"Proveedor","currency":"EUR","purchaseDate":"2024-01-02","vehicles":[
+                {"vehicleId":"%s","vehicleType":"BICYCLE","model":"X","manufacturer":"A","unitCostMinor":1999},
+                {"vehicleId":"%s","vehicleType":"SCOOTER","model":"Y","manufacturer":"B","unitCostMinor":2001}]}
+                """.formatted(first, second);
+    }
+
+    @Test
+    void purchaseRegistersExactlyOneInitialSnapshotPerAsset() throws Exception {
+        var request = batch(id, UUID.randomUUID());
+        mvc.perform(as(get(purchases), buyer)).andExpect(status().isNotFound());
+        mvc.perform(as(put(purchases), buyer).content(request))
+                .andExpect(status().isCreated()).andExpect(header().string("Location", purchases))
+                .andExpect(jsonPath("$.totalCostMinor").value(4000));
+        mvc.perform(as(get(bike), reader)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.purchaseDate").value("2024-01-02"))
+                .andExpect(jsonPath("$.unitCostMinor").doesNotExist());
+        mvc.perform(as(put(purchases), admin).content(request)).andExpect(status().isForbidden());
+        mvc.perform(as(get(purchases), service("reservations", "fleet.purchase"))).andExpect(status().isForbidden());
+        mvc.perform(as(put(purchases), buyer).content(request.replace("1999", "2000")))
+                .andExpect(status().isConflict());
+        db.update("UPDATE assets SET model = 'updated'");
+        mvc.perform(as(get(purchases), buyer)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.vehicles[*].model", org.hamcrest.Matchers.containsInAnyOrder("X", "Y")));
+        mvc.perform(as(put(purchases), buyer).content(request)).andExpect(status().isOk());
+        assertThat(db.queryForObject("SELECT count(*) FROM vehicle_history WHERE operation='VehiclePurchased' AND version=0 AND operation_id=?",
+                Integer.class, op)).isEqualTo(2);
+        var events = db.queryForList("SELECT payload::text FROM fleet_outbox", String.class);
+        assertThat(events).hasSize(2).doesNotHaveDuplicates();
+        var validator = com.networknt.schema.JsonSchemaFactory.getInstance(com.networknt.schema.SpecVersion.VersionFlag.V7)
+                .getSchema(getClass().getResourceAsStream("/static/purchase.v2.schema.json"));
+        for (String event : events) {
+            var node = new com.fasterxml.jackson.databind.ObjectMapper().readTree(event);
+            assertThat(validator.validate(node)).isEmpty();
+            assertThat(node.at("/data/batchId").asText()).isEqualTo(op.toString());
+            assertThat(event).doesNotContain("unitCostMinor", "Proveedor", "VehicleRegistered");
+        }
+    }
+
+    @Test
+    void invalidPurchaseAndLateCollisionLeaveNoPartialEffects() throws Exception {
+        var body = batch(new UUID(0, 1), id);
+        for (var invalid : new String[]{batch(id, id), body.replace("EUR", "ZZZ"),
+                body.replace("1999", "0"), body.replace("2024", "2999")}) {
+            mvc.perform(as(put(purchases), buyer).content(invalid)).andExpect(status().isUnprocessableEntity());
+        }
+        for (var invalid : new String[]{body.replace("1999", "1.5"), body.replace("1999", "null"),
+                body.replace("1999", "1999,\"extra\":true")}) {
+            mvc.perform(as(put(purchases), buyer).content(invalid)).andExpect(status().isBadRequest());
+        }
+        register();
+        UUID first = new UUID(Long.MIN_VALUE, Long.MIN_VALUE);
+        mvc.perform(as(put(purchases), buyer).content(batch(first, id))).andExpect(status().isConflict());
+        mvc.perform(as(get(purchases), buyer)).andExpect(status().isNotFound());
+        for (String table : new String[]{"assets", "vehicle_history", "fleet_outbox"}) {
+            assertThat(db.queryForObject("SELECT count(*) FROM " + table, Integer.class)).isOne();
+        }
+    }
+
+    @Test
+    void failedReceiptRollsBackAssetsHistoryAndEventsAndCanBeRetried() throws Exception {
+        String body = batch(id, UUID.randomUUID());
+        db.execute("ALTER TABLE fleet_purchase_items ADD CONSTRAINT injected_purchase_failure CHECK(false) NOT VALID");
+        try {
+            assertThatThrownBy(() -> mvc.perform(as(put(purchases), buyer).content(body)))
+                    .hasCauseInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        } finally {
+            db.execute("ALTER TABLE fleet_purchase_items DROP CONSTRAINT injected_purchase_failure");
+        }
+        for (String table : new String[]{"fleet_purchases", "fleet_purchase_items", "assets", "vehicle_history", "fleet_outbox"}) {
+            assertThat(db.queryForObject("SELECT count(*) FROM " + table, Integer.class)).isZero();
+        }
+        mvc.perform(as(put(purchases), buyer).content(body)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void concurrentPurchasesSerializeAndNeverShareAnAsset() throws Exception {
+        for (boolean same : new boolean[]{true, false}) {
+            var body = batch(UUID.randomUUID(), UUID.randomUUID());
+            String url = ROOT + "purchases/" + UUID.randomUUID();
+            var gate = new java.util.concurrent.CyclicBarrier(2);
+            var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+            try {
+                var results = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+                for (String target : new String[]{url, same ? url : purchases}) {
+                    results.add(pool.submit(() -> {
+                        gate.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                        return mvc.perform(as(put(target), buyer).content(body)).andReturn().getResponse().getStatus();
+                    }));
+                }
+                var codes = new java.util.ArrayList<Integer>();
+                for (var result : results) codes.add(result.get(15, java.util.concurrent.TimeUnit.SECONDS));
+                assertThat(codes).containsExactlyInAnyOrder(201, same ? 200 : 409);
+            } finally {
+                pool.shutdownNow();
+            }
+        }
+        assertThat(db.queryForObject("SELECT count(*) FROM fleet_purchase_items", Integer.class)).isEqualTo(4);
+        assertThat(db.queryForObject("SELECT count(*) FROM fleet_outbox", Integer.class)).isEqualTo(4);
     }
 }

@@ -42,7 +42,8 @@ public class RabbitEvents {
         Queue queue = QueueBuilder.durable("fleet.pilot").deadLetterExchange("")
                 .deadLetterRoutingKey("fleet.pilot.dlq").build();
         return new Declarables(queue, new Queue("fleet.pilot.dlq", true),
-                BindingBuilder.bind(queue).to(fleetExchange).with("urbanmove.fleet.*.v1"));
+                BindingBuilder.bind(queue).to(fleetExchange).with("urbanmove.fleet.*.v1"),
+                BindingBuilder.bind(queue).to(fleetExchange).with("urbanmove.fleet.VehiclePurchased.v2"));
     }
 
     @Bean

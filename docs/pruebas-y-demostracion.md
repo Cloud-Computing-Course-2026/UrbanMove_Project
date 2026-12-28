@@ -59,6 +59,12 @@ El 28 de diciembre de 2026 se cerró [F08, issue #30](https://github.com/Cloud-C
 
 La verificación usa JWT de ensayo y un consumidor piloto. La integración con clientes reales, la restauración desde copia y la comparación con AWS se prueban por separado.
 
+## Verificación de F09
+
+La [PR #65](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/pull/65) incorporó las [compras por lote](../applications/services/fleet/docs/acquisitions.md) en `d85699d`. En esta revisión pasaron 85 pruebas de Flota, 99 de Identidad y Perfiles con PostgreSQL y RabbitMQ y 43 de automatización. La PR superó sus 15 controles. Estos recuentos corresponden a la revisión de F09 y no se suman a los de F08.
+
+Las [pruebas de la API](../applications/services/fleet/src/test/java/com/urbanmove/fleet/FleetSecurityTest.java) comprueban el permiso `fleet.purchase` en las dos operaciones nuevas, los reintentos, la concurrencia y la reversión del lote. La [prueba de mensajería](../applications/services/fleet/src/test/java/com/urbanmove/fleet/FleetRabbitTest.java) verifica la entrega de `VehiclePurchased` y la deduplicación en el consumidor piloto. La ingesta por Analítica y la ejecución en AWS quedan pendientes.
+
 ## Piloto de Flota
 
 Para reproducir el cierre del núcleo en Docker, ejecutar los casos 1 a 4. En el caso 3 el cliente accede a las dos réplicas mediante el mismo origen HTTPS de NGINX. La comprobación del balanceador gestionado, el emisor del otro entorno y la infraestructura del caso 5 corresponden a la comparación de portabilidad.
@@ -208,7 +214,7 @@ El recuento corresponde a estas ejecuciones. La entrega sigue siendo al menos un
 
 ## Seguridad de Flota
 
-[Pruebas de F07](../applications/services/fleet/src/test/java/com/urbanmove/fleet/FleetSecurityTest.java) con PostgreSQL desechable y JWT de prueba. Verifican los once accesos sin credenciales y sin permisos, el rechazo de otro emisor, audiencia, firma o vigencia incorrectas, operaciones de personas y servicios, reintentos, bajas y titularidad. La transferencia a Viajes se simula preparando el titular en la base de prueba. No prueba el flujo distribuido de F11. La batería anterior conserva v1 en modo aislado.
+[Pruebas de F07](../applications/services/fleet/src/test/java/com/urbanmove/fleet/FleetSecurityTest.java) con PostgreSQL desechable y JWT de prueba. Verifican los trece accesos de v2 sin credenciales y sin permisos, el rechazo de otro emisor, audiencia, firma o vigencia incorrectas, operaciones de personas y servicios, reintentos, bajas y titularidad. La transferencia a Viajes se simula preparando el titular en la base de prueba. No prueba el flujo distribuido de F11. La batería anterior conserva v1 en modo aislado.
 
 ## CH-FLT-02
 

@@ -6,7 +6,7 @@ Servicio Java 17/Spring Boot, puerto 8103, con PostgreSQL privado y Flyway. La A
 
 ## Acceso protegido de F07
 
-El servicio y Compose arrancan en `/api/v2/fleet`. La [especificación protegida](src/main/java/com/urbanmove/fleet/infrastructure/FleetSpec.java) se sirve en `/openapi-v2.json`. Comparte las operaciones y esquemas de [v1](src/main/resources/static/openapi.yaml), añade Bearer, errores 401/403 y `x-scopes` (al menos uno). Aplicar a las once operaciones el [contrato de Identidad](../users/docs/contrato-token.md). Usar el mismo `JWT_ISSUER` y `JWT_SECRET` que Identidad, con al menos 32 bytes y una clave distinta por entorno. Nunca registrar credenciales.
+El servicio y Compose arrancan en `/api/v2/fleet`. La [especificación protegida](src/main/java/com/urbanmove/fleet/infrastructure/FleetSpec.java) se sirve en `/openapi-v2.json`. Comparte las operaciones y esquemas de [v1](src/main/resources/static/openapi.yaml), añade Bearer, errores 401/403 y `x-scopes` (al menos uno). La versión 2.1.0 incorpora además [alta y consulta de compras por lote](docs/acquisitions.md). Aplicar a las trece operaciones el [contrato de Identidad](../users/docs/contrato-token.md). Usar el mismo `JWT_ISSUER` y `JWT_SECRET` que Identidad, con al menos 32 bytes y una clave distinta por entorno. Nunca registrar credenciales.
 
 - Enviar `Authorization: Bearer <access_token>` también al repetir una petición. La falta de token válido, incluida una audiencia sin `fleet` o un emisor diferente, produce 401. Permisos insuficientes o titular ajeno producen 403.
 - Las personas necesitan `fleet.read` para el catálogo y la ficha, además de `fleet.inventory` para ver bajas. Inventario permite altas, edición y baja. `fleet.maintenance` permite retirar y reincorporar. `fleet.audit` permite consultar el historial sin motivos ni actores.
@@ -141,7 +141,7 @@ Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externo
 
 - Fuera de Compose, activar `FLEET_EVENTS_ENABLED=true` y configurar `SPRING_RABBITMQ_HOST`, `SPRING_RABBITMQ_PORT`, `SPRING_RABBITMQ_USERNAME` y `SPRING_RABBITMQ_PASSWORD`. Con el envío desactivado se siguen guardando pendientes.
 - El publicador procesa hasta 50 mensajes por ciclo con un segundo entre ciclos. Reserva cada fila durante 30 segundos y publica fuera de la transacción. Solo marca `sent_at` tras confirmación positiva en cinco segundos y sin devolución por falta de ruta. Ante fallo reintenta con espera exponencial aleatoria de hasta 60 segundos y el mismo identificador. Para ver el retraso consultar `SELECT count(*), min(created_at) FROM fleet_outbox WHERE sent_at IS NULL`.
-- Compose habilita `FLEET_EVENTS_PILOT_QUEUE=true` para inspeccionar `fleet.pilot` y `fleet.pilot.dlq`. Por defecto la cola acumula mensajes para inspección. El [consumidor opcional](#operación-de-f08) los retira al confirmar su recepción. Antes de producir para otros servicios, declarar sus colas duraderas con `urbanmove.fleet.*.v1` y retirar la suscripción piloto. Una confirmación del broker acredita enrutamiento a alguna cola, sin acreditar el procesamiento por todos los consumidores.
+- Compose habilita `FLEET_EVENTS_PILOT_QUEUE=true` para inspeccionar `fleet.pilot` y `fleet.pilot.dlq`. Por defecto la cola acumula mensajes para inspección. El [consumidor opcional](#operación-de-f08) los retira al confirmar su recepción. Antes de producir para otros servicios, declarar sus colas duraderas con `urbanmove.fleet.*.v1` y retirar la suscripción piloto. Para las compras, vincular además la clave específica del [contrato F09](docs/acquisitions.md#persistencia-y-eventos). Una confirmación del broker acredita enrutamiento a alguna cola, sin acreditar el procesamiento por todos los consumidores.
 - El [consumidor de prueba](src/test/java/com/urbanmove/fleet/PilotConsumer.java) confirma después de guardar juntos el par `(source,id)` y la proyección. Ignora versiones antiguas y consulta el vehículo por HTTP ante saltos. El ensayo rechaza mensajes inválidos a la DLQ. Para reprocesar, corregir la causa, recuperar el evento original validado, conservar su identidad y comprobar el efecto antes de retirar la copia de cuarentena.
 
 ## Caída de RabbitMQ
@@ -210,11 +210,11 @@ El núcleo F01–F08 está cerrado en Docker con PostgreSQL, RabbitMQ, autorizac
 
 ### Dominio completo
 
-Además del núcleo se exigen estos resultados del ámbito asignado por [ADR-01](../../../docs/adr/ADR-01-microservicios-y-contenerizacion-portable.md). Las fichas históricas de inventario, disponibilidad, adquisiciones y recolocación siguen siendo referencias de migración dentro de Flota.
+Además del núcleo se exigen estos resultados del ámbito asignado por [ADR-01](../../../docs/adr/ADR-01-microservicios-y-contenerizacion-portable.md). Las fichas históricas de inventario, disponibilidad y recolocación siguen siendo referencias de migración dentro de Flota.
 
-| ID | Capacidad pendiente | Criterio de aceptación |
+| ID | Capacidad | Criterio de aceptación |
 | --- | --- | --- |
-| F09 | Adquisiciones | Registrar lote, proveedor, costes y vehículos incorporados. Repetir la compra no duplica activos, costes ni eventos. Un lote rechazado no deja altas parciales. Reconciliar inventario e historial con el lote original. |
+| F09 | [Adquisiciones implementadas en v2](docs/acquisitions.md) | Registrar lote, proveedor, costes y vehículos incorporados. Repetir la compra no duplica activos, costes ni eventos. Un lote rechazado no deja altas parciales. Reconciliar inventario e historial con el lote original. |
 | F10 | Recolocación | Recibir una propuesta de demanda identificable, aceptarla o rechazarla y seguir la orden por origen, destino y responsable hasta cierre o cancelación. Evitar traslados simultáneos del mismo vehículo y su asignación durante el traslado. Repetir la propuesta o su cierre produce un único efecto. |
 | F11 | Coordinación e historial distribuido | Con servicios reales, verificar reserva, caducidad, cancelación, inicio y fin de viaje, compensación y recuperación tras caída. Conciliar retirada y vuelta al servicio con Mantenimiento y las señales de Telemetría. Contrastar destino y capacidad con Geolocalización y Estaciones por contrato. Reconstruir el historial por vehículo sin duplicados ni lecturas de bases ajenas. |
 

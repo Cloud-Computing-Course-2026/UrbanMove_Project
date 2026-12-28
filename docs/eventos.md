@@ -26,7 +26,7 @@ Entrega, orden, reintentos, retención y deduplicación se especificarán por ca
 Para Flota se detallan el [sobre, los tipos y la recuperación](../applications/services/fleet/docs/especificacion.md#eventos-y-recuperación). Mantenimiento solicita la intervención y Flota publica el cambio efectivo de disponibilidad. Una liberación con retirada pendiente se comunica como un único `VehicleReleased` con estado `WITHDRAWN`. La confirmación de reserva corresponde a Reservas y se distingue de la asignación del activo.
 
 1. `UserRegistered`: Alta de usuario y creación de perfil.
-2. `VehiclePurchased` incorpora un activo de un lote de compra (Flota).
+2. `VehiclePurchased` incorpora un activo de un lote de compra en Flota. [Contrato y clave de enrutamiento v2](../applications/services/fleet/docs/acquisitions.md#persistencia-y-eventos).
 3. `VehicleReserved`: Creación de reserva sobre recurso disponible (reservations).
 4. `ReservationCancelled`: Cancelación voluntaria por el usuario (reservations).
 5. `ReservationExpired`: Reserva liberada automáticamente por timeout (reservations).

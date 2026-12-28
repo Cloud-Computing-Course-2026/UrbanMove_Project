@@ -36,6 +36,7 @@ class FleetRabbitTest {
     }
 
     @Autowired FleetOperations fleet;
+    @Autowired com.urbanmove.fleet.application.Purchases purchases;
     @Autowired JdbcTemplate db;
     @Autowired TransactionTemplate tx;
     @Autowired ObjectMapper json;
@@ -65,6 +66,26 @@ class FleetRabbitTest {
         admin.deleteQueue(name);
         admin.deleteQueue(dead.getName());
         admin.deleteExchange(name);
+    }
+
+    @Test
+    void purchaseIsRoutedSeparatelyAndDeduplicatedByThePilot() throws Exception {
+        admin.declareBinding(BindingBuilder.bind(queue).to(exchange).with("urbanmove.fleet.VehiclePurchased.v2"));
+        var line = new com.urbanmove.fleet.domain.Purchase.Line(UUID.randomUUID(), VehicleType.BICYCLE, "X", "Y", 500);
+        var batch = new com.urbanmove.fleet.domain.Purchase(UUID.randomUUID(), "Supplier",
+                java.time.LocalDate.of(2024, 1, 1), "EUR", java.util.List.of(line));
+        assertThat(purchases.acquire(batch, "buyer")).isTrue();
+        assertThat(relay.sendNext()).isTrue();
+        var delivery = rabbit.receive(name, 4000);
+        assertThat(delivery).isNotNull();
+        var event = json.readTree(delivery.getBody());
+        assertThat(event.at("/data/batchId").asText()).isEqualTo(batch.batchId().toString());
+        var consumer = new PilotConsumer(db, tx, this::snapshot);
+        assertThat(consumer.accept(event)).isTrue();
+        assertThat(consumer.accept(event)).isTrue();
+        assertThat(consumer.meters.get("fleet.pilot.duplicates").counter().count()).isOne();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) event.get("data")).put("batchId", UUID.randomUUID().toString());
+        assertThat(consumer.accept(event)).isFalse();
     }
 
     private void bind() {
