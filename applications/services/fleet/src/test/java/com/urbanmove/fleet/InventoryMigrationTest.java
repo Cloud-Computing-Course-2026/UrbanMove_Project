@@ -38,6 +38,11 @@ class InventoryMigrationTest {
                     .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
             Flyway.configure().dataSource(source).schemas(schema).target("4").load().migrate();
             Flyway.configure().dataSource(source).schemas(schema).target("5").load().migrate();
+            Flyway.configure().dataSource(source).schemas(schema).target("8").load().migrate();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".fleet_purchases", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".fleet_purchase_items", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT version FROM " + schema + ".assets WHERE id=?", Long.class, id))
+                    .isEqualTo(3L);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema
                     + ".assignments WHERE holder IS NOT NULL", Integer.class)).isZero();
             assertThat(jdbc.queryForObject("SELECT operation FROM " + schema
@@ -77,6 +82,11 @@ class InventoryMigrationTest {
                     .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
             Flyway.configure().dataSource(source).schemas(schema).target("4").load().migrate();
             Flyway.configure().dataSource(source).schemas(schema).target("5").load().migrate();
+            Flyway.configure().dataSource(source).schemas(schema).target("8").load().migrate();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".fleet_purchases", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".fleet_purchase_items", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT version FROM " + schema + ".assets WHERE id=?", Long.class, id))
+                    .isEqualTo(7L);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema
                     + ".assignments WHERE holder IS NOT NULL", Integer.class)).isZero();
             assertThat(jdbc.queryForObject("SELECT operation FROM " + schema

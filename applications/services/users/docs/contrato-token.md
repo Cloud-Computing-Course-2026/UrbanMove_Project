@@ -29,11 +29,11 @@ Los nombres son los de la [especificación de Flota](../../fleet/docs/especifica
 | --- | --- |
 | USER | `fleet.read` |
 | MAINTENANCE | `fleet.read fleet.maintenance` |
-| ADMIN | `fleet.read fleet.inventory fleet.audit` |
+| ADMIN | `fleet.read fleet.inventory fleet.audit fleet.purchase` |
 | Reservas (`reservations`) | `fleet.assign fleet.release` |
 | Viajes (`rentals`) | `fleet.release` |
 
-`fleet.assign` y `fleet.release` nunca se conceden a personas. `fleet.purchase` y `fleet.relocate` no se conceden a nadie hasta que existan las operaciones de F09 y F10.
+`fleet.assign` y `fleet.release` nunca se conceden a personas. Solo ADMIN recibe `fleet.purchase` para registrar y consultar compras. `fleet.relocate` sigue reservado para F10.
 
 ## Validación
 

@@ -33,6 +33,18 @@ class FleetContractTest {
     }
 
     @Test
+    void purchaseExampleMatchesItsOwnSchemaAndDoesNotWidenV1() throws Exception {
+        var example = document("purchases.asyncapi.yaml")
+                .at("/channels/urbanmove.fleet.VehiclePurchased.v2/subscribe/message/examples/0/payload");
+        var validator = com.networknt.schema.JsonSchemaFactory.getInstance(com.networknt.schema.SpecVersion.VersionFlag.V7)
+                .getSchema(getClass().getResourceAsStream("/static/purchase.v2.schema.json"));
+        assertThat(validator.validate(example)).isEmpty();
+        assertThat(PilotConsumer.schema().validate(example)).isNotEmpty();
+        ((ObjectNode) example.get("data")).put("unitCostMinor", 1);
+        assertThat(validator.validate(example)).isNotEmpty();
+    }
+
+    @Test
     void openApiResolvesInternalReferencesAndDocumentsHistory() throws Exception {
         var api = document("openapi.yaml");
         assertThat(api.path("paths").findValues("operationId")).hasSizeGreaterThanOrEqualTo(11).doesNotHaveDuplicates();

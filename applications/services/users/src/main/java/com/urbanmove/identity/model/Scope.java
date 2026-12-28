@@ -10,7 +10,8 @@ public enum Scope {
     FLEET_ASSIGN("fleet.assign"),
     FLEET_RELEASE("fleet.release"),
     FLEET_MAINTENANCE("fleet.maintenance"),
-    FLEET_AUDIT("fleet.audit");
+    FLEET_AUDIT("fleet.audit"),
+    FLEET_PURCHASE("fleet.purchase");
 
     private final String value;
 

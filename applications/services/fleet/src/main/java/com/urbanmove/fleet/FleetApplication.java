@@ -1,5 +1,7 @@
 package com.urbanmove.fleet;
 
+import com.urbanmove.fleet.application.PurchaseStore;
+import com.urbanmove.fleet.application.Purchases;
 import com.urbanmove.fleet.application.FleetOperations;
 import com.urbanmove.fleet.application.FleetService;
 import com.urbanmove.fleet.application.FleetStore;
@@ -12,6 +14,11 @@ public class FleetApplication {
     @Bean
     FleetOperations fleetOperations(FleetStore store) {
         return new FleetService(store);
+    }
+
+    @Bean
+    Purchases purchases(PurchaseStore store) {
+        return new Purchases(store);
     }
 
     public static void main(String[] args) {

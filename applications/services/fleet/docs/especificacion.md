@@ -1,6 +1,6 @@
 # Flota · Especificación funcional y técnica
 
-**Fase 1 · 16 de diciembre de 2026 · Diseño aceptado y propuestas de detalle.** Esta guía desarrolla los [criterios F01–F11](../README.md#criterios-de-cierre-de-flota) y el [plan del piloto](../../../../docs/plan-implementacion.md#piloto-de-flota). El [OpenAPI 1.4.0](../src/main/resources/static/openapi.yaml) sigue siendo el contrato de las once operaciones implementadas. F02, [F03](../README.md#edición-y-baja-lógica), [F05](../README.md#inmovilización-y-reincorporación) y [F06](../README.md#historial-y-eventos) están implementados en Flota. Siguen pendientes la integración real con taller, los traslados y consumidores reales. Para cada incremento se actualizarán primero los contratos ejecutables y las pruebas de compatibilidad.
+**Fase 1 · 16 de diciembre de 2026 · Diseño aceptado y propuestas de detalle.** Esta guía desarrolla los [criterios F01–F11](../README.md#criterios-de-cierre-de-flota) y el [plan del piloto](../../../../docs/plan-implementacion.md#piloto-de-flota). El [OpenAPI 1.4.0](../src/main/resources/static/openapi.yaml) sigue siendo el contrato de las once operaciones originales. La [compra por lotes F09](acquisitions.md) añade dos operaciones protegidas en v2. F02, [F03](../README.md#edición-y-baja-lógica), [F05](../README.md#inmovilización-y-reincorporación) y [F06](../README.md#historial-y-eventos) están implementados en Flota. Siguen pendientes la integración real con taller, los traslados y consumidores reales. Para cada incremento se actualizarán primero los contratos ejecutables y las pruebas de compatibilidad.
 
 ## Alcance y autoridad
 
@@ -56,7 +56,7 @@ Usar `application/problem+json` con código estable y correlación, sin datos in
 
 ## Permisos propuestos
 
-F07 aplica el [contrato de tokens](../../users/docs/contrato-token.md) en v2. Los permisos de compra y traslado siguen pendientes.
+F07 aplica el [contrato de tokens](../../users/docs/contrato-token.md) en v2. ADMIN recibe `fleet.purchase` para compras. El permiso de traslado sigue pendiente.
 
 Aplicar la [política de identidad](../../../../docs/seguridad-limpieza.md). Validar tokens de acceso, firma, vigencia, emisor y audiencia del servicio. Traducir permisos externos a capacidades internas y denegar por defecto. Identificar servicios por identidad de carga y personas por identidad interna. El MFA administrativo corresponde a la fase federada pendiente del ADR-10.
 
@@ -99,6 +99,7 @@ ADR-13 establece CloudEvents 1.0. Flota usa `source=/urbanmove/fleet`, `id` UUID
 | Cambio confirmado | Nombre en v1 |
 | --- | --- |
 | Alta, edición, baja | `VehicleRegistered`, `VehicleUpdated`, `VehicleRetired` |
+| Adquisición por lote | `VehiclePurchased` con [clave v2 independiente](acquisitions.md#persistencia-y-eventos) |
 | Asignación y liberación | `VehicleAssigned`, `VehicleReleased` |
 | Retirada diferida, retirada inmediata, reincorporación | `VehicleWithdrawalRequested`, `VehicleWithdrawnForMaintenance`, `VehicleReturnedToService` |
 
@@ -112,7 +113,7 @@ La liberación con retirada pendiente genera un solo `VehicleReleased` con estad
 
 | Caso | Contrato funcional que deberá concretarse antes de integrar |
 | --- | --- |
-| F09 | Compra con UUID de lote, proveedor, moneda, costes exactos y lista de activos únicos. Validar todo el lote antes de incorporarlo en una transacción. Repetir con otra composición implica conflicto. Usar `VehiclePurchased` en lugar de `VehicleRegistered` para la versión inicial de cada activo de compra. Identificar el lote para evitar doble recuento en Analítica. |
+| F09 | [Compra implementada](acquisitions.md) con UUID de lote, proveedor, moneda, costes exactos y lista de activos únicos. Validar todo el lote antes de incorporarlo en una transacción. Repetir con otra composición implica conflicto. Usar `VehiclePurchased` en lugar de `VehicleRegistered` para la versión inicial de cada activo de compra. Identificar el lote para evitar doble recuento en Analítica. |
 | F10 | Propuesta identificada, origen, destino y responsable. Flota acepta o rechaza y reserva en exclusiva el vehículo para el traslado. Confirmar destino antes del cierre. Una cancelación con ubicación incierta pasa a conciliación. La función de recolocación propone, nunca modifica la base. |
 | F11 | Reservas compensa una retención fallida liberando la misma asignación. Al iniciar viaje, serializa inicio y caducidad. Transferir el control a Viajes mediante una operación idempotente vinculada a la asignación vigente, sin liberar y volver a adquirir. Un vencimiento tardío no puede liberar el vehículo transferido. Ante acuse físico incierto conservar la exclusión y reconciliar según las [secuencias](../../../../docs/secuencias.md). |
 
