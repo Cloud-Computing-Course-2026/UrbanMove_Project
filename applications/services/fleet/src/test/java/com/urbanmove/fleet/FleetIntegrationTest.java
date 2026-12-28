@@ -50,6 +50,14 @@ class FleetIntegrationTest {
     void clean() { jdbc.execute("TRUNCATE assignments, assets, fleet_operations CASCADE"); }
 
     @Test
+    void legacyApiDoesNotExposePurchases() throws Exception {
+        for (String version : new String[]{"v1", "v2"}) {
+            mvc.perform(get("/api/" + version + "/fleet/purchases/" + UUID.randomUUID()))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
     void emptyCatalogAndMissingIdReturnEmptyPages() throws Exception {
         mvc.perform(get(CATALOG))
                 .andExpect(status().isOk()).andExpect(content().json("{\"items\":[],\"nextCursor\":null}", true));

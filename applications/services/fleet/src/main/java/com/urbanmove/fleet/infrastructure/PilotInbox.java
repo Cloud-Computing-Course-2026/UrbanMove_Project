@@ -19,6 +19,9 @@ public final class PilotInbox {
     private final Counter duplicates;
     private final JsonSchema contract = schema();
 
+    private final JsonSchema purchases = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7)
+            .getSchema(PilotInbox.class.getResourceAsStream("/static/purchase.v2.schema.json"));
+
     public static JsonSchema schema() {
         return JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7)
                 .getSchema(PilotInbox.class.getResourceAsStream("/static/vehicle.v1.schema.json"));
@@ -31,7 +34,11 @@ public final class PilotInbox {
     }
 
     public boolean accept(JsonNode event, Runnable onFirstDelivery) {
-        if (event == null || !contract.validate(event).isEmpty()
+        if (event == null) return false;
+        boolean purchased = "urbanmove.fleet.VehiclePurchased.v2".equals(event.path("type").asText());
+        if (purchased && (!event.at("/data/batchId").equals(event.at("/data/operationId"))
+                || !event.at("/data/batchId").equals(event.path("correlationid")))) return false;
+        if (!(purchased ? purchases : contract).validate(event).isEmpty()
                 || !event.path("subject").equals(event.at("/data/vehicleId"))) return false;
         UUID id;
         try {

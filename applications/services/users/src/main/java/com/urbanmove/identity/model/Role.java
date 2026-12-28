@@ -6,7 +6,7 @@ import java.util.List;
 public enum Role {
     USER(Scope.FLEET_READ),
     MAINTENANCE(Scope.FLEET_READ, Scope.FLEET_MAINTENANCE),
-    ADMIN(Scope.FLEET_READ, Scope.FLEET_INVENTORY, Scope.FLEET_AUDIT);
+    ADMIN(Scope.FLEET_READ, Scope.FLEET_INVENTORY, Scope.FLEET_AUDIT, Scope.FLEET_PURCHASE);
 
     private final List<Scope> scopes;
 

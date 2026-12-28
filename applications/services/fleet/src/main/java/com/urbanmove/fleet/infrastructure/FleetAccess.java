@@ -82,7 +82,7 @@ class FleetAccess implements HandlerInterceptor, WebMvcConfigurer {
         String id = claims.getSubject();
         Set<String> allowed;
         if ("user".equals(type) && UUID.fromString(id).toString().equals(id)) {
-            allowed = Set.of("fleet.read", "fleet.inventory", "fleet.maintenance", "fleet.audit");
+            allowed = Set.of("fleet.read", "fleet.inventory", "fleet.maintenance", "fleet.audit", "fleet.purchase");
         } else if ("service".equals(type) && "reservations".equals(id)) {
             allowed = Set.of("fleet.assign", "fleet.release");
         } else if ("service".equals(type) && "rentals".equals(id)) {

@@ -4,7 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.urbanmove.fleet.application.InventoryCommand;
 import com.urbanmove.fleet.application.CatalogQuery;
-import com.urbanmove.fleet.application.FleetStore;
+import com.urbanmove.fleet.application.PurchaseStore;
+import com.urbanmove.fleet.domain.Purchase;
 import com.urbanmove.fleet.domain.Fleet.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +18,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
-public class JdbcFleetStore implements FleetStore {
+public class JdbcFleetStore implements PurchaseStore {
     private static final RowMapper<Vehicle> VEHICLE = (rs, row) -> new Vehicle(
             rs.getObject("id", UUID.class), VehicleType.valueOf(rs.getString("vehicle_type")),
             rs.getString("status"), rs.getLong("version"), rs.getString("model"),
@@ -68,15 +69,18 @@ public class JdbcFleetStore implements FleetStore {
                 change.operationId(), change.workOrderId(), change.actor(), change.reason());
 
         UUID eventId = UUID.randomUUID();
-        String type = "urbanmove.fleet." + change.operation() + ".v1";
+        boolean purchased = change.operation().equals("VehiclePurchased");
+        String type = "urbanmove.fleet." + change.operation() + (purchased ? ".v2" : ".v1");
         var event = json.createObjectNode().put("specversion", "1.0").put("source", "/urbanmove/fleet")
                 .put("id", eventId.toString()).put("type", type).put("time", time.toString())
                 .put("subject", v.id().toString()).put("correlationid", change.operationId().toString())
-                .put("datacontenttype", "application/json").put("dataschema", "urn:urbanmove:fleet:vehicle:1.0.0");
+                .put("datacontenttype", "application/json").put("dataschema",
+                        purchased ? "urn:urbanmove:fleet:purchase:2.0.0" : "urn:urbanmove:fleet:vehicle:1.0.0");
         var data = event.putObject("data").put("vehicleId", v.id().toString())
                 .put("vehicleType", v.vehicleType().name()).put("version", v.version())
                 .put("status", v.status()).put("pendingWithdrawal", v.pendingWithdrawal())
                 .put("operationId", change.operationId().toString());
+        if (purchased) data.put("batchId", change.operationId().toString());
         if (change.workOrderId() != null) data.put("workOrderId", change.workOrderId().toString());
         UUID requestId = FleetTrace.currentOr(eventId);
         jdbc.update("""
@@ -89,9 +93,49 @@ public class JdbcFleetStore implements FleetStore {
     @Override
     public boolean insertIfAbsent(Vehicle vehicle) {
         return jdbc.update("""
-                INSERT INTO assets(id, vehicle_type, status, version) VALUES (?, ?, ?, ?)
+                INSERT INTO assets(id, vehicle_type, status, version, model, manufacturer, purchase_date)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (id) DO NOTHING
-                """, vehicle.id(), vehicle.vehicleType().name(), vehicle.status(), vehicle.version()) == 1;
+                """, vehicle.id(), vehicle.vehicleType().name(), vehicle.status(), vehicle.version(),
+                vehicle.model(), vehicle.manufacturer(), vehicle.purchaseDate()) == 1;
+    }
+
+    @Override
+    public Optional<Purchase> purchase(UUID id) {
+        return jdbc.query("""
+                SELECT supplier, purchase_date, currency, vehicle_id, vehicle_type, model, manufacturer, unit_cost_minor
+                FROM fleet_purchases JOIN fleet_purchase_items USING(batch_id) WHERE batch_id = ?
+                """, rs -> {
+                    if (!rs.next()) return Optional.<Purchase>empty();
+                    var supplier = rs.getString(1);
+                    var date = rs.getObject(2, java.time.LocalDate.class);
+                    var currency = rs.getString(3);
+                    var lines = new ArrayList<Purchase.Line>();
+                    do {
+                        lines.add(new Purchase.Line(rs.getObject(4, UUID.class), VehicleType.valueOf(rs.getString(5)),
+                                rs.getString(6), rs.getString(7), rs.getLong(8)));
+                    } while (rs.next());
+                    return Optional.of(new Purchase(id, supplier, date, currency, lines));
+                }, id);
+    }
+
+    @Override
+    public void savePurchase(Purchase purchase, String actor) {
+        jdbc.update("""
+                INSERT INTO fleet_purchases(batch_id, supplier, purchase_date, currency, actor)
+                VALUES (?, ?, ?, ?, ?)
+                """, purchase.batchId(), purchase.supplier(), purchase.purchaseDate(), purchase.currency(), actor);
+        jdbc.batchUpdate("""
+                INSERT INTO fleet_purchase_items(vehicle_id, batch_id, vehicle_type, model, manufacturer, unit_cost_minor)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, purchase.vehicles(), 100, (ps, line) -> {
+                    ps.setObject(1, line.vehicleId());
+                    ps.setObject(2, purchase.batchId());
+                    ps.setString(3, line.vehicleType().name());
+                    ps.setString(4, line.model());
+                    ps.setString(5, line.manufacturer());
+                    ps.setLong(6, line.unitCostMinor());
+                });
     }
 
     @Override

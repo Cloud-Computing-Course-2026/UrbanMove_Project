@@ -1,0 +1,63 @@
+paths:
+  /api/v2/fleet/purchases/{batchId}:
+    parameters:
+      - name: batchId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      operationId: acquireVehicles
+      summary: Register an immutable purchase, ignoring line order on retries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Purchase'}
+      responses:
+        '201': &receipt
+          description: Confirmed purchase
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PurchaseReceipt'}
+        '200': *receipt
+        '400': {description: Malformed request}
+        '409': {description: Different batch content or existing vehicle}
+        '422': {description: Invalid purchase}
+        '503': {description: Retry with the same batch identifier}
+    get:
+      operationId: getPurchase
+      responses:
+        '200': *receipt
+        '400': {description: Invalid identifier}
+        '404': {description: Unknown purchase}
+        '503': {description: Store unavailable}
+schemas:
+  Purchase:
+    type: object
+    additionalProperties: false
+    required: [supplier, purchaseDate, currency, vehicles]
+    properties: &fields
+      supplier: {type: string, minLength: 1, maxLength: 120}
+      purchaseDate: {type: string, format: date, description: Not later than today UTC}
+      currency: {type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 with defined minor units}
+      vehicles:
+        type: array
+        minItems: 1
+        maxItems: 500
+        items:
+          type: object
+          additionalProperties: false
+          required: [vehicleId, vehicleType, model, manufacturer, unitCostMinor]
+          properties:
+            vehicleId: {type: string, format: uuid}
+            vehicleType: {type: string, enum: [BICYCLE, SCOOTER]}
+            model: {type: string, minLength: 1, maxLength: 120}
+            manufacturer: {type: string, minLength: 1, maxLength: 120}
+            unitCostMinor: {type: integer, format: int64, minimum: 1, maximum: 1000000000000}
+  PurchaseReceipt:
+    type: object
+    required: [batchId, supplier, purchaseDate, currency, vehicles, totalCostMinor]
+    properties:
+      <<: *fields
+      batchId: {type: string, format: uuid}
+      totalCostMinor: {type: integer, format: int64}

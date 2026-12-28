@@ -1,0 +1,20 @@
+asyncapi: '2.6.0'
+info:
+  title: UrbanMove Fleet Purchases
+  version: 2.0.0
+  description: >-
+    Bind this routing key on fleet.events. One snapshot per purchased vehicle.
+    Deduplicate by source and id. Batch identity equals operationId and correlationid.
+    At least once, unordered. Reconcile gaps via Fleet and quarantine invalid deliveries.
+defaultContentType: application/cloudevents+json
+channels:
+  urbanmove.fleet.VehiclePurchased.v2:
+    subscribe:
+      operationId: publishVehiclePurchased
+      message:
+        name: VehiclePurchased
+        schemaFormat: 'application/schema+json;version=draft-07'
+        payload:
+          $ref: './purchase.v2.schema.json'
+        examples:
+          - payload: {"specversion": "1.0", "source": "/urbanmove/fleet", "id": "822b363c-323d-4c64-bc68-c5ec189dea60", "type": "urbanmove.fleet.VehiclePurchased.v2", "time": "2026-12-21T12:00:00Z", "subject": "274437c5-b252-4dcf-97d3-079ea0062439", "correlationid": "fe48e517-b540-4f4e-9ef0-fbd4303b2ac2", "datacontenttype": "application/json", "dataschema": "urn:urbanmove:fleet:purchase:2.0.0", "data": {"vehicleId": "274437c5-b252-4dcf-97d3-079ea0062439", "vehicleType": "BICYCLE", "version": 0, "status": "AVAILABLE", "pendingWithdrawal": false, "operationId": "fe48e517-b540-4f4e-9ef0-fbd4303b2ac2", "batchId": "fe48e517-b540-4f4e-9ef0-fbd4303b2ac2"}}
