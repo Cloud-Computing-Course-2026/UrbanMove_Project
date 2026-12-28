@@ -58,6 +58,14 @@ jobs:
         with:
           name: rides-tests
           path: applications/services/rentals/target/surefire-reports
+      - name: Tabla de cobertura
+        run: |
+          echo "### Cobertura con PostgreSQL y RabbitMQ" >> "$GITHUB_STEP_SUMMARY"
+          python3 -m automations.integration.coverage rentals >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: rides-coverage
+          path: applications/services/rentals/target/site/jacoco
       - run: docker compose -f compose.rides.yaml config --quiet
       - run: docker build -t urbanmove/rides:ci applications/services/rentals
       - uses: actions/upload-artifact@v5

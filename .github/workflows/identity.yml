@@ -62,6 +62,14 @@ jobs:
         with:
           name: identity-tests
           path: applications/services/users/target/surefire-reports
+      - name: Tabla de cobertura
+        run: |
+          echo "### Cobertura con PostgreSQL y RabbitMQ" >> "$GITHUB_STEP_SUMMARY"
+          python3 -m automations.integration.coverage users >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: identity-coverage
+          path: applications/services/users/target/site/jacoco
       - run: docker compose config --quiet
       # Imagen etiquetada con el SHA del commit: cada imagen corresponde a un commit concreto y un rollback
       # consiste en volver a la etiqueta anterior (P12 p. 12; Contenedores p. 78-82).

@@ -29,6 +29,16 @@ La salida indica el SHA y, ante una ruptura estructural, la ruta afectada. Las r
 
 Los [ensayos](tests/test_fleet_contracts.py) modifican copias en memoria. Una eliminación deliberada de `Vehicle.status` debe producir un diagnóstico de incompatibilidad y añadir `Vehicle.color` opcional debe aceptarse. El trabajo `verify` falla si se incumple cualquiera de esas expectativas. La obligatoriedad de este trabajo para fusionar depende de la protección de la rama.
 
+## Cobertura
+
+JaCoCo genera un informe por módulo al ejecutar sus pruebas. Este comando los resume y separa el núcleo del servicio completo según el [ADR-24](../../docs/adr/ADR-24-estrategia-de-pruebas.md#cobertura-con-jacoco). Desde la raíz, después de `verify`:
+
+```sh
+python -m automations.integration.coverage users history
+```
+
+Solo usa la biblioteca estándar. «Sin informe» indica que el módulo no tiene pruebas o que no se han ejecutado. El detalle por clase está en `target/site/jacoco/index.html` de cada servicio. [Resultados](../../docs/pruebas-y-demostracion.md#cobertura-de-las-pruebas).
+
 ## Entorno de caos
 
 Los dos escenarios usan la API v2 con tokens sintéticos de administrador y Reservas firmados con una clave aleatoria de la ejecución. El SQL de arranque del proyecto crea los roles de PostgreSQL con contraseñas temporales distintas. No se monta el volumen del entorno habitual. Solo el Compose de pruebas habilita métricas HTTP en un puerto dinámico de la interfaz local. Los identificadores de correlación HTTP y AMQP deben coincidir.

@@ -182,7 +182,7 @@ Toxiproxy hace falta porque Compose permite detener o congelar un contenedor, pe
 
 ## Verificación y seguimiento
 
-Las pruebas marcadas como «Hecho» existen en el repositorio y se ejecutan en los workflows de cada servicio, salvo las indicadas como hechas a mano, documentadas en la [guía de pruebas](../pruebas-y-demostracion.md). Lo demás está pendiente. La decisión se considera aplicada cuando:
+Las pruebas marcadas como «Hecho» existen en el repositorio y se ejecutan en los workflows de cada servicio, salvo las indicadas como hechas a mano, documentadas en la [guía de pruebas](../pruebas-y-demostracion.md). Lo demás está pendiente. La [primera medición de cobertura](../pruebas-y-demostracion.md#cobertura-de-las-pruebas) es del 28 de diciembre de 2026; los umbrales siguen sin acordar. La decisión se considera aplicada cuando:
 
 - Existe una primera medición por servicio y los umbrales fijados a partir de ella están anotados en este ADR.
 - Bajar la cobertura a propósito en una rama de prueba hace fallar el build.

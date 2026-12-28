@@ -47,6 +47,26 @@ Decisiones aceptadas el 16 de diciembre de 2026. La tabla define la evidencia ex
 
 El éxito de la PR #21 precede a estos controles. Solo sirve como línea base de regresión.
 
+## Cobertura de las pruebas
+
+Primera medición con JaCoCo ([ADR-24](adr/ADR-24-estrategia-de-pruebas.md#cobertura-con-jacoco)), tomada del CI el 28 de diciembre de 2026 sobre `51b3e02`. Solo mide: el build no falla por cobertura. Los umbrales están pendientes de acordar en el equipo.
+
+Cada celda indica líneas / ramas. «Sin servicios» es lo que se obtiene en un equipo sin PostgreSQL ni RabbitMQ, donde parte de las pruebas se omite.
+
+| Servicio | Pruebas sin servicios | Pruebas en el CI | Núcleo sin servicios | Núcleo en el CI | Completo sin servicios | Completo en el CI |
+| --- | --- | --- | --- | --- | --- | --- |
+| [Usuarios](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/52408842403) | 95 de 99 | 99 | 98,4 % / 92,9 % | 98,4 % / 92,9 % | 92,3 % / 84,7 % | 96,3 % / 87,1 % |
+| [Flota](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/52408842551) | 29 de 85 | 85 | 61,3 % / 48,2 % | 99,2 % / 81,9 % | 23,2 % / 24,0 % | 93,4 % / 82,7 % |
+| [Historial](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/52408842558) | 33 de 37 | 37 | 100 % / 100 % | 100 % / 100 % | 76,6 % / 88,5 % | 100 % / 88,5 % |
+| [Viajes](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/52408842442) | 13 de 14 | 14 | 96,9 % / 78,6 % | 96,9 % / 78,6 % | 90,3 % / 73,2 % | 96,2 % / 78,6 % |
+| Telemetría | 2 de 2 | 2, sin MongoDB real | No aplica | No aplica | 61,1 % / 50,0 % | Igual |
+
+Las columnas sin servicios y Telemetría proceden de [Domains](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/actions/runs/52408842444). Telemetría no separa todavía un núcleo. Los otros nueve módulos no tienen pruebas y no generan informe; Reservas y Analítica ya tienen un controlador además de la clase de arranque.
+
+El núcleo de Flota baja sin PostgreSQL porque gran parte de sus casos de uso solo se ejercita en las pruebas de integración. En servicios pequeños un solo `if` cambia varios puntos: el núcleo de Historial tiene 8 ramas y el de Viajes, 28.
+
+Cada workflow muestra su tabla en el resumen de la ejecución y guarda el informe HTML como artefacto `*-coverage`. [Cómo obtenerla en local](../automations/integration/README.md#cobertura).
+
 ## Cierre de F08
 
 El 28 de diciembre de 2026 se cerró [F08, issue #30](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/30) al integrar la [PR #63](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/pull/63) en `develop`. La revisión `b024323` y el commit de fusión `84beb4b` tienen el mismo contenido. La ejecución conjunta en local superó 76 pruebas Java y 43 pruebas Python. Los 15 controles de la PR pasaron.

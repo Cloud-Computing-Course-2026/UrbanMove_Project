@@ -67,3 +67,11 @@ jobs:
             applications/.mvn/wrapper/maven-wrapper.properties
       - run: ./mvnw -B -pl services/fleet -am verify
         working-directory: applications
+      - name: Tabla de cobertura
+        run: |
+          echo "### Cobertura con PostgreSQL y RabbitMQ" >> "$GITHUB_STEP_SUMMARY"
+          python3 -m automations.integration.coverage fleet >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: fleet-coverage
+          path: applications/services/fleet/target/site/jacoco
