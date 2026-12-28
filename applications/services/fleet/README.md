@@ -75,7 +75,7 @@ Un reintento idéntico recupera código, cuerpo y ETag originales, incluso un 20
 
 Solo al confirmar que la intervención ha terminado y el activo está apto, enviar `PUT` a `$withdrawal/return` sin cuerpo, con el último ETag y una nueva clave. Se exige `WITHDRAWN`, la orden vigente, ausencia de asignación o traslado y que no exista dictamen de baja. Se conserva la referencia histórica para impedir reutilizaciones, incluso en otro vehículo.
 
-La migración [V3](src/main/resources/db/migration/V3__withdrawals.sql) reserva las órdenes conocidas en V2. Si hay una misma orden vinculada a varios activos, reconciliar antes de migrar. Antes de aceptar retiradas diferidas, sustituir todas las réplicas antiguas que liberan siempre a `AVAILABLE`. El piloto registra el actor local y el motivo en Flota. La autenticación de Mantenimiento y el bloqueo de inicio en los consumidores reales requieren F07 y F11.
+La migración [V3](src/main/resources/db/migration/V3__withdrawals.sql) reserva las órdenes conocidas en V2. Si hay una misma orden vinculada a varios activos, reconciliar antes de migrar. Antes de aceptar retiradas diferidas, sustituir todas las réplicas antiguas que liberan siempre a `AVAILABLE`. El piloto registra el actor local y el motivo en Flota. F07 protege estas operaciones en v2. La integración con Mantenimiento y el bloqueo de inicio en los consumidores reales corresponden a F11.
 
 ## Catálogo de vehículos
 
@@ -191,7 +191,7 @@ La suite verifica contratos HTTP, exclusión concurrente, reintentos idénticos 
 
 La [especificación funcional y técnica de fase 1](docs/especificacion.md) detalla contratos futuros, modelo de persistencia, permisos, eventos, integración y [aplicación de los ADR](docs/especificacion.md#aplicación-de-los-adr).
 
-El [plan](../../../docs/plan-implementacion.md#piloto-de-flota) prioriza este servicio como primer piloto. El contrato anterior describe la API actual. La tabla siguiente define resultados exigibles para el trabajo futuro. Aplicar ADR-13, ADR-14 y ADR-16. Las rutas adicionales y los permisos concretos siguen propuestos. Cada fila necesita una prueba reproducible y evidencia asociada a una revisión.
+El [plan](../../../docs/plan-implementacion.md#piloto-de-flota) prioriza este servicio como primer piloto. El contrato anterior describe la API actual. Las tablas distinguen el núcleo verificado de las ampliaciones pendientes según ADR-13, ADR-14 y ADR-16. Cada fila necesita una prueba reproducible y evidencia asociada a una revisión.
 
 ### Núcleo funcional
 
@@ -204,9 +204,9 @@ El [plan](../../../docs/plan-implementacion.md#piloto-de-flota) prioriza este se
 | F05 | Inmovilización y reincorporación implementadas en Flota | Aplicar las [transiciones de Flota](../../../docs/estados.md#transiciones-de-flota). Conservar motivo, referencia de intervención y autor. Probar competición entre asignación, retirada y baja. Solo una operación incompatible puede ganar. Repetir una orden antigua nunca anula otra posterior. |
 | F06 | [Historial y eventos](#historial-y-eventos) implementados en el piloto | Registrar por vehículo operación, instante, actor autorizado, versión y cambio. Persistir cambio, resultado idempotente y evento Outbox en una transacción. Un fallo revierte todo. Un reintento sin cambio no avanza versión ni genera eventos adicionales. Publicar altas, modificaciones, asignaciones, liberaciones, retiradas, reincorporaciones y bajas con esquema versionado. |
 | F07 | [Acceso protegido v2](#acceso-protegido-de-f07) implementado | Separar permisos de consulta, gestión de inventario, asignación por servicios e intervención técnica. Autenticar y autorizar también las repeticiones. Probar cada permiso concedido y denegado, 401 sin token válido y 403 sin autorización, sin efectos ni exposición de resultados ajenos. |
-| F08 | [Control de compatibilidad](#compatibilidad-de-contratos), [operación](#operación-de-f08) y recuperación CH-FLT-01 y CH-FLT-02 verificadas en local | Actualizar OpenAPI y publicar AsyncAPI con ejemplos válidos e inválidos. Detectar cambios incompatibles en CI. Verificar límites del núcleo, migraciones incrementales desde V1 con asignaciones activas, aislamiento de credenciales, salud, métricas y trazas correlacionadas. Superar los casos locales 1 a 4 de la [batería de fallos](../../../docs/pruebas-y-demostracion.md#piloto-de-flota). |
+| F08 | [Control de compatibilidad](#compatibilidad-de-contratos), [operación](#operación-de-f08) y [recuperación verificada en Docker y GitHub Actions](../../../docs/pruebas-y-demostracion.md#cierre-de-f08) | Actualizar OpenAPI y publicar AsyncAPI con ejemplos válidos e inválidos. Detectar cambios incompatibles en CI. Verificar límites del núcleo, migraciones incrementales desde V1 con asignaciones activas, aislamiento de credenciales, salud, métricas y trazas correlacionadas. Superar los casos locales 1 a 4 de la [batería de fallos](../../../docs/pruebas-y-demostracion.md#piloto-de-flota). |
 
-El núcleo queda cerrado al superar F01–F08 con PostgreSQL real, mensajería y autorización activas. Se admite un consumidor de prueba para verificar efectos. Las pruebas actuales acreditan parte de esta base. La portabilidad requiere ejecutar los cinco casos en ambos destinos.
+El núcleo F01–F08 está cerrado en Docker con PostgreSQL, RabbitMQ, autorización v2 y un consumidor piloto. La portabilidad requiere ejecutar los cinco casos en ambos destinos.
 
 ### Dominio completo
 

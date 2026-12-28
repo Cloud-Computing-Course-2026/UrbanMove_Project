@@ -1,6 +1,6 @@
 # Flota · Especificación funcional y técnica
 
-**Fase 1 · 16 de diciembre de 2026 · Diseño aceptado y propuestas de detalle.** Esta guía desarrolla los [criterios F01–F11](../README.md#criterios-de-cierre-de-flota) y el [plan del piloto](../../../../docs/plan-implementacion.md#piloto-de-flota). El [OpenAPI 1.4.0](../src/main/resources/static/openapi.yaml) sigue siendo el contrato de las once operaciones implementadas. F02, [F03](../README.md#edición-y-baja-lógica), [F05](../README.md#inmovilización-y-reincorporación) y [F06](../README.md#historial-y-eventos) están implementados en Flota. Siguen pendientes la integración real con taller, los traslados y consumidores reales. Para cada incremento se actualizarán primero los contratos ejecutables y las pruebas de compatibilidad.
+**Estado a 28 de diciembre de 2026.** El [núcleo F01–F08](../README.md#núcleo-funcional) está verificado en Docker y CI. La [API protegida v2](../README.md#acceso-protegido-de-f07) conserva las once operaciones de [OpenAPI 1.4.0](../src/main/resources/static/openapi.yaml). El [plan del piloto](../../../../docs/plan-implementacion.md#piloto-de-flota) separa las pruebas de portabilidad de las ampliaciones F09–F11 y la integración con los demás servicios.
 
 ## Alcance y autoridad
 
