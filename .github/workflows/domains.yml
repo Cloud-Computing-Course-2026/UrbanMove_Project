@@ -30,6 +30,14 @@ jobs:
           ./mvnw --version
       - run: ./mvnw -B -ntp clean verify
         working-directory: applications
+      - name: Tabla de cobertura
+        run: |
+          echo "### Cobertura sin PostgreSQL ni RabbitMQ" >> "$GITHUB_STEP_SUMMARY"
+          python3 -m automations.integration.coverage users fleet history rentals telemetry reservations analytics stations wallet pricing maintenance geolocation notifications administration >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: domains-coverage
+          path: applications/services/*/target/site/jacoco
 
   analytics-python:
     runs-on: ubuntu-latest
