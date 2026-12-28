@@ -39,6 +39,16 @@ Los recursos y las garantías se consultan en [ADR-06](adr/ADR-06-infraestructur
 | E6. Configuración de producción | Parametrizar redundancia, réplicas, zonas, copias, retenciones, protección de datos y alertas según ADR-06. Preparar procedimientos de operación, actualización y destrucción diferenciada. | E5 validada; dimensionamiento y costes revisados; requisitos pendientes de ADR-09/12 concretados. | Configuración revisada y pruebas de fallos/restauración en un entorno autorizado. Producción solo se aplica con aprobación explícita; configuración escrita no equivale a disponibilidad verificada. |
 | E7. Portabilidad y recuperación | Completar la matriz de evidencias, probar restauraciones de PostgreSQL/MongoDB/lago, reconstruir marts y medir RTO/RPO. Verificar retirada de aplicaciones, protección de almacenes y aislamiento de estados. | E2/E5 y funcionalidades bajo prueba disponibles; E6 para garantías específicas de producción. | INF-01 a INF-12 con resultados por entorno; los casos no ejecutados o bloqueados quedan pendientes. ADR-19 exige comportamiento equivalente sin cambiar dominio ni aplicación. |
 
+## Costes de infraestructura
+
+El [ADR-26](adr/ADR-26-gestion-y-estimacion-de-costes-cloud.md), en estado propuesto, desarrolla la revisión de presupuesto exigida por ADR-06. El equipo debe acordar el reparto y los umbrales. Las tareas de costes se coordinan con los pilotos [Docker #31](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/31) y [AWS #32](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/32).
+
+| Fase | Entrega propuesta |
+| --- | --- |
+| E1, antes de implementar Terraform | [FinOps-01 · #68](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/68) prepara la estimación inicial del piloto y del sistema completo por entorno y carga. |
+| E2 y E5, antes de aplicar infraestructura | [FinOps-02 · #69](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/69) contrasta el inventario con Terraform y presenta diferencias y costes sin cubrir en CI. |
+| E5 y E6, operación y revisión | [FinOps-03 · #70](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/70) define presupuestos y avisos y compara consumos observados con la estimación. |
+
 ## Piloto de Flota
 
 **Núcleo F01–F08 cerrado en Docker.** El [cierre de F08](pruebas-y-demostracion.md#cierre-de-f08) acredita el piloto funcional. El siguiente paso de portabilidad es aprovisionar el entorno local con Terraform según ADR-06, identificar la imagen por digest y repetir la batería antes de promoverla a AWS. Estaciones sigue como segunda aplicación del patrón.
