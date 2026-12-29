@@ -1,0 +1,362 @@
+openapi: 3.1.0
+info:
+  title: UrbanMove Reservations
+  version: 1.0.0
+  description: |
+    Crear, confirmar, cancelar y caducar reservas (ADR-14). Contrato definido antes de implementar (ADR-13):
+    hasta que se complete la #1, el servicio responde 501.
+
+    Flota decide si un vehículo está disponible. Una reserva solo cuenta con él cuando `vehicleAssigned` es true.
+    `id` es el UUID público de la reserva. El usuario sale siempre del token, nunca del cuerpo.
+    Los errores son application/problem+json, con un `code` estable.
+servers:
+- url: http://localhost:8106
+security:
+- bearerAuth: []
+paths:
+  /api/v1/reservations:
+    post:
+      operationId: createReservation
+      summary: Reservar un vehículo
+      description: |
+        Cada usuario puede tener una reserva activa, y cada vehículo también.
+        Ante una respuesta perdida, repetir la petición con la misma clave: no crea otra reserva.
+        Para volver a intentarlo tras un rechazo, usar una clave nueva.
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: UUID que genera el cliente para cada intención de reserva. Se distingue por usuario.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReservation'
+            example:
+              vehicleId: 274437c5-b252-4dcf-97d3-079ea0062439
+      responses:
+        '201':
+          description: Reserva creada y vehículo asignado. Falta confirmarla antes de expiresAt.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+              example:
+                id: 5d0c7c0e-6f0b-4a53-9c1e-3b1f0a7f2d11
+                vehicleId: 274437c5-b252-4dcf-97d3-079ea0062439
+                status: PENDING
+                vehicleAssigned: true
+                cancellationReason: null
+                createdAt: '2026-12-29T10:00:00Z'
+                expiresAt: '2026-12-29T10:15:00Z'
+        '202':
+          description: |
+            Reserva guardada, pero Flota no ha dado una respuesta concluyente. El servicio sigue intentándolo.
+            Consultar la reserva: acabará con vehicleAssigned a true o en CANCELLED.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+              example:
+                id: 5d0c7c0e-6f0b-4a53-9c1e-3b1f0a7f2d11
+                vehicleId: 274437c5-b252-4dcf-97d3-079ea0062439
+                status: PENDING
+                vehicleAssigned: false
+                cancellationReason: null
+                createdAt: '2026-12-29T10:00:00Z'
+                expiresAt: '2026-12-29T10:15:00Z'
+        '200':
+          description: |
+            Petición repetida con la misma clave y el mismo vehículo. Devuelve el estado actual de aquella
+            reserva, que puede haber terminado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+              example:
+                id: 5d0c7c0e-6f0b-4a53-9c1e-3b1f0a7f2d11
+                vehicleId: 274437c5-b252-4dcf-97d3-079ea0062439
+                status: CANCELLED
+                vehicleAssigned: false
+                cancellationReason: FLEET_UNAVAILABLE
+                createdAt: '2026-12-29T10:00:00Z'
+                expiresAt: '2026-12-29T10:15:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: El vehículo no existe en Flota (VEHICLE_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: |
+            VEHICLE_UNAVAILABLE, ACTIVE_RESERVATION_EXISTS (el usuario ya tiene una) o IDEMPOTENCY_KEY_REUSED
+            (la clave se usó con otro vehículo)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: El vehículo no está disponible
+                instance: /api/v1/reservations
+                code: VEHICLE_UNAVAILABLE
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/reservations/{id}:
+    parameters:
+    - $ref: '#/components/parameters/ReservationId'
+    get:
+      operationId: getReservation
+      summary: Consultar una reserva propia
+      responses:
+        '200':
+          $ref: '#/components/responses/Reservation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/reservations/{id}/confirm:
+    parameters:
+    - $ref: '#/components/parameters/ReservationId'
+    post:
+      operationId: confirmReservation
+      summary: Confirmar una reserva propia
+      description: |
+        Requiere el vehículo asignado y que no haya llegado expiresAt. No amplía el plazo.
+        Repetirla sobre una reserva ya confirmada y vigente devuelve 200.
+      responses:
+        '200':
+          $ref: '#/components/responses/Reservation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/TransitionConflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/reservations/{id}/cancel:
+    parameters:
+    - $ref: '#/components/parameters/ReservationId'
+    post:
+      operationId: cancelReservation
+      summary: Cancelar una reserva propia
+      description: |
+        Válida antes de expiresAt. Repetirla sobre una reserva ya cancelada devuelve 200.
+        Tras guardar la cancelación se intenta liberar el vehículo en Flota una vez. Si falla, la
+        cancelación sigue siendo válida y el servicio lo libera después.
+      responses:
+        '200':
+          $ref: '#/components/responses/Reservation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/TransitionConflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/internal/reservations/expire-timed-out:
+    post:
+      operationId: expireTimedOutReservations
+      summary: Caducar las reservas vencidas
+      description: |
+        Operación interna que llama la función reservation_expiry. Trata un lote limitado y se puede repetir.
+        Los vehículos se liberan en Flota después de responder.
+      security:
+      - internalToken: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+            example: {}
+      responses:
+        '200':
+          description: Lote procesado, aunque no hubiera ninguna vencida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpiryResult'
+              example:
+                expired: 2
+                hasMore: false
+        '401':
+          description: Falta X-Internal-Token o no es correcto
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token de una persona emitido por Identidad, con reservations en aud
+    internalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+  parameters:
+    ReservationId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  headers:
+    Location:
+      description: Ruta de la reserva
+      schema:
+        type: string
+  schemas:
+    CreateReservation:
+      type: object
+      required: [vehicleId]
+      properties:
+        vehicleId:
+          type: string
+          format: uuid
+    ReservationStatus:
+      type: string
+      description: |
+        PENDING, CONFIRMED y STARTING están activas. CONSUMED, CANCELLED y EXPIRED son definitivas.
+        STARTING y CONSUMED llegarán con la integración de Viajes.
+      enum: [PENDING, CONFIRMED, STARTING, CONSUMED, CANCELLED, EXPIRED]
+    Reservation:
+      type: object
+      required: [id, vehicleId, status, vehicleAssigned, cancellationReason, createdAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ReservationStatus'
+        vehicleAssigned:
+          type: boolean
+          description: Flota ha asignado el vehículo a esta reserva y sigue activa
+        cancellationReason:
+          type: [string, 'null']
+          description: Solo en CANCELLED. Pueden añadirse motivos nuevos.
+          examples: [USER_REQUESTED, VEHICLE_UNAVAILABLE, VEHICLE_NOT_FOUND, FLEET_UNAVAILABLE]
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: Vencimiento en UTC. En este instante exacto la reserva ya ha caducado.
+    ExpiryResult:
+      type: object
+      required: [expired, hasMore]
+      properties:
+        expired:
+          type: integer
+          minimum: 0
+          description: Reservas que han caducado en esta llamada
+        hasMore:
+          type: boolean
+          description: Quedan vencidas para otra llamada
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+  responses:
+    Reservation:
+      description: Estado actual de la reserva
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Reservation'
+    BadRequest:
+      description: UUID, cuerpo o Idempotency-Key ausentes o mal formados (BAD_REQUEST)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Falta el token, no es válido para Reservas o es de un servicio (UNAUTHORIZED)
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No existe o es de otro usuario. No se distingue entre ambos casos (RESERVATION_NOT_FOUND)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TransitionConflict:
+      description: |
+        RESERVATION_EXPIRED, ASSIGNMENT_PENDING (al confirmar, Flota aún no ha asignado el vehículo)
+        o INVALID_TRANSITION (el estado actual no lo permite)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: La reserva ha caducado
+            instance: /api/v1/reservations/5d0c7c0e-6f0b-4a53-9c1e-3b1f0a7f2d11/cancel
+            code: RESERVATION_EXPIRED
+    Unavailable:
+      description: Fallo temporal de la base de datos. Repetir la misma petición (UNAVAILABLE)
+      headers:
+        Retry-After:
+          description: Segundos de espera
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
