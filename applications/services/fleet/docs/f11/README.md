@@ -285,3 +285,5 @@ is not part of this design. Rollback is a coordinated rollback of consumers and 
 only after safely draining/reconciling F11 data as described above.
 
 Draft.2 validation: the complete 17-operation OpenAPI passed formal validation. Contract tests normalize OpenAPI 3.0 nullable semantics before Draft 7 example validation, preserving existing catalog examples. The coordinated migration now covers every Fleet consumer and route; no runtime implementation or duplicate version-specific code is introduced.
+
+Pre-merge review corrected shared OpenAPI component collisions: inherited vehicle ETags and error schemas now remain separate from assignment control. GET of RETIRED vehicles explicitly retains fleet.inventory, and event gap reconciliation requires an authorized participant. Local regression checks: 8 tests passed (5 proposal checks and 3 existing checks); complete OpenAPI validated again. These checks do not implement or demonstrate F11 runtime behavior.

@@ -371,9 +371,9 @@ paths:
                 items: []
                 nextCursor: null
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ExistingBadRequest'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/ExistingUnavailable'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -446,11 +446,11 @@ paths:
                         pendingWithdrawal:
                           type: boolean
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ExistingBadRequest'
         '404':
-          $ref: '#/components/responses/NotFound'
+          $ref: '#/components/responses/ExistingNotFound'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/ExistingUnavailable'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -500,11 +500,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Vehicle'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ExistingBadRequest'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/ExistingConflict'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/ExistingUnavailable'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -526,22 +526,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/Vehicle'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ExistingBadRequest'
         '404':
-          $ref: '#/components/responses/NotFound'
+          $ref: '#/components/responses/ExistingNotFound'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/ExistingUnavailable'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
       x-scopes:
       - fleet.read
+      description: Requires fleet.read. Reading a RETIRED vehicle additionally requires
+        fleet.inventory, preserving the existing F07 rule.
     patch:
       operationId: editVehicle
       summary: Update only supplied fields on AVAILABLE or WITHDRAWN vehicles
       parameters:
-      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/ExistingIfMatch'
       - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -568,19 +570,19 @@ paths:
         '200':
           $ref: '#/components/responses/InventoryResult'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ExistingBadRequest'
         '404':
-          $ref: '#/components/responses/NotFound'
+          $ref: '#/components/responses/ExistingNotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/ExistingConflict'
         '412':
-          $ref: '#/components/responses/StaleVersion'
+          $ref: '#/components/responses/ExistingStaleVersion'
         '422':
           $ref: '#/components/responses/InvalidContent'
         '428':
-          $ref: '#/components/responses/PreconditionRequired'
+          $ref: '#/components/responses/ExistingPreconditionRequired'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/ExistingUnavailable'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -600,7 +602,7 @@ paths:
       summary: Permanently retire a vehicle without active assignments, transfers
         or open interventions
       parameters:
-      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/ExistingIfMatch'
       - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -625,19 +627,19 @@ paths:
         '200':
           $ref: '#/components/responses/InventoryResult'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ExistingBadRequest'
         '404':
-          $ref: '#/components/responses/NotFound'
+          $ref: '#/components/responses/ExistingNotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/ExistingConflict'
         '412':
-          $ref: '#/components/responses/StaleVersion'
+          $ref: '#/components/responses/ExistingStaleVersion'
         '422':
           $ref: '#/components/responses/InvalidContent'
         '428':
-          $ref: '#/components/responses/PreconditionRequired'
+          $ref: '#/components/responses/ExistingPreconditionRequired'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/ExistingUnavailable'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -662,7 +664,7 @@ paths:
       operationId: withdrawVehicle
       summary: Withdraw now or defer until the active assignment ends
       parameters:
-      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/ExistingIfMatch'
       - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -697,17 +699,17 @@ paths:
         '422':
           $ref: '#/components/responses/InvalidContent'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ExistingBadRequest'
         '404':
-          $ref: '#/components/responses/NotFound'
+          $ref: '#/components/responses/ExistingNotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/ExistingConflict'
         '412':
-          $ref: '#/components/responses/StaleVersion'
+          $ref: '#/components/responses/ExistingStaleVersion'
         '428':
-          $ref: '#/components/responses/PreconditionRequired'
+          $ref: '#/components/responses/ExistingPreconditionRequired'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/ExistingUnavailable'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -732,24 +734,24 @@ paths:
       operationId: returnVehicleToService
       summary: Confirm closure and fitness for service for the current order only
       parameters:
-      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/ExistingIfMatch'
       - $ref: '#/components/parameters/IdempotencyKey'
       description: Send no body. A retirement clearance rules out return to service.
       responses:
         '200':
           $ref: '#/components/responses/InventoryResult'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/ExistingBadRequest'
         '404':
-          $ref: '#/components/responses/NotFound'
+          $ref: '#/components/responses/ExistingNotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/ExistingConflict'
         '412':
-          $ref: '#/components/responses/StaleVersion'
+          $ref: '#/components/responses/ExistingStaleVersion'
         '428':
-          $ref: '#/components/responses/PreconditionRequired'
+          $ref: '#/components/responses/ExistingPreconditionRequired'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/ExistingUnavailable'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -848,6 +850,13 @@ components:
       schema:
         type: string
         format: uuid
+    ExistingIfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Strong ETag from the individual GET
+      schema:
+        type: string
   headers:
     ControlETag:
       description: Assignment control ETag at this response's transition, not vehicle
@@ -1222,6 +1231,25 @@ components:
         totalCostMinor:
           type: integer
           format: int64
+    ExistingProblem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          description: Present for domain failures
+        correlationId:
+          type: string
+          format: uuid
   responses:
     Prepared:
       description: Original successful preparation receipt, including on identical
@@ -1321,10 +1349,52 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: '#/components/schemas/ExistingProblem'
     Assignment:
       description: Persistent assignment state
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Assignment'
+    ExistingStaleVersion:
+      description: ETag does not match the current vehicle
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ExistingProblem'
+    ExistingPreconditionRequired:
+      description: If-Match is required
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ExistingProblem'
+    ExistingBadRequest:
+      description: Invalid UUID, JSON or required fields
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ExistingProblem'
+    ExistingNotFound:
+      description: Vehicle or assignment not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ExistingProblem'
+    ExistingConflict:
+      description: Vehicle unavailable, mismatched type, invalid transition or incompatible
+        operation reuse
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ExistingProblem'
+    ExistingUnavailable:
+      description: Transient database or lock failure; retry or query the same operation
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Delay in seconds
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ExistingProblem'

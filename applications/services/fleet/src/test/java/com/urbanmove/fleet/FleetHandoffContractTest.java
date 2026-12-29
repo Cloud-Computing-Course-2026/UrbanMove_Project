@@ -78,6 +78,29 @@ class FleetHandoffContractTest {
     }
 
     @Test
+    void inheritedVehicleOperationsKeepVehiclePreconditionsAndErrorShape() throws Exception {
+        var api = document("openapi.yaml");
+        JsonNode existing;
+        try (var stream = getClass().getResourceAsStream("/static/openapi.yaml")) {
+            existing = JSON.valueToTree(new Yaml().load(stream));
+        }
+        assertThat(api.at("/components/parameters/ExistingIfMatch"))
+                .isEqualTo(existing.at("/components/parameters/IfMatch"));
+        assertThat(api.at("/components/schemas/ExistingProblem"))
+                .isEqualTo(existing.at("/components/schemas/Problem"));
+        for (var entry : api.path("paths").properties()) {
+            if (!entry.getKey().contains("/vehicles")) continue;
+            var refs = entry.getValue().findValuesAsText("$ref");
+            assertThat(refs).doesNotContain("#/components/parameters/IfMatch",
+                    "#/components/responses/StaleVersion", "#/components/responses/NotFound");
+            if (entry.getValue().has("patch") || entry.getKey().contains("/withdrawals/")
+                    || entry.getKey().endsWith("/retirement")) {
+                assertThat(refs).contains("#/components/parameters/ExistingIfMatch");
+            }
+        }
+    }
+
+    @Test
     void examplesValidateAndMalformedOrUnsafeRequestsAreRejected() throws Exception {
         var api = document("openapi.yaml");
         var examples = document("examples.json");

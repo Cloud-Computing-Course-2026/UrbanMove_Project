@@ -8,7 +8,10 @@ info:
     Routing key equals type; consumers bind explicit durable queues for this type.
     At least once, no global order. Deduplicate source/id before acknowledging.
     Apply only newer controlVersion per assignment; reconcile gaps through authorized
-    APIs. Never authorize physical opening or release from an event. Invalid messages
+    APIs through an authorized participant. Analytics and other subscribers do not
+    gain assignment-holder permissions from receiving events; route unresolved gaps
+    to an authorized participant or operational reconciliation. Never authorize
+    physical opening or release from an event. Invalid messages
     go to a DLQ; retries/replays retain id/source/time. No automatic receipt/outbox
     retention expiry in this increment. Existing vehicle v1 schemas are unchanged.
 defaultContentType: application/cloudevents+json
