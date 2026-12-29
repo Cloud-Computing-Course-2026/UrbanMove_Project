@@ -1,0 +1,176 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:urbanmove:reservations:reservation:1.0.0",
+  "title": "VehicleReserved, ReservationCancelled y ReservationExpired v1",
+  "description": "Admite campos nuevos opcionales: los consumidores deben ignorar los que no conozcan. Sin email ni otros datos personales aparte de userId.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "source",
+    "id",
+    "type",
+    "time",
+    "subject",
+    "correlationid",
+    "datacontenttype",
+    "dataschema",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "const": "1.0"
+    },
+    "source": {
+      "const": "/urbanmove/reservations"
+    },
+    "id": {
+      "$ref": "#/definitions/uuid"
+    },
+    "type": {
+      "enum": [
+        "urbanmove.reservations.VehicleReserved.v1",
+        "urbanmove.reservations.ReservationCancelled.v1",
+        "urbanmove.reservations.ReservationExpired.v1"
+      ]
+    },
+    "time": {
+      "$ref": "#/definitions/instant"
+    },
+    "subject": {
+      "description": "Igual que data.reservationId",
+      "allOf": [
+        {
+          "$ref": "#/definitions/uuid"
+        }
+      ]
+    },
+    "correlationid": {
+      "$ref": "#/definitions/uuid"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "type": "string",
+      "pattern": "^urn:urbanmove:reservations:reservation:1\\.[0-9]+\\.[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "reservationId",
+        "userId",
+        "vehicleId",
+        "status",
+        "version",
+        "expiresAt"
+      ],
+      "properties": {
+        "reservationId": {
+          "$ref": "#/definitions/uuid"
+        },
+        "userId": {
+          "$ref": "#/definitions/uuid"
+        },
+        "vehicleId": {
+          "$ref": "#/definitions/uuid"
+        },
+        "vehicleType": {
+          "description": "Opcional: Reservas todavía no recibe el tipo de Flota",
+          "enum": [
+            "BICYCLE",
+            "SCOOTER"
+          ]
+        },
+        "status": {
+          "enum": [
+            "PENDING",
+            "CANCELLED",
+            "EXPIRED"
+          ]
+        },
+        "version": {
+          "description": "Versión de la reserva. Aumenta con cada cambio, pero puede haber saltos",
+          "type": "integer",
+          "minimum": 0
+        },
+        "expiresAt": {
+          "$ref": "#/definitions/instant"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "urbanmove.reservations.VehicleReserved.v1"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "properties": {
+              "status": {
+                "const": "PENDING"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "urbanmove.reservations.ReservationCancelled.v1"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "properties": {
+              "status": {
+                "const": "CANCELLED"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "urbanmove.reservations.ReservationExpired.v1"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "properties": {
+              "status": {
+                "const": "EXPIRED"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "instant": {
+      "description": "Instante en UTC",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  }
+}
