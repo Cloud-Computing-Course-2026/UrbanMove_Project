@@ -131,3 +131,7 @@ Un token de servicio no vale como token de una persona: Usuarios e Historial no 
 - Con HS256, quien puede verificar un token también puede firmarlo. `JWT_SECRET` solo debe llegar a los servicios que validan tokens y tiene que ser distinto en cada entorno. RS256 lo resolvería y queda como trabajo futuro.
 - Un token no se puede revocar. Un cambio de rol tarda como máximo 15 minutos en notarse.
 - El [ADR-10](../../../../docs/adr/ADR-10-autenticacion-y-autorizacion-federadas.md#fase-provisional) sitúa este contrato como fase provisional antes de Keycloak o Cognito.
+
+## Proposed F11 scopes (not issued yet)
+
+The [handoff contract](../../fleet/docs/f11/README.md) proposes `fleet.handoff` for `reservations` and `fleet.start` for `rentals`, with audience `fleet` and existing service identities. No person receives either scope. Add them to issuer and Fleet allowlists before the coordinated migration; current permissions above remain the implemented contract.

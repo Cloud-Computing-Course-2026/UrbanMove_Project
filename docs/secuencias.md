@@ -25,3 +25,7 @@ Al confirmar el cierre físico, terminar el viaje y calcular el coste con la tar
 ## Mantenimiento y recolocación
 
 Telemetría produce señales normalizadas. La detección crea una orden idempotente, el operario registra intervención y el propietario de disponibilidad reincorpora el recurso. Los indicadores del lago alimentan propuestas de recolocación. Detección y recolocación tienen handlers de demostración pendientes de lógica funcional.
+
+## F11 protocol proposal
+
+The [Fleet handoff contract](../applications/services/fleet/docs/f11/README.md) specifies the pending distributed sequence: Reservations claims STARTING, Fleet persists PREPARED and prevents release, Rentals confirms opening, then Fleet transfers the same assignment. Definitive abort requires that the opening intent cannot execute later. The proposal and its v3 cutover require implementation and integration evidence.

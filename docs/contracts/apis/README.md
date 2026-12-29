@@ -13,3 +13,7 @@ Los contratos actuales se mantienen junto al servicio propietario.
 El [contrato del token](../../../applications/services/users/docs/contrato-token.md) define los claims y permisos que emite Identidad y cómo los valida cada servicio.
 
 [ADR-13](../../adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) exige definir el contrato antes de implementar y comprobar su compatibilidad en CI. Este índice enlaza las fuentes vigentes. Los controles automáticos completos siguen pendientes.
+
+## Proposed F11 assignment contract
+
+Fleet owns the [handoff OpenAPI](../../../applications/services/fleet/docs/f11/openapi.yaml) and [protocol/migration proposal](../../../applications/services/fleet/docs/f11/README.md). Version 3.0.0-draft.2 proposes the complete Fleet API, with one active major version after coordinated consumer migration. It is not implemented; v2 remains the current runtime until cutover.

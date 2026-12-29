@@ -223,3 +223,7 @@ Flota se considera terminada cuando F01–F11 cuentan con evidencia satisfactori
 ## Integración pendiente
 
 Reservas sigue con respuestas 501 y Viajes conserva su gateway demo. Faltan contratos de coordinación, vinculación con usuario/reserva/viaje, caducidad, recuperación distribuida y consumidores reales. Esta API acredita exclusión y recuperación local; todavía no valida el ciclo completo de movilidad. ADR-14 fija los ciclos y ADR-08 sigue propuesto. Consultar el [registro ADR](../../../docs/adr/README.md) y [propiedad de datos](../../../docs/propiedad-datos.md).
+
+## F11 contract proposal
+
+The [assignment handoff contract](docs/f11/README.md) defines preparation, transfer, recovery and a complete proposed Fleet v3 contract and coordinated single-version cutover. It is not implemented; the current v2 API and its runtime specification are unchanged.
