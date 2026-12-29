@@ -226,4 +226,4 @@ Reservas sigue con respuestas 501 y Viajes conserva su gateway demo. Faltan cont
 
 ## F11 contract proposal
 
-The [assignment handoff contract](docs/f11/README.md) defines preparation, transfer, recovery and a proposed v3 assignment cutover. It is not implemented; the current v2 API and its runtime specification are unchanged.
+The [assignment handoff contract](docs/f11/README.md) defines preparation, transfer, recovery and a complete proposed Fleet v3 contract and coordinated single-version cutover. It is not implemented; the current v2 API and its runtime specification are unchanged.

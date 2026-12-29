@@ -16,4 +16,4 @@ El [contrato del token](../../../applications/services/users/docs/contrato-token
 
 ## Proposed F11 assignment contract
 
-Fleet owns the [handoff OpenAPI](../../../applications/services/fleet/docs/f11/openapi.yaml) and [protocol/migration proposal](../../../applications/services/fleet/docs/f11/README.md). Version 3.0.0-draft.1 is a proposed assignment-control subset, not an available API or a replacement for the complete v2 specification.
+Fleet owns the [handoff OpenAPI](../../../applications/services/fleet/docs/f11/openapi.yaml) and [protocol/migration proposal](../../../applications/services/fleet/docs/f11/README.md). Version 3.0.0-draft.2 proposes the complete Fleet API, with one active major version after coordinated consumer migration. It is not implemented; v2 remains the current runtime until cutover.

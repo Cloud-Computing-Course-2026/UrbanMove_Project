@@ -24,7 +24,7 @@ require real Reservations/Rentals and a device adapter with documented guarantee
 | F11-14 | Fleet outage before/after commit; broker/analytics outage; audit/outbox write failure | Same-intent recovery; no HTTP success on rollback; broker does not block local mutation; no lost committed fact |
 | F11-15 | Release after ride closure, duplicate release, then a different assignment and old retry | One release and vehicle event; old retry preserves original receipt and does not release the new assignment |
 | F11-16 | Events duplicated, reordered, invalid, replayed from DLQ; publish alongside existing vehicle events through real RabbitMQ | Deduplicate source/id; never regress controlVersion or drive availability; reject invalid schema; identity preserved on retry; persisted `fleet.pilot` wildcard binding is removed/replaced or dispatcher upgraded, so valid handoff events never enter the vehicle-only validator/DLQ |
-| F11-17 | Migration with old replicas and queued v2 commands | Cannot activate F11 until old assignment writers are drained/disabled; no v2 bypass; legacy holderless records reconciled |
+| F11-17 | Migration with old replicas and queued v2 commands | Cannot activate F11 until all old replicas/callers are drained and updated; all 17 v3 operations pass smoke checks; v1/v2 routes are unavailable, including inventory/read routes; no v2 bypass; legacy holderless records reconciled |
 | F11-18 | Rollback requested with PREPARED or active transferred assignment | Block downgrade; retain capable reconciliation and data; evidence of safe drain before restoring old writers |
 
 For each run record revision, contract version, participating binaries, database,

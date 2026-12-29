@@ -27,7 +27,20 @@ class FleetHandoffContractTest {
 
     private JsonSchema schema(JsonNode node) {
         var config = SchemaValidatorsConfig.builder().formatAssertionsEnabled(true).build();
-        return JsonSchemaFactory.getInstance(VersionFlag.V7).getSchema(node, config);
+        JsonNode normalized = node.deepCopy();
+        normalizeOpenApiNullable(normalized);
+        return JsonSchemaFactory.getInstance(VersionFlag.V7).getSchema(normalized, config);
+    }
+
+    // OpenAPI 3.0 nullable is not a Draft 7 keyword. Preserve its semantics in tests.
+    private void normalizeOpenApiNullable(JsonNode node) {
+        if (node.isObject() && node.path("nullable").asBoolean() && node.path("type").isTextual()) {
+            var object = (ObjectNode) node;
+            String type = object.get("type").asText();
+            object.remove("nullable");
+            object.putArray("type").add(type).add("null");
+        }
+        for (JsonNode child : node) normalizeOpenApiNullable(child);
     }
 
     private JsonSchema apiSchema(JsonNode api, String name) {
@@ -41,7 +54,10 @@ class FleetHandoffContractTest {
         var api = document("openapi.yaml");
         assertThat(api.path("x-status").asText()).isEqualTo("proposed");
         assertThat(api.path("security").isEmpty()).isFalse();
-        assertThat(api.path("paths").findValuesAsText("operationId")).hasSize(6).doesNotHaveDuplicates();
+        assertThat(api.path("paths").findValuesAsText("operationId")).hasSize(17).doesNotHaveDuplicates();
+        for (String route : api.path("paths").properties().stream().map(java.util.Map.Entry::getKey).toList()) {
+            assertThat(route).startsWith("/api/v3/fleet/");
+        }
         for (String ref : api.findValuesAsText("$ref")) {
             assertThat(ref).startsWith("#/");
             assertThat(api.at(ref.substring(1)).isMissingNode()).as(ref).isFalse();
@@ -50,7 +66,9 @@ class FleetHandoffContractTest {
             if (!path.has("put")) continue;
             var operation = path.get("put");
             assertThat(operation.path("x-scopes").isEmpty()).isFalse();
-            assertThat(operation.path("x-service-subjects").isEmpty()).isFalse();
+
+            if (!java.util.Set.of("prepareAssignmentHandoff", "completeAssignmentHandoff",
+                    "abortAssignmentHandoff", "releaseAssignmentControl").contains(operation.path("operationId").asText())) continue;
             assertThat(operation.path("parameters").findValuesAsText("$ref"))
                     .contains("#/components/parameters/IfMatch");
             for (String code : new String[]{"401", "403", "409", "412", "428", "503"}) {

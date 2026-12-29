@@ -15,8 +15,8 @@ the [current Fleet contract](../../README.md),
 
 ## Contract artifacts and version choice
 
-- [OpenAPI](openapi.yaml): proposed **3.0.0-draft.1**, limited to assignment control,
-  handoff and release. It is not a replacement specification for the entire Fleet API.
+- [OpenAPI](openapi.yaml): proposed **3.0.0-draft.2**, covering the entire Fleet API, including existing
+  inventory, catalog, maintenance actions, history, purchases and assignment operations.
 - [AsyncAPI](asyncapi.yaml) and [JSON Schema](handoff.v1.schema.json): proposed new
   `urbanmove.fleet.AssignmentHandoffChanged.v1` fact, separate from vehicle v1 events.
 - [Examples](examples.json): successful exchanges, a replay and invalid bodies.
@@ -28,9 +28,9 @@ that prevents release before authorizing physical opening. The existing assignme
 remains `ACTIVE`, and its vehicle remains `ASSIGNED` throughout.
 
 Preparation changes release semantics and requires concurrency preconditions.
-Under ADR-13 this proposal uses a new major **assignment API v3** instead of silently
-changing v2. The major version, new permissions and cutover below are proposals for
-team review, not newly accepted ADRs. They apply existing ADR-14 invariants without
+Under ADR-13 this proposal uses a new major **Fleet API v3** instead of silently
+changing v2. The user-selected scope is the entire API with one active version. The contract
+is pending implementation and team review; it does not introduce a new ADR. They apply existing ADR-14 invariants without
 choosing a saga framework, cloud provider or wallet policy. Direct starts and F10
 relocations are outside this increment.
 
@@ -194,19 +194,19 @@ implementation deliverables, not executable changes in this package.
 ## Migration and consumer work
 
 Do not enable preparation on a store reachable by an old v2 release writer. A new
-route alone does not fence an old binary. Use a coordinated cutover for assignment
-writers; inventory/read APIs may remain v2.
+route alone does not fence an old binary. Use a coordinated cutover for the entire Fleet API. After activation, every Fleet
+operation uses `/api/v3/fleet`; v1/v2 routes and aliases are disabled. Keep exactly
+one active major version per environment, including inventory/read operations.
 
 1. Identity: add the proposed scopes to the exact service allowlists and issue
    fresh tokens. Existing claims/roles remain unchanged. Current tokens do not
    already grant these permissions.
 2. Fleet: migrate control versions and receipts; reconcile legacy holderless active
-   assignments. Update all replicas and lock paths. Stop/drain v2 assignment
-   writers and in-flight release work before enabling handoffs. Disable the v2
-   assignment mutation routes for the migrated store; no fallback to v2 release.
-   The v3 claim operation must be published before cutover, preserving existing
-   claim idempotency and adding the control representation. It is a dependency
-   outside this handoff-focused OpenAPI, not an available endpoint today.
+   assignments. Pause incoming Fleet traffic, stop/drain all old replicas and queued
+   assignment commands, migrate data, update all consumers and then start v3 replicas.
+   Do not overlap old writers with F11 data. Disable all v1/v2 routes, including read
+   and inventory aliases. The complete OpenAPI includes claim: preserve current-state
+   replay, add AssignmentControl and its ETag, and initialize controlVersion to 0.
 3. Reservations: implement durable STARTING and release-intent exclusion, v3
    control/release client and handoff recovery. Its existing v1 public contract
    and event names stay unchanged. STARTING/CONSUMED are currently reserved states.
@@ -250,3 +250,38 @@ handoff UUID uniqueness and contradictory response shapes. The proposal and
 negative fixtures were corrected, then the checks above were rerun. No runtime,
 database concurrency, real-service integration, remote CI or deployment was tested
 for F11. The [acceptance scenarios](acceptance.md) remain pending implementation.
+
+## Single-version implementation and consumer rollout
+
+The complete draft has 17 operations. Unchanged operations keep their operation IDs,
+permissions, payloads and business behavior; only their base route moves to v3.
+Assignment GET/release use the proposed control contract; claim keeps current-state
+replay. Events retain their independent versions.
+
+Reuse existing controllers, application services, domain rules and persistence adapters.
+Change the shared route configuration and specification assembly once; extend the
+assignment use cases for F11. Do not copy controllers/services into v2/v3 packages,
+run parallel implementations, or introduce a version router. The draft's documentation
+of existing operations is a contract snapshot, not another runtime implementation.
+When implemented, promote it to the single runtime specification and retire the old
+assembly rather than maintaining two independently editable runtime contracts.
+
+| Consumer/configuration | Coordinated update and required check |
+| --- | --- |
+| Reservations | v3 claim/control/handoff/release client; current-state claim replay and historical command receipts; expiry/start races |
+| Rentals | Real gateway, preparation receipt, opening outcomes, completion/abort and versioned release; no fallback to demo or v2 |
+| User, maintenance and administration clients | Replace Fleet base URL for catalog/inventory/history/purchases and withdrawal/return; verify scopes and unchanged payloads |
+| Identity | Issue new F11 scopes; retain existing scopes for unchanged operations |
+| Automation, integration/chaos tests, Compose, proxies and monitoring | Inventory every Fleet URL, route and specification link; update to v3 and verify health, authorization, retries and routing |
+| Event subscribers | Independent schema/binding migration described above; HTTP version does not rename existing events |
+
+Before the cutover, inventory actual callers and configuration with repository searches
+and deployment access logs; mark consumers as implemented, demo or planned. No claim
+is made that all listed clients currently call Fleet. Record owner, revision, URL and
+verification result for each. Stop activation if an unconverted caller remains.
+Run smoke checks for all 17 operations and confirm v1/v2 routes are unavailable before
+resuming traffic. A maintenance window is acceptable; indefinite dual-version support
+is not part of this design. Rollback is a coordinated rollback of consumers and Fleet,
+only after safely draining/reconciling F11 data as described above.
+
+Draft.2 validation: the complete 17-operation OpenAPI passed formal validation. Contract tests normalize OpenAPI 3.0 nullable semantics before Draft 7 example validation, preserving existing catalog examples. The coordinated migration now covers every Fleet consumer and route; no runtime implementation or duplicate version-specific code is introduced.

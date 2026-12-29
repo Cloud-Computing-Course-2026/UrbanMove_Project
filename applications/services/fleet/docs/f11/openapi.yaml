@@ -1,371 +1,1330 @@
 openapi: 3.0.3
 info:
-  title: UrbanMove Fleet assignment handoff proposal
-  version: 3.0.0-draft.1
-  description: >-
-    NOT IMPLEMENTED. Assignment-control subset, not the complete Fleet API.
-    See README.md for authority, physical opening, idempotency and coordinated
-    migration requirements. The current implemented API remains v2.1.0.
-    Successful PUT replays return their original receipt and ETag, not current
-    availability. No automatic expiry of PREPARED handoffs is permitted.
+  title: UrbanMove Fleet API v3 proposal
+  version: 3.0.0-draft.2
+  description: 'NOT IMPLEMENTED. Complete proposed Fleet API: inventory, catalog,
+    maintenance actions, history, purchases and assignment handoff. One active major
+    version after coordinated cutover; no v2 aliases or duplicated business logic.
+    Current runtime remains v2.1.0 until implementation. Claim retries return current
+    state; handoff and release command retries return original receipts. See README.md
+    for migration and recovery.'
 x-status: proposed
 servers:
-  - url: http://localhost:8103
+- url: http://localhost:8103
 security:
-  - bearer: []
+- bearer: []
 paths:
   /api/v3/fleet/assignments/{operationId}:
     parameters:
-      - {$ref: '#/components/parameters/OperationId'}
+    - $ref: '#/components/parameters/OperationId'
     get:
       operationId: getAssignmentControl
       summary: Read current assignment control as its current holder
-      x-scopes: [fleet.handoff, fleet.start, fleet.release]
+      x-scopes:
+      - fleet.handoff
+      - fleet.start
+      - fleet.release
       description: One listed scope and the current service holder are required.
       responses:
         '200':
           description: Current control state; copy ETag for a new mutation
           headers:
-            ETag: {$ref: '#/components/headers/ControlETag'}
+            ETag:
+              $ref: '#/components/headers/ControlETag'
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/AssignmentControl'}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '503': {$ref: '#/components/responses/Unavailable'}
-  /api/v3/fleet/assignments/{operationId}/handoffs/{handoffId}:
-    parameters:
-      - {$ref: '#/components/parameters/OperationId'}
-      - {$ref: '#/components/parameters/HandoffId'}
+              schema:
+                $ref: '#/components/schemas/AssignmentControl'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     put:
-      operationId: prepareAssignmentHandoff
-      summary: Persist the exclusive right to open without releasing the assignment
-      x-scopes: [fleet.handoff]
-      x-service-subjects: [reservations]
-      description: >-
-        Only service:reservations, after its durable STARTING transition. Requires
-        ACTIVE assignment owned by Reservations, current If-Match, eligible ASSIGNED
-        vehicle and no pending withdrawal. Creates PREPARED and fences release.
-        An identical replay returns the original 201 receipt even after transfer.
-        Target is fixed to service:rentals; it cannot be selected in the request.
-      parameters:
-        - {$ref: '#/components/parameters/IfMatch'}
+      operationId: claimVehicle
+      summary: Assign an available vehicle once for this operation
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/PrepareHandoff'}
+            schema:
+              type: object
+              required:
+              - vehicleId
+              properties:
+                vehicleId:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Current assignment control; 201 only on creation
+          headers:
+            ETag:
+              $ref: '#/components/headers/ControlETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentControl'
+        '200':
+          description: Current assignment control; 201 only on creation
+          headers:
+            ETag:
+              $ref: '#/components/headers/ControlETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentControl'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-scopes:
+      - fleet.assign
+      x-service-subjects:
+      - reservations
+      description: Only Reservations may claim. Persist operationId before calling.
+        First success returns 201, identical retry returns 200 with CURRENT AssignmentControl,
+        including RELEASED without reacquisition. Another vehicle for the same operation
+        returns 409. Validate the current holder on retries; former holder after transfer
+        receives 403. Initial controlVersion is 0. No If-Match is required to create
+        an assignment.
+  /api/v3/fleet/assignments/{operationId}/handoffs/{handoffId}:
+    parameters:
+    - $ref: '#/components/parameters/OperationId'
+    - $ref: '#/components/parameters/HandoffId'
+    put:
+      operationId: prepareAssignmentHandoff
+      summary: Persist the exclusive right to open without releasing the assignment
+      x-scopes:
+      - fleet.handoff
+      x-service-subjects:
+      - reservations
+      description: Only service:reservations, after its durable STARTING transition.
+        Requires ACTIVE assignment owned by Reservations, current If-Match, eligible
+        ASSIGNED vehicle and no pending withdrawal. Creates PREPARED and fences release.
+        An identical replay returns the original 201 receipt even after transfer.
+        Target is fixed to service:rentals; it cannot be selected in the request.
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrepareHandoff'
             example:
               reservationId: 20000000-0000-4000-8000-000000000001
               rideId: 30000000-0000-4000-8000-000000000001
               openingOperationId: 40000000-0000-4000-8000-000000000001
       responses:
-        '201': {$ref: '#/components/responses/Prepared'}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/StaleVersion'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-        '503': {$ref: '#/components/responses/Unavailable'}
+        '201':
+          $ref: '#/components/responses/Prepared'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/StaleVersion'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     get:
       operationId: getAssignmentHandoff
       summary: Read the latest durable handoff receipt as either participant
-      x-scopes: [fleet.handoff, fleet.start]
-      x-service-subjects: [reservations, rentals]
-      description: >-
-        Reservations requires fleet.handoff; Rentals requires fleet.start.
+      x-scopes:
+      - fleet.handoff
+      - fleet.start
+      x-service-subjects:
+      - reservations
+      - rentals
+      description: Reservations requires fleet.handoff; Rentals requires fleet.start.
         Access remains available after transfer, abort or release. The receipt is
-        historical, not live availability. Rentals must coordinate its durable
-        opening intent before acting; a replayed PREPARED response is insufficient.
+        historical, not live availability. Rentals must coordinate its durable opening
+        intent before acting; a replayed PREPARED response is insufficient.
       responses:
-        '200': {$ref: '#/components/responses/Handoff'}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '503': {$ref: '#/components/responses/Unavailable'}
+        '200':
+          $ref: '#/components/responses/Handoff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /api/v3/fleet/assignments/{operationId}/handoffs/{handoffId}/completion:
     parameters:
-      - {$ref: '#/components/parameters/OperationId'}
-      - {$ref: '#/components/parameters/HandoffId'}
+    - $ref: '#/components/parameters/OperationId'
+    - $ref: '#/components/parameters/HandoffId'
     put:
       operationId: completeAssignmentHandoff
       summary: Transfer the same ACTIVE assignment after confirmed physical opening
-      x-scopes: [fleet.start]
-      x-service-subjects: [rentals]
-      description: >-
-        Only the bound Rentals participant, asserting a persisted confirmed opening
-        for the bound openingOperationId. Requires PREPARED and its control ETag.
-        Changes holder once to service:rentals; no release or new assignment.
-        A withdrawal recorded after preparation does not invalidate this right.
-        Identical replay returns original TRANSFERRED receipt even after release.
+      x-scopes:
+      - fleet.start
+      x-service-subjects:
+      - rentals
+      description: Only the bound Rentals participant, asserting a persisted confirmed
+        opening for the bound openingOperationId. Requires PREPARED and its control
+        ETag. Changes holder once to service:rentals; no release or new assignment.
+        A withdrawal recorded after preparation does not invalidate this right. Identical
+        replay returns original TRANSFERRED receipt even after release.
       parameters:
-        - {$ref: '#/components/parameters/IfMatch'}
+      - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/CompleteHandoff'}
-            example: {openingOperationId: 40000000-0000-4000-8000-000000000001, outcome: OPENED}
+            schema:
+              $ref: '#/components/schemas/CompleteHandoff'
+            example:
+              openingOperationId: 40000000-0000-4000-8000-000000000001
+              outcome: OPENED
       responses:
-        '200': {$ref: '#/components/responses/Handoff'}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/StaleVersion'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-        '503': {$ref: '#/components/responses/Unavailable'}
+        '200':
+          $ref: '#/components/responses/Handoff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/StaleVersion'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /api/v3/fleet/assignments/{operationId}/handoffs/{handoffId}/abort:
     parameters:
-      - {$ref: '#/components/parameters/OperationId'}
-      - {$ref: '#/components/parameters/HandoffId'}
+    - $ref: '#/components/parameters/OperationId'
+    - $ref: '#/components/parameters/HandoffId'
     put:
       operationId: abortAssignmentHandoff
       summary: Record definitive non-opening without releasing the assignment
-      x-scopes: [fleet.start]
-      x-service-subjects: [rentals]
-      description: >-
-        Only bound Rentals, after persisting definitive non-opening and fencing
-        any future execution of this openingOperationId. Timeout is not proof.
-        Requires PREPARED and its ETag. ABORTED cannot reopen or transfer.
-        Holder remains Reservations; cancellation and explicit release follow.
+      x-scopes:
+      - fleet.start
+      x-service-subjects:
+      - rentals
+      description: Only bound Rentals, after persisting definitive non-opening and
+        fencing any future execution of this openingOperationId. Timeout is not proof.
+        Requires PREPARED and its ETag. ABORTED cannot reopen or transfer. Holder
+        remains Reservations; cancellation and explicit release follow.
       parameters:
-        - {$ref: '#/components/parameters/IfMatch'}
+      - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/AbortHandoff'}
-            example: {openingOperationId: 40000000-0000-4000-8000-000000000001, outcome: NOT_OPENED_FINAL}
+            schema:
+              $ref: '#/components/schemas/AbortHandoff'
+            example:
+              openingOperationId: 40000000-0000-4000-8000-000000000001
+              outcome: NOT_OPENED_FINAL
       responses:
-        '200': {$ref: '#/components/responses/Handoff'}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/StaleVersion'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-        '503': {$ref: '#/components/responses/Unavailable'}
+        '200':
+          $ref: '#/components/responses/Handoff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/StaleVersion'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /api/v3/fleet/assignments/{operationId}/release:
     parameters:
-      - {$ref: '#/components/parameters/OperationId'}
+    - $ref: '#/components/parameters/OperationId'
     put:
       operationId: releaseAssignmentControl
       summary: Release as current holder with a stable intent and control precondition
-      x-scopes: [fleet.release]
-      x-service-subjects: [reservations, rentals]
-      description: >-
-        No body. Requires current holder and ETag; rejects PREPARED with 409 and
-        former holder with 403. Rentals must first durably confirm physical closure.
-        Reservations must have a durable cancellation/expiry or compensation intent.
-        Release increments controlVersion once. Released assignments stay terminal.
-        Identical key/target/If-Match replays original 200 result; a new release key
-        on RELEASED with current ETag returns its terminal state without new effects.
+      x-scopes:
+      - fleet.release
+      x-service-subjects:
+      - reservations
+      - rentals
+      description: No body. Requires current holder and ETag; rejects PREPARED with
+        409 and former holder with 403. Rentals must first durably confirm physical
+        closure. Reservations must have a durable cancellation/expiry or compensation
+        intent. Release increments controlVersion once. Released assignments stay
+        terminal. Identical key/target/If-Match replays original 200 result; a new
+        release key on RELEASED with current ETag returns its terminal state without
+        new effects.
       parameters:
-        - {$ref: '#/components/parameters/IfMatch'}
-        - name: Idempotency-Key
-          in: header
-          required: true
-          schema: {type: string, format: uuid}
+      - $ref: '#/components/parameters/IfMatch'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
           description: Original successful release receipt; use GET for live control
           headers:
-            ETag: {$ref: '#/components/headers/ControlETag'}
+            ETag:
+              $ref: '#/components/headers/ControlETag'
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/AssignmentControl'}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/StaleVersion'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-        '503': {$ref: '#/components/responses/Unavailable'}
+              schema:
+                $ref: '#/components/schemas/AssignmentControl'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/StaleVersion'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v3/fleet/vehicles:
+    get:
+      operationId: listVehicles
+      summary: Search the fleet catalog by exact UUID, vehicle type and status
+      description: Combines filters with AND and excludes RETIRED vehicles. Ordered
+        by ascending PostgreSQL UUID. Supply the returned cursor with the same filters
+        to resume after the last item. The limit can change. Pages are not a snapshot
+        across requests. Unknown, repeated or malformed parameters return 400.
+      parameters:
+      - name: id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: vehicleType
+        in: query
+        schema:
+          type: string
+          enum:
+          - BICYCLE
+          - SCOOTER
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - AVAILABLE
+          - ASSIGNED
+          - WITHDRAWN
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: cursor
+        in: query
+        description: Opaque continuation token from the previous page
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      responses:
+        '200':
+          description: Matching vehicles, possibly empty
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehiclePage'
+              example:
+                items: []
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-scopes:
+      - fleet.read
+  /api/v3/fleet/vehicles/{id}/history:
+    get:
+      operationId: vehicleHistory
+      summary: Operational history in ascending version order, without actor or reason
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: A baseline represents state observed during migration, not
+            an earlier registration
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - nextCursor
+                properties:
+                  nextCursor:
+                    type: string
+                    nullable: true
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - time
+                      - operation
+                      - version
+                      - previousStatus
+                      - status
+                      - pendingWithdrawal
+                      properties:
+                        time:
+                          type: string
+                          format: date-time
+                        operation:
+                          type: string
+                        version:
+                          type: integer
+                          format: int64
+                        previousStatus:
+                          type: string
+                          nullable: true
+                        status:
+                          type: string
+                        pendingWithdrawal:
+                          type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-scopes:
+      - fleet.audit
+  /api/v3/fleet/vehicles/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    put:
+      operationId: registerVehicle
+      summary: Register a vehicle without changing an existing vehicle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - vehicleType
+              properties:
+                vehicleType:
+                  type: string
+                  enum:
+                  - BICYCLE
+                  - SCOOTER
+      responses:
+        '201':
+          description: Vehicle registered
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+        '200':
+          description: Existing vehicle with matching type; current state preserved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-scopes:
+      - fleet.inventory
+    get:
+      operationId: getVehicle
+      responses:
+        '200':
+          description: Current vehicle state including retired vehicles
+          headers:
+            ETag:
+              schema:
+                type: string
+              description: Strong tag for inventory writes, formatted as "uuid:version"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-scopes:
+      - fleet.read
+    patch:
+      operationId: editVehicle
+      summary: Update only supplied fields on AVAILABLE or WITHDRAWN vehicles
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                model:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                manufacturer:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                purchaseDate:
+                  type: string
+                  format: date
+                  description: Not later than today in UTC
+      responses:
+        '200':
+          $ref: '#/components/responses/InventoryResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/StaleVersion'
+        '422':
+          $ref: '#/components/responses/InvalidContent'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-scopes:
+      - fleet.inventory
+  /api/v3/fleet/vehicles/{id}/retirement:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    put:
+      operationId: retireVehicle
+      summary: Permanently retire a vehicle without active assignments, transfers
+        or open interventions
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                workOrderId:
+                  type: string
+                  format: uuid
+                  description: Required for WITHDRAWN with confirmed retirement clearance,
+                    forbidden for AVAILABLE
+      responses:
+        '200':
+          $ref: '#/components/responses/InventoryResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/StaleVersion'
+        '422':
+          $ref: '#/components/responses/InvalidContent'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-scopes:
+      - fleet.inventory
+  /api/v3/fleet/vehicles/{id}/withdrawals/{workOrderId}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: workOrderId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    put:
+      operationId: withdrawVehicle
+      summary: Withdraw now or defer until the active assignment ends
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+            example:
+              reason: Brake inspection
+      responses:
+        '200':
+          $ref: '#/components/responses/InventoryResult'
+        '202':
+          description: Still ASSIGNED with pendingWithdrawal true. Read the vehicle
+            for current status.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+        '422':
+          $ref: '#/components/responses/InvalidContent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/StaleVersion'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-scopes:
+      - fleet.maintenance
+  /api/v3/fleet/vehicles/{id}/withdrawals/{workOrderId}/return:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: workOrderId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    put:
+      operationId: returnVehicleToService
+      summary: Confirm closure and fitness for service for the current order only
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      description: Send no body. A retirement clearance rules out return to service.
+      responses:
+        '200':
+          $ref: '#/components/responses/InventoryResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/StaleVersion'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-scopes:
+      - fleet.maintenance
+  /api/v3/fleet/purchases/{batchId}:
+    parameters:
+    - name: batchId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    put:
+      operationId: acquireVehicles
+      summary: Register an immutable purchase, ignoring line order on retries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Purchase'
+      responses:
+        '201': &id001
+          description: Confirmed purchase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseReceipt'
+        '200': *id001
+        '400':
+          description: Malformed request
+        '409':
+          description: Different batch content or existing vehicle
+        '422':
+          description: Invalid purchase
+        '503':
+          description: Retry with the same batch identifier
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-scopes:
+      - fleet.purchase
+    get:
+      operationId: getPurchase
+      responses:
+        '200': *id001
+        '400':
+          description: Invalid identifier
+        '404':
+          description: Unknown purchase
+        '503':
+          description: Store unavailable
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-scopes:
+      - fleet.purchase
 components:
   securitySchemes:
-    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   parameters:
     OperationId:
       name: operationId
       in: path
       required: true
-      schema: {type: string, format: uuid}
+      schema:
+        type: string
+        format: uuid
     HandoffId:
       name: handoffId
       in: path
       required: true
-      schema: {type: string, format: uuid}
+      schema:
+        type: string
+        format: uuid
     IfMatch:
       name: If-Match
       in: header
       required: true
-      description: One strong assignment ETag copied from control/receipt; no wildcard, weak or multiple values
-      schema: {type: string, pattern: '^"assignment-[0-9a-f-]{36}-[0-9]+"$'}
+      description: One strong assignment ETag copied from control/receipt; no wildcard,
+        weak or multiple values
+      schema:
+        type: string
+        pattern: ^"assignment-[0-9a-f-]{36}-[0-9]+"$
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
   headers:
     ControlETag:
-      description: Assignment control ETag at this response's transition, not vehicle version
-      schema: {type: string, pattern: '^"assignment-[0-9a-f-]{36}-[0-9]+"$'}
+      description: Assignment control ETag at this response's transition, not vehicle
+        version
+      schema:
+        type: string
+        pattern: ^"assignment-[0-9a-f-]{36}-[0-9]+"$
   schemas:
     PrepareHandoff:
       type: object
       additionalProperties: false
-      required: [reservationId, rideId, openingOperationId]
+      required:
+      - reservationId
+      - rideId
+      - openingOperationId
       properties:
-        reservationId: {type: string, format: uuid}
-        rideId: {type: string, format: uuid}
-        openingOperationId: {type: string, format: uuid}
+        reservationId:
+          type: string
+          format: uuid
+        rideId:
+          type: string
+          format: uuid
+        openingOperationId:
+          type: string
+          format: uuid
     CompleteHandoff:
       type: object
       additionalProperties: false
-      required: [openingOperationId, outcome]
+      required:
+      - openingOperationId
+      - outcome
       properties:
-        openingOperationId: {type: string, format: uuid}
-        outcome: {type: string, enum: [OPENED]}
+        openingOperationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - OPENED
     AbortHandoff:
       type: object
       additionalProperties: false
-      required: [openingOperationId, outcome]
+      required:
+      - openingOperationId
+      - outcome
       properties:
-        openingOperationId: {type: string, format: uuid}
-        outcome: {type: string, enum: [NOT_OPENED_FINAL]}
+        openingOperationId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - NOT_OPENED_FINAL
     HandoffReceipt:
       type: object
-      required: [operationId, handoffId, vehicleId, reservationId, rideId, openingOperationId, phase, controlVersion, recordedAt]
+      required:
+      - operationId
+      - handoffId
+      - vehicleId
+      - reservationId
+      - rideId
+      - openingOperationId
+      - phase
+      - controlVersion
+      - recordedAt
       properties:
-        operationId: {type: string, format: uuid}
-        handoffId: {type: string, format: uuid}
-        vehicleId: {type: string, format: uuid}
-        reservationId: {type: string, format: uuid}
-        rideId: {type: string, format: uuid}
-        openingOperationId: {type: string, format: uuid}
-        phase: {type: string, enum: [PREPARED, TRANSFERRED, ABORTED]}
-        controlVersion: {type: integer, format: int64, minimum: 1}
-        recordedAt: {type: string, format: date-time}
+        operationId:
+          type: string
+          format: uuid
+        handoffId:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+        reservationId:
+          type: string
+          format: uuid
+        rideId:
+          type: string
+          format: uuid
+        openingOperationId:
+          type: string
+          format: uuid
+        phase:
+          type: string
+          enum:
+          - PREPARED
+          - TRANSFERRED
+          - ABORTED
+        controlVersion:
+          type: integer
+          format: int64
+          minimum: 1
+        recordedAt:
+          type: string
+          format: date-time
     AssignmentControl:
       type: object
-      required: [operationId, vehicleId, status, holder, controlVersion]
+      required:
+      - operationId
+      - vehicleId
+      - status
+      - holder
+      - controlVersion
       allOf:
-        - oneOf:
-            - properties:
-                status: {enum: [ACTIVE]}
-              not: {required: [releasedAt]}
-            - properties:
-                status: {enum: [RELEASED]}
-              required: [releasedAt]
-        - oneOf:
-            - not:
-                anyOf:
-                  - required: [handoffId]
-                  - required: [handoffPhase]
-              properties:
-                holder: {enum: ['service:reservations']}
-            - required: [handoffId, handoffPhase]
-              oneOf:
-                - properties:
-                    handoffPhase: {enum: [PREPARED]}
-                    holder: {enum: ['service:reservations']}
-                    status: {enum: [ACTIVE]}
-                    controlVersion: {minimum: 1}
-                - properties:
-                    handoffPhase: {enum: [ABORTED]}
-                    holder: {enum: ['service:reservations']}
-                    controlVersion: {minimum: 2}
-                - properties:
-                    handoffPhase: {enum: [TRANSFERRED]}
-                    holder: {enum: ['service:rentals']}
-                    controlVersion: {minimum: 2}
+      - oneOf:
+        - properties:
+            status:
+              enum:
+              - ACTIVE
+          not:
+            required:
+            - releasedAt
+        - properties:
+            status:
+              enum:
+              - RELEASED
+          required:
+          - releasedAt
+      - oneOf:
+        - not:
+            anyOf:
+            - required:
+              - handoffId
+            - required:
+              - handoffPhase
+          properties:
+            holder:
+              enum:
+              - service:reservations
+        - required:
+          - handoffId
+          - handoffPhase
+          oneOf:
+          - properties:
+              handoffPhase:
+                enum:
+                - PREPARED
+              holder:
+                enum:
+                - service:reservations
+              status:
+                enum:
+                - ACTIVE
+              controlVersion:
+                minimum: 1
+          - properties:
+              handoffPhase:
+                enum:
+                - ABORTED
+              holder:
+                enum:
+                - service:reservations
+              controlVersion:
+                minimum: 2
+          - properties:
+              handoffPhase:
+                enum:
+                - TRANSFERRED
+              holder:
+                enum:
+                - service:rentals
+              controlVersion:
+                minimum: 2
       properties:
-        operationId: {type: string, format: uuid}
-        vehicleId: {type: string, format: uuid}
-        status: {type: string, enum: [ACTIVE, RELEASED]}
-        holder: {type: string, enum: ['service:reservations', 'service:rentals']}
-        controlVersion: {type: integer, format: int64, minimum: 0}
+        operationId:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - RELEASED
+        holder:
+          type: string
+          enum:
+          - service:reservations
+          - service:rentals
+        controlVersion:
+          type: integer
+          format: int64
+          minimum: 0
         releasedAt:
           type: string
           format: date-time
           description: Present exactly when status is RELEASED
-        handoffId: {type: string, format: uuid}
-        handoffPhase: {type: string, enum: [PREPARED, TRANSFERRED, ABORTED]}
+        handoffId:
+          type: string
+          format: uuid
+        handoffPhase:
+          type: string
+          enum:
+          - PREPARED
+          - TRANSFERRED
+          - ABORTED
       description: handoffId and handoffPhase occur together; absent before preparation
     Problem:
       type: object
-      required: [type, title, status, detail]
+      required:
+      - type
+      - title
+      - status
+      - detail
       properties:
-        type: {type: string, format: uri}
-        title: {type: string}
-        status: {type: integer, minimum: 400, maximum: 599}
-        detail: {type: string}
-        instance: {type: string}
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+    VehiclePage:
+      type: object
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Vehicle'
+        nextCursor:
+          type: string
+          nullable: true
+          description: Null when there are no further matches
+    Vehicle:
+      type: object
+      required:
+      - id
+      - vehicleType
+      - status
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicleType:
+          type: string
+          enum:
+          - BICYCLE
+          - SCOOTER
+        status:
+          type: string
+          description: AVAILABLE, ASSIGNED, WITHDRAWN or RETIRED. Only AVAILABLE may
+            be claimed.
+        version:
+          type: integer
+          format: int64
+        model:
+          type: string
+          nullable: true
+          maxLength: 120
+        manufacturer:
+          type: string
+          nullable: true
+          maxLength: 120
+        purchaseDate:
+          type: string
+          format: date
+          nullable: true
+        pendingWithdrawal:
+          type: boolean
+          description: A technical order is waiting for the active assignment to end.
+            Do not start a new trip.
+    Assignment:
+      type: object
+      required:
+      - operationId
+      - vehicleId
+      - status
+      - releasedAt
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - RELEASED
+        releasedAt:
+          type: string
+          format: date-time
+          nullable: true
+    Purchase:
+      type: object
+      additionalProperties: false
+      required:
+      - supplier
+      - purchaseDate
+      - currency
+      - vehicles
+      properties:
+        supplier: &id002
+          type: string
+          minLength: 1
+          maxLength: 120
+        purchaseDate: &id003
+          type: string
+          format: date
+          description: Not later than today UTC
+        currency: &id004
+          type: string
+          pattern: ^[A-Z]{3}$
+          description: ISO 4217 with defined minor units
+        vehicles: &id005
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - vehicleId
+            - vehicleType
+            - model
+            - manufacturer
+            - unitCostMinor
+            properties:
+              vehicleId:
+                type: string
+                format: uuid
+              vehicleType:
+                type: string
+                enum:
+                - BICYCLE
+                - SCOOTER
+              model:
+                type: string
+                minLength: 1
+                maxLength: 120
+              manufacturer:
+                type: string
+                minLength: 1
+                maxLength: 120
+              unitCostMinor:
+                type: integer
+                format: int64
+                minimum: 1
+                maximum: 1000000000000
+    PurchaseReceipt:
+      type: object
+      required:
+      - batchId
+      - supplier
+      - purchaseDate
+      - currency
+      - vehicles
+      - totalCostMinor
+      properties:
+        supplier: *id002
+        purchaseDate: *id003
+        currency: *id004
+        vehicles: *id005
+        batchId:
+          type: string
+          format: uuid
+        totalCostMinor:
+          type: integer
+          format: int64
   responses:
     Prepared:
-      description: Original successful preparation receipt, including on identical replay
+      description: Original successful preparation receipt, including on identical
+        replay
       headers:
-        ETag: {$ref: '#/components/headers/ControlETag'}
+        ETag:
+          $ref: '#/components/headers/ControlETag'
         Location:
           description: URI of this handoff
-          schema: {type: string}
+          schema:
+            type: string
       content:
         application/json:
-          schema: {$ref: '#/components/schemas/HandoffReceipt'}
+          schema:
+            $ref: '#/components/schemas/HandoffReceipt'
     Handoff:
       description: Latest handoff transition on GET; original command receipt on replay
       headers:
-        ETag: {$ref: '#/components/headers/ControlETag'}
+        ETag:
+          $ref: '#/components/headers/ControlETag'
       content:
         application/json:
-          schema: {$ref: '#/components/schemas/HandoffReceipt'}
+          schema:
+            $ref: '#/components/schemas/HandoffReceipt'
     BadRequest:
       description: Malformed UUID/body/header, missing key or unknown request field
       content:
         application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
+          schema:
+            $ref: '#/components/schemas/Problem'
     Unauthorized:
       description: Missing or invalid access token for Fleet
       headers:
         WWW-Authenticate:
-          schema: {type: string, example: Bearer}
+          schema:
+            type: string
+            example: Bearer
       content:
         application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
+          schema:
+            $ref: '#/components/schemas/Problem'
     Forbidden:
       description: Wrong service, missing scope or holder/participant mismatch
       content:
         application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
+          schema:
+            $ref: '#/components/schemas/Problem'
     NotFound:
       description: Unknown assignment or handoff
       content:
         application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
+          schema:
+            $ref: '#/components/schemas/Problem'
     Conflict:
-      description: Conflicting binding/replay, terminal contradictory phase, prepared release or ineligible vehicle
+      description: Conflicting binding/replay, terminal contradictory phase, prepared
+        release or ineligible vehicle
       content:
         application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
+          schema:
+            $ref: '#/components/schemas/Problem'
     StaleVersion:
       description: First execution has a stale assignment control ETag
       content:
         application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
+          schema:
+            $ref: '#/components/schemas/Problem'
     PreconditionRequired:
       description: Missing If-Match
       content:
         application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
+          schema:
+            $ref: '#/components/schemas/Problem'
     Unavailable:
-      description: Transient failure; outcome may be unknown, query or replay same intent
+      description: Transient failure; outcome may be unknown, query or replay same
+        intent
       headers:
         Retry-After:
-          schema: {type: integer, minimum: 1}
+          schema:
+            type: integer
+            minimum: 1
       content:
         application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InventoryResult:
+      description: Vehicle at the time of this operation, including on replay
+      headers:
+        ETag:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Vehicle'
+    InvalidContent:
+      description: Empty or excessive text or future purchase date
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Assignment:
+      description: Persistent assignment state
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Assignment'
