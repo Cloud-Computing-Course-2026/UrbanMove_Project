@@ -33,3 +33,7 @@ El SQL de Reservas usa PENDING, CONFIRMED, CANCELLED y EXPIRED. Los índices par
 La demo de Viajes expone IN_PROGRESS y FINISHED. Introducir STARTING, FINISHING y FAILED en la integración remota según la [máquina de Viajes](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md#viajes). Validar la transición de los consumidores conforme a [ADR-13](adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) antes de ampliar el conjunto de estados expuestos.
 
 La tarifa se fija al inicio conforme al ADR-20. Los estados de retención y liquidación del ADR-15 pertenecen al dominio económico y requieren especificación propia.
+
+## Proposed F11 handoff state
+
+The [F11 proposal](../applications/services/fleet/docs/f11/README.md) introduces receipt phases `PREPARED`, `TRANSFERRED` and `ABORTED`. They describe the handoff, not new vehicle or assignment statuses: vehicle remains `ASSIGNED`, assignment remains `ACTIVE` until explicit release. These phases are not implemented.

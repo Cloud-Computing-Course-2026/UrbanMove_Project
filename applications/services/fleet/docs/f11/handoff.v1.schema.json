@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:urbanmove:fleet:handoff:1.0.0",
+  "title": "Proposed AssignmentHandoffChanged v1; not emitted yet",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specversion", "source", "id", "type", "time", "subject", "correlationid", "datacontenttype", "dataschema", "data"],
+  "definitions": {
+    "uuid": {"type": "string", "format": "uuid", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}
+  },
+  "properties": {
+    "specversion": {"const": "1.0"},
+    "source": {"const": "/urbanmove/fleet"},
+    "id": {"$ref": "#/definitions/uuid"},
+    "type": {"const": "urbanmove.fleet.AssignmentHandoffChanged.v1"},
+    "time": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "subject": {"$ref": "#/definitions/uuid"},
+    "correlationid": {"$ref": "#/definitions/uuid"},
+    "datacontenttype": {"const": "application/json"},
+    "dataschema": {"const": "urn:urbanmove:fleet:handoff:1.0.0"},
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operationId", "handoffId", "vehicleId", "phase", "controlVersion"],
+      "properties": {
+        "operationId": {"$ref": "#/definitions/uuid"},
+        "handoffId": {"$ref": "#/definitions/uuid"},
+        "vehicleId": {"$ref": "#/definitions/uuid"},
+        "phase": {"enum": ["PREPARED", "TRANSFERRED", "ABORTED"]},
+        "controlVersion": {"type": "integer", "minimum": 1}
+      }
+    }
+  }
+}

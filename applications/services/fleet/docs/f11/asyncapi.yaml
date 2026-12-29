@@ -1,0 +1,44 @@
+asyncapi: '2.6.0'
+info:
+  title: UrbanMove Fleet handoff proposal
+  version: 1.0.0-draft.1
+  description: >-
+    NOT IMPLEMENTED. Fleet publishes one immutable fact per effective PREPARED,
+    TRANSFERRED or ABORTED transition through its transactional Outbox to fleet.events.
+    Routing key equals type; consumers bind explicit durable queues for this type.
+    At least once, no global order. Deduplicate source/id before acknowledging.
+    Apply only newer controlVersion per assignment; reconcile gaps through authorized
+    APIs. Never authorize physical opening or release from an event. Invalid messages
+    go to a DLQ; retries/replays retain id/source/time. No automatic receipt/outbox
+    retention expiry in this increment. Existing vehicle v1 schemas are unchanged.
+defaultContentType: application/cloudevents+json
+channels:
+  urbanmove.fleet.AssignmentHandoffChanged.v1:
+    subscribe:
+      operationId: publishAssignmentHandoffChange
+      summary: Fleet emits an assignment control fact; consumers do not drive availability
+      message:
+        name: AssignmentHandoffChanged
+        correlationId:
+          location: '$message.payload#/correlationid'
+        schemaFormat: 'application/schema+json;version=draft-07'
+        payload:
+          $ref: './handoff.v1.schema.json'
+        examples:
+          - name: transferred
+            payload:
+              specversion: '1.0'
+              source: /urbanmove/fleet
+              id: 70000000-0000-4000-8000-000000000001
+              type: urbanmove.fleet.AssignmentHandoffChanged.v1
+              time: '2026-12-29T12:00:02Z'
+              subject: 10000000-0000-4000-8000-000000000001
+              correlationid: 50000000-0000-4000-8000-000000000001
+              datacontenttype: application/json
+              dataschema: urn:urbanmove:fleet:handoff:1.0.0
+              data:
+                operationId: 10000000-0000-4000-8000-000000000001
+                handoffId: 50000000-0000-4000-8000-000000000001
+                vehicleId: 60000000-0000-4000-8000-000000000001
+                phase: TRANSFERRED
+                controlVersion: 2

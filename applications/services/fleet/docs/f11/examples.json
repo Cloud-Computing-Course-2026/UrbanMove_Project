@@ -1,0 +1,306 @@
+{
+  "valid": [
+    {
+      "name": "prepare",
+      "schema": "PrepareHandoff",
+      "value": {
+        "reservationId": "20000000-0000-4000-8000-000000000001",
+        "rideId": "30000000-0000-4000-8000-000000000001",
+        "openingOperationId": "40000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "complete",
+      "schema": "CompleteHandoff",
+      "value": {
+        "openingOperationId": "40000000-0000-4000-8000-000000000001",
+        "outcome": "OPENED"
+      }
+    },
+    {
+      "name": "abort",
+      "schema": "AbortHandoff",
+      "value": {
+        "openingOperationId": "40000000-0000-4000-8000-000000000001",
+        "outcome": "NOT_OPENED_FINAL"
+      }
+    },
+    {
+      "name": "prepared",
+      "schema": "HandoffReceipt",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "reservationId": "20000000-0000-4000-8000-000000000001",
+        "rideId": "30000000-0000-4000-8000-000000000001",
+        "openingOperationId": "40000000-0000-4000-8000-000000000001",
+        "handoffId": "50000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "phase": "PREPARED",
+        "controlVersion": 1,
+        "recordedAt": "2026-12-29T12:00:00Z"
+      }
+    },
+    {
+      "name": "transferred",
+      "schema": "HandoffReceipt",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "reservationId": "20000000-0000-4000-8000-000000000001",
+        "rideId": "30000000-0000-4000-8000-000000000001",
+        "openingOperationId": "40000000-0000-4000-8000-000000000001",
+        "handoffId": "50000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "phase": "TRANSFERRED",
+        "controlVersion": 2,
+        "recordedAt": "2026-12-29T12:00:02Z"
+      }
+    },
+    {
+      "name": "aborted",
+      "schema": "HandoffReceipt",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "reservationId": "20000000-0000-4000-8000-000000000001",
+        "rideId": "30000000-0000-4000-8000-000000000001",
+        "openingOperationId": "40000000-0000-4000-8000-000000000001",
+        "handoffId": "50000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "phase": "ABORTED",
+        "controlVersion": 2,
+        "recordedAt": "2026-12-29T12:00:02Z"
+      }
+    },
+    {
+      "name": "active",
+      "schema": "AssignmentControl",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "status": "ACTIVE",
+        "holder": "service:reservations",
+        "controlVersion": 0
+      }
+    },
+    {
+      "name": "released",
+      "schema": "AssignmentControl",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "status": "RELEASED",
+        "holder": "service:rentals",
+        "controlVersion": 3,
+        "releasedAt": "2026-12-29T12:20:00Z",
+        "handoffId": "50000000-0000-4000-8000-000000000001",
+        "handoffPhase": "TRANSFERRED"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "caller-selected-holder",
+      "schema": "PrepareHandoff",
+      "value": {
+        "reservationId": "20000000-0000-4000-8000-000000000001",
+        "rideId": "30000000-0000-4000-8000-000000000001",
+        "openingOperationId": "40000000-0000-4000-8000-000000000001",
+        "holder": "service:rentals"
+      }
+    },
+    {
+      "name": "missing-ride",
+      "schema": "PrepareHandoff",
+      "value": {
+        "reservationId": "20000000-0000-4000-8000-000000000001",
+        "openingOperationId": "40000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "numeric-reservation",
+      "schema": "PrepareHandoff",
+      "value": {
+        "reservationId": 42,
+        "rideId": "30000000-0000-4000-8000-000000000001",
+        "openingOperationId": "40000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "malformed-id",
+      "schema": "PrepareHandoff",
+      "value": {
+        "reservationId": "20000000-0000-4000-8000-000000000001",
+        "rideId": "not-a-uuid",
+        "openingOperationId": "40000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "timeout-is-not-abort",
+      "schema": "AbortHandoff",
+      "value": {
+        "openingOperationId": "40000000-0000-4000-8000-000000000001",
+        "outcome": "TIMEOUT"
+      }
+    },
+    {
+      "name": "unknown-is-not-opened",
+      "schema": "CompleteHandoff",
+      "value": {
+        "openingOperationId": "40000000-0000-4000-8000-000000000001",
+        "outcome": "UNKNOWN"
+      }
+    },
+    {
+      "name": "invalid-phase",
+      "schema": "HandoffReceipt",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "reservationId": "20000000-0000-4000-8000-000000000001",
+        "rideId": "30000000-0000-4000-8000-000000000001",
+        "openingOperationId": "40000000-0000-4000-8000-000000000001",
+        "handoffId": "50000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "phase": "AVAILABLE",
+        "controlVersion": 1,
+        "recordedAt": "2026-12-29T12:00:00Z"
+      }
+    },
+    {
+      "name": "negative-version",
+      "schema": "AssignmentControl",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "status": "ACTIVE",
+        "holder": "service:reservations",
+        "controlVersion": -1
+      }
+    },
+    {
+      "name": "active-with-release-time",
+      "schema": "AssignmentControl",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "status": "ACTIVE",
+        "holder": "service:reservations",
+        "controlVersion": 0,
+        "releasedAt": "2026-12-29T12:20:00Z"
+      }
+    },
+    {
+      "name": "released-without-time",
+      "schema": "AssignmentControl",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "status": "RELEASED",
+        "holder": "service:rentals",
+        "controlVersion": 3,
+        "handoffId": "50000000-0000-4000-8000-000000000001",
+        "handoffPhase": "TRANSFERRED"
+      }
+    },
+    {
+      "name": "handoff-id-without-phase",
+      "schema": "AssignmentControl",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "status": "ACTIVE",
+        "holder": "service:reservations",
+        "controlVersion": 0,
+        "handoffId": "50000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "name": "phase-without-handoff",
+      "schema": "AssignmentControl",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "status": "ACTIVE",
+        "holder": "service:reservations",
+        "controlVersion": 0,
+        "handoffPhase": "PREPARED"
+      }
+    },
+    {
+      "name": "prepared-cannot-be-released",
+      "schema": "AssignmentControl",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "status": "RELEASED",
+        "holder": "service:reservations",
+        "controlVersion": 3,
+        "releasedAt": "2026-12-29T12:20:00Z",
+        "handoffId": "50000000-0000-4000-8000-000000000001",
+        "handoffPhase": "PREPARED"
+      }
+    },
+    {
+      "name": "transferred-wrong-holder",
+      "schema": "AssignmentControl",
+      "value": {
+        "operationId": "10000000-0000-4000-8000-000000000001",
+        "vehicleId": "60000000-0000-4000-8000-000000000001",
+        "status": "RELEASED",
+        "holder": "service:reservations",
+        "controlVersion": 3,
+        "releasedAt": "2026-12-29T12:20:00Z",
+        "handoffId": "50000000-0000-4000-8000-000000000001",
+        "handoffPhase": "TRANSFERRED"
+      }
+    }
+  ],
+  "replays": [
+    {
+      "name": "prepare replay after transfer",
+      "original": {
+        "status": 201,
+        "etag": "\"assignment-10000000-0000-4000-8000-000000000001-1\"",
+        "body": {
+          "operationId": "10000000-0000-4000-8000-000000000001",
+          "reservationId": "20000000-0000-4000-8000-000000000001",
+          "rideId": "30000000-0000-4000-8000-000000000001",
+          "openingOperationId": "40000000-0000-4000-8000-000000000001",
+          "handoffId": "50000000-0000-4000-8000-000000000001",
+          "vehicleId": "60000000-0000-4000-8000-000000000001",
+          "phase": "PREPARED",
+          "controlVersion": 1,
+          "recordedAt": "2026-12-29T12:00:00Z"
+        }
+      },
+      "replay": {
+        "status": 201,
+        "etag": "\"assignment-10000000-0000-4000-8000-000000000001-1\"",
+        "body": {
+          "operationId": "10000000-0000-4000-8000-000000000001",
+          "reservationId": "20000000-0000-4000-8000-000000000001",
+          "rideId": "30000000-0000-4000-8000-000000000001",
+          "openingOperationId": "40000000-0000-4000-8000-000000000001",
+          "handoffId": "50000000-0000-4000-8000-000000000001",
+          "vehicleId": "60000000-0000-4000-8000-000000000001",
+          "phase": "PREPARED",
+          "controlVersion": 1,
+          "recordedAt": "2026-12-29T12:00:00Z"
+        }
+      },
+      "getHandoff": {
+        "status": 200,
+        "etag": "\"assignment-10000000-0000-4000-8000-000000000001-2\"",
+        "body": {
+          "operationId": "10000000-0000-4000-8000-000000000001",
+          "reservationId": "20000000-0000-4000-8000-000000000001",
+          "rideId": "30000000-0000-4000-8000-000000000001",
+          "openingOperationId": "40000000-0000-4000-8000-000000000001",
+          "handoffId": "50000000-0000-4000-8000-000000000001",
+          "vehicleId": "60000000-0000-4000-8000-000000000001",
+          "phase": "TRANSFERRED",
+          "controlVersion": 2,
+          "recordedAt": "2026-12-29T12:00:02Z"
+        }
+      }
+    }
+  ]
+}

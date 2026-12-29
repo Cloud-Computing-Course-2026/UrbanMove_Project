@@ -138,3 +138,7 @@ El [registro ADR](../../../../docs/adr/README.md) conserva la autoridad y los es
 ## Validación de la fase
 
 Revisar con los responsables del dominio y sus consumidores las propuestas anteriores. Los límites de texto, permisos y nombres de eventos son decisiones de diseño propuestas. Antes de programar cada incremento, registrar los acuerdos y preparar ejemplos positivos, negativos y de repetición. La [batería del piloto](../../../../docs/pruebas-y-demostracion.md#piloto-de-flota) y los [criterios de cierre](../README.md#criterios-de-cierre-de-flota) mantienen las condiciones de aceptación.
+
+## F11 contract proposal
+
+See the [versioned handoff proposal](f11/README.md), [OpenAPI](f11/openapi.yaml) and [acceptance scenarios](f11/acceptance.md). Preparation fences release before opening; transfer preserves the active assignment. These are proposed obligations, not implemented F11 behavior.

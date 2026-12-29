@@ -38,3 +38,7 @@ Para Flota se detallan el [sobre, los tipos y la recuperación](../applications/
 11. `DemandHotspotDetected`: Alerta de sobredemanda en una zona (analytics).
 12. `RelocationOrderCreated` comunica una orden de traslado (Flota).
 13. `RelocationOrderCompleted` comunica el cierre del traslado (Flota).
+
+## Proposed F11 fact
+
+[AssignmentHandoffChanged.v1](../applications/services/fleet/docs/f11/asyncapi.yaml) is a proposed separate Fleet assignment-control event with its [own schema](../applications/services/fleet/docs/f11/handoff.v1.schema.json). It is not emitted yet and does not widen the existing vehicle event enum. Consumers must never use it to authorize opening or release.

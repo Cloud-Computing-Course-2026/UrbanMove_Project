@@ -1,0 +1,371 @@
+openapi: 3.0.3
+info:
+  title: UrbanMove Fleet assignment handoff proposal
+  version: 3.0.0-draft.1
+  description: >-
+    NOT IMPLEMENTED. Assignment-control subset, not the complete Fleet API.
+    See README.md for authority, physical opening, idempotency and coordinated
+    migration requirements. The current implemented API remains v2.1.0.
+    Successful PUT replays return their original receipt and ETag, not current
+    availability. No automatic expiry of PREPARED handoffs is permitted.
+x-status: proposed
+servers:
+  - url: http://localhost:8103
+security:
+  - bearer: []
+paths:
+  /api/v3/fleet/assignments/{operationId}:
+    parameters:
+      - {$ref: '#/components/parameters/OperationId'}
+    get:
+      operationId: getAssignmentControl
+      summary: Read current assignment control as its current holder
+      x-scopes: [fleet.handoff, fleet.start, fleet.release]
+      description: One listed scope and the current service holder are required.
+      responses:
+        '200':
+          description: Current control state; copy ETag for a new mutation
+          headers:
+            ETag: {$ref: '#/components/headers/ControlETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentControl'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v3/fleet/assignments/{operationId}/handoffs/{handoffId}:
+    parameters:
+      - {$ref: '#/components/parameters/OperationId'}
+      - {$ref: '#/components/parameters/HandoffId'}
+    put:
+      operationId: prepareAssignmentHandoff
+      summary: Persist the exclusive right to open without releasing the assignment
+      x-scopes: [fleet.handoff]
+      x-service-subjects: [reservations]
+      description: >-
+        Only service:reservations, after its durable STARTING transition. Requires
+        ACTIVE assignment owned by Reservations, current If-Match, eligible ASSIGNED
+        vehicle and no pending withdrawal. Creates PREPARED and fences release.
+        An identical replay returns the original 201 receipt even after transfer.
+        Target is fixed to service:rentals; it cannot be selected in the request.
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PrepareHandoff'}
+            example:
+              reservationId: 20000000-0000-4000-8000-000000000001
+              rideId: 30000000-0000-4000-8000-000000000001
+              openingOperationId: 40000000-0000-4000-8000-000000000001
+      responses:
+        '201': {$ref: '#/components/responses/Prepared'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/StaleVersion'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    get:
+      operationId: getAssignmentHandoff
+      summary: Read the latest durable handoff receipt as either participant
+      x-scopes: [fleet.handoff, fleet.start]
+      x-service-subjects: [reservations, rentals]
+      description: >-
+        Reservations requires fleet.handoff; Rentals requires fleet.start.
+        Access remains available after transfer, abort or release. The receipt is
+        historical, not live availability. Rentals must coordinate its durable
+        opening intent before acting; a replayed PREPARED response is insufficient.
+      responses:
+        '200': {$ref: '#/components/responses/Handoff'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v3/fleet/assignments/{operationId}/handoffs/{handoffId}/completion:
+    parameters:
+      - {$ref: '#/components/parameters/OperationId'}
+      - {$ref: '#/components/parameters/HandoffId'}
+    put:
+      operationId: completeAssignmentHandoff
+      summary: Transfer the same ACTIVE assignment after confirmed physical opening
+      x-scopes: [fleet.start]
+      x-service-subjects: [rentals]
+      description: >-
+        Only the bound Rentals participant, asserting a persisted confirmed opening
+        for the bound openingOperationId. Requires PREPARED and its control ETag.
+        Changes holder once to service:rentals; no release or new assignment.
+        A withdrawal recorded after preparation does not invalidate this right.
+        Identical replay returns original TRANSFERRED receipt even after release.
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompleteHandoff'}
+            example: {openingOperationId: 40000000-0000-4000-8000-000000000001, outcome: OPENED}
+      responses:
+        '200': {$ref: '#/components/responses/Handoff'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/StaleVersion'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v3/fleet/assignments/{operationId}/handoffs/{handoffId}/abort:
+    parameters:
+      - {$ref: '#/components/parameters/OperationId'}
+      - {$ref: '#/components/parameters/HandoffId'}
+    put:
+      operationId: abortAssignmentHandoff
+      summary: Record definitive non-opening without releasing the assignment
+      x-scopes: [fleet.start]
+      x-service-subjects: [rentals]
+      description: >-
+        Only bound Rentals, after persisting definitive non-opening and fencing
+        any future execution of this openingOperationId. Timeout is not proof.
+        Requires PREPARED and its ETag. ABORTED cannot reopen or transfer.
+        Holder remains Reservations; cancellation and explicit release follow.
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AbortHandoff'}
+            example: {openingOperationId: 40000000-0000-4000-8000-000000000001, outcome: NOT_OPENED_FINAL}
+      responses:
+        '200': {$ref: '#/components/responses/Handoff'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/StaleVersion'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v3/fleet/assignments/{operationId}/release:
+    parameters:
+      - {$ref: '#/components/parameters/OperationId'}
+    put:
+      operationId: releaseAssignmentControl
+      summary: Release as current holder with a stable intent and control precondition
+      x-scopes: [fleet.release]
+      x-service-subjects: [reservations, rentals]
+      description: >-
+        No body. Requires current holder and ETag; rejects PREPARED with 409 and
+        former holder with 403. Rentals must first durably confirm physical closure.
+        Reservations must have a durable cancellation/expiry or compensation intent.
+        Release increments controlVersion once. Released assignments stay terminal.
+        Identical key/target/If-Match replays original 200 result; a new release key
+        on RELEASED with current ETag returns its terminal state without new effects.
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Original successful release receipt; use GET for live control
+          headers:
+            ETag: {$ref: '#/components/headers/ControlETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentControl'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/StaleVersion'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    OperationId:
+      name: operationId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    HandoffId:
+      name: handoffId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: One strong assignment ETag copied from control/receipt; no wildcard, weak or multiple values
+      schema: {type: string, pattern: '^"assignment-[0-9a-f-]{36}-[0-9]+"$'}
+  headers:
+    ControlETag:
+      description: Assignment control ETag at this response's transition, not vehicle version
+      schema: {type: string, pattern: '^"assignment-[0-9a-f-]{36}-[0-9]+"$'}
+  schemas:
+    PrepareHandoff:
+      type: object
+      additionalProperties: false
+      required: [reservationId, rideId, openingOperationId]
+      properties:
+        reservationId: {type: string, format: uuid}
+        rideId: {type: string, format: uuid}
+        openingOperationId: {type: string, format: uuid}
+    CompleteHandoff:
+      type: object
+      additionalProperties: false
+      required: [openingOperationId, outcome]
+      properties:
+        openingOperationId: {type: string, format: uuid}
+        outcome: {type: string, enum: [OPENED]}
+    AbortHandoff:
+      type: object
+      additionalProperties: false
+      required: [openingOperationId, outcome]
+      properties:
+        openingOperationId: {type: string, format: uuid}
+        outcome: {type: string, enum: [NOT_OPENED_FINAL]}
+    HandoffReceipt:
+      type: object
+      required: [operationId, handoffId, vehicleId, reservationId, rideId, openingOperationId, phase, controlVersion, recordedAt]
+      properties:
+        operationId: {type: string, format: uuid}
+        handoffId: {type: string, format: uuid}
+        vehicleId: {type: string, format: uuid}
+        reservationId: {type: string, format: uuid}
+        rideId: {type: string, format: uuid}
+        openingOperationId: {type: string, format: uuid}
+        phase: {type: string, enum: [PREPARED, TRANSFERRED, ABORTED]}
+        controlVersion: {type: integer, format: int64, minimum: 1}
+        recordedAt: {type: string, format: date-time}
+    AssignmentControl:
+      type: object
+      required: [operationId, vehicleId, status, holder, controlVersion]
+      allOf:
+        - oneOf:
+            - properties:
+                status: {enum: [ACTIVE]}
+              not: {required: [releasedAt]}
+            - properties:
+                status: {enum: [RELEASED]}
+              required: [releasedAt]
+        - oneOf:
+            - not:
+                anyOf:
+                  - required: [handoffId]
+                  - required: [handoffPhase]
+              properties:
+                holder: {enum: ['service:reservations']}
+            - required: [handoffId, handoffPhase]
+              oneOf:
+                - properties:
+                    handoffPhase: {enum: [PREPARED]}
+                    holder: {enum: ['service:reservations']}
+                    status: {enum: [ACTIVE]}
+                    controlVersion: {minimum: 1}
+                - properties:
+                    handoffPhase: {enum: [ABORTED]}
+                    holder: {enum: ['service:reservations']}
+                    controlVersion: {minimum: 2}
+                - properties:
+                    handoffPhase: {enum: [TRANSFERRED]}
+                    holder: {enum: ['service:rentals']}
+                    controlVersion: {minimum: 2}
+      properties:
+        operationId: {type: string, format: uuid}
+        vehicleId: {type: string, format: uuid}
+        status: {type: string, enum: [ACTIVE, RELEASED]}
+        holder: {type: string, enum: ['service:reservations', 'service:rentals']}
+        controlVersion: {type: integer, format: int64, minimum: 0}
+        releasedAt:
+          type: string
+          format: date-time
+          description: Present exactly when status is RELEASED
+        handoffId: {type: string, format: uuid}
+        handoffPhase: {type: string, enum: [PREPARED, TRANSFERRED, ABORTED]}
+      description: handoffId and handoffPhase occur together; absent before preparation
+    Problem:
+      type: object
+      required: [type, title, status, detail]
+      properties:
+        type: {type: string, format: uri}
+        title: {type: string}
+        status: {type: integer, minimum: 400, maximum: 599}
+        detail: {type: string}
+        instance: {type: string}
+  responses:
+    Prepared:
+      description: Original successful preparation receipt, including on identical replay
+      headers:
+        ETag: {$ref: '#/components/headers/ControlETag'}
+        Location:
+          description: URI of this handoff
+          schema: {type: string}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/HandoffReceipt'}
+    Handoff:
+      description: Latest handoff transition on GET; original command receipt on replay
+      headers:
+        ETag: {$ref: '#/components/headers/ControlETag'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/HandoffReceipt'}
+    BadRequest:
+      description: Malformed UUID/body/header, missing key or unknown request field
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unauthorized:
+      description: Missing or invalid access token for Fleet
+      headers:
+        WWW-Authenticate:
+          schema: {type: string, example: Bearer}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Forbidden:
+      description: Wrong service, missing scope or holder/participant mismatch
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: Unknown assignment or handoff
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: Conflicting binding/replay, terminal contradictory phase, prepared release or ineligible vehicle
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    StaleVersion:
+      description: First execution has a stale assignment control ETag
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    PreconditionRequired:
+      description: Missing If-Match
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: Transient failure; outcome may be unknown, query or replay same intent
+      headers:
+        Retry-After:
+          schema: {type: integer, minimum: 1}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
