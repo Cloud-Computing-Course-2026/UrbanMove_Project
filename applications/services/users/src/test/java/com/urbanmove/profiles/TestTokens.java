@@ -49,7 +49,7 @@ public final class TestTokens {
                 "sin iss", tokenChanging(userId, "iss", null),
                 "iss de otro entorno", tokenChanging(userId, "iss", "urbanmove-aws"),
                 "sin aud", tokenChanging(userId, "aud", null),
-                "aud de otros servicios", tokenChanging(userId, "aud", List.of("history", "fleet")),
+                "aud de otros servicios", tokenChanging(userId, "aud", List.of("history", "fleet", "reservations")),
                 "sin subject_type", tokenChanging(userId, "subject_type", null),
                 "token de servicio", tokenChanging(userId, "subject_type", "service"));
     }
@@ -73,7 +73,7 @@ public final class TestTokens {
         Instant now = Instant.now();
         return Jwts.builder()
                 .issuer(ISSUER)
-                .audience().add(List.of("users", "history", "fleet")).and()
+                .audience().add(List.of("users", "history", "fleet", "reservations")).and()
                 .claim("subject_type", "user")
                 .subject(subject)
                 .claim("email", email)

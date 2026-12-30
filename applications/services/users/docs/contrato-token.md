@@ -1,6 +1,6 @@
 # Contrato del token de Identidad
 
-**Versión 1.0.0 · 26 de diciembre de 2026.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad emite estos tokens, y Usuarios e Historial los validan. La validación en Flota es F07 ([#29](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/29)). El trabajo se siguió en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
+**Versión 1.1.0 · 30 de diciembre de 2026.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad emite estos tokens, y Usuarios e Historial los validan. La validación en Flota es F07 ([#29](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/29)). El trabajo se siguió en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
 
 Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son JWT firmados con HS256 y la clave `JWT_SECRET`.
 
@@ -9,7 +9,7 @@ Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son 
 | Claim | Token de persona | Token de servicio |
 | --- | --- | --- |
 | `iss` | Emisor del entorno, configurado con `JWT_ISSUER`: `urbanmove-local` o `urbanmove-aws` | Igual |
-| `aud` | `["users", "history", "fleet"]` | `["fleet"]` |
+| `aud` | `["users", "history", "fleet", "reservations"]` | `["fleet"]` |
 | `sub` | UUID del usuario | Id del cliente: `reservations` o `rentals` |
 | `subject_type` | `user` | `service` |
 | `scope` | Permisos según el rol, separados por espacios | Permisos del servicio, separados por espacios |
@@ -17,7 +17,7 @@ Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son 
 | `iat`, `exp` | Segundos Unix. `exp` = `iat` + 900 (15 minutos) | Igual. No hay refresh token |
 
 - `aud` es siempre una lista, aunque tenga un solo valor. Usa los nombres de dominio del [ADR-01](../../../../docs/adr/ADR-01-microservicios-y-contenerizacion-portable.md): `users` cubre Identidad y Perfiles, que son un solo servicio.
-- Cada servicio nuevo que reciba tokens de personas (Reservas, Viajes, Monedero…) tendrá que añadirse a `aud` antes de validarlos. La lista está solo en [TokenAudience](../src/main/java/com/urbanmove/identity/model/TokenAudience.java), así que es un cambio pequeño y compatible. Los tokens emitidos antes del cambio no llevarán el valor nuevo hasta que se renueven.
+- Cada servicio nuevo que reciba tokens de personas (Viajes, Monedero…) tendrá que añadirse a `aud` antes de validarlos. La lista está solo en [TokenAudience](../src/main/java/com/urbanmove/identity/model/TokenAudience.java), así que es un cambio pequeño y compatible. Los tokens emitidos antes del cambio no llevarán el valor nuevo hasta que se renueven.
 - El orden de los permisos dentro de `scope` no significa nada.
 - Un servicio debe ignorar los claims y permisos que no conozca. Añadirlos es un cambio compatible.
 
@@ -57,7 +57,7 @@ Técnico de mantenimiento:
 ```json
 {
   "iss": "urbanmove-local",
-  "aud": ["users", "history", "fleet"],
+  "aud": ["users", "history", "fleet", "reservations"],
   "sub": "3f1c0c1e-8a52-4a57-9d0e-5b1f6c2d7e10",
   "subject_type": "user",
   "email": "tecnico@example.com",
@@ -124,7 +124,7 @@ grant_type=client_credentials
 
 El servicio reutiliza el token hasta poco antes de que caduque y entonces pide otro. No necesita conocer `JWT_SECRET`.
 
-Un token de servicio no vale como token de una persona: Usuarios e Historial no están en su `aud`, su `subject_type` es `service` y no lleva `email` ni `role`.
+Un token de servicio no vale como token de una persona: Usuarios, Historial y Reservas no están en su `aud`, su `subject_type` es `service` y no lleva `email` ni `role`.
 
 ## Límites conocidos
 

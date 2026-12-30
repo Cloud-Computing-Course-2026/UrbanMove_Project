@@ -43,7 +43,7 @@ final class TestTokens {
                 "sin iss", tokenChanging(userId, "iss", null),
                 "iss de otro entorno", tokenChanging(userId, "iss", "urbanmove-aws"),
                 "sin aud", tokenChanging(userId, "aud", null),
-                "aud de otros servicios", tokenChanging(userId, "aud", List.of("users", "fleet")),
+                "aud de otros servicios", tokenChanging(userId, "aud", List.of("users", "fleet", "reservations")),
                 "sin subject_type", tokenChanging(userId, "subject_type", null),
                 "token de servicio", tokenChanging(userId, "subject_type", "service"));
     }
@@ -64,7 +64,7 @@ final class TestTokens {
     }
 
     private static JwtBuilder builder(String subject, Instant expiresAt) {
-        return Jwts.builder().issuer(ISSUER).audience().add(List.of("users", "history", "fleet")).and()
+        return Jwts.builder().issuer(ISSUER).audience().add(List.of("users", "history", "fleet", "reservations")).and()
                 .subject(subject).claim("subject_type", "user").claim("role", "USER")
                 .issuedAt(Date.from(Instant.now().minusSeconds(120))).expiration(Date.from(expiresAt));
     }
