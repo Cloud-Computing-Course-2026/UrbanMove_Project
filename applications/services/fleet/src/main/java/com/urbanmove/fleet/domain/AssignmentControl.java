@@ -70,6 +70,33 @@ public final class AssignmentControl {
         return new AssignmentControl(assignment, 0, null, null, null, null);
     }
 
+    /** Restore only histories reachable through the F11 transitions. */
+    public static AssignmentControl restore(Assignment current, long version, Receipt first, Receipt last) {
+        long transitions = version - (current.released() ? 1 : 0);
+        if (transitions == 0 && first == null && last == null) {
+            current.requireHolder(RESERVATIONS);
+            return new AssignmentControl(current, version, null, null, null, null);
+        }
+        if (first == null || first.phase() != Phase.PREPARED || first.controlVersion() != 1
+                || !current.operationId().equals(first.operationId()) || !current.vehicleId().equals(first.vehicleId())
+                || first.binding() == null || first.recordedAt() == null) {
+            throw conflict("Missing or inconsistent preparation receipt");
+        }
+        if (last == null) {
+            if (transitions != 1 || current.released()) throw conflict("Unresolved handoff state");
+            current.requireHolder(RESERVATIONS);
+        } else {
+            if (transitions != 2 || last.controlVersion() != 2 || !first.binding().equals(last.binding())
+                    || !current.operationId().equals(last.operationId()) || !current.vehicleId().equals(last.vehicleId())
+                    || last.recordedAt() == null || (last.phase() != Phase.TRANSFERRED && last.phase() != Phase.ABORTED)) {
+                throw conflict("Inconsistent terminal receipt");
+            }
+            current.requireHolder(last.phase() == Phase.TRANSFERRED ? RENTALS : RESERVATIONS);
+        }
+        return new AssignmentControl(current, version, first, new Expected(current.operationId(), 0),
+                last, last == null ? null : new Expected(current.operationId(), 1));
+    }
+
     public Assignment assignment() { return assignment; }
     public long controlVersion() { return version; }
     public Expected expected() { return new Expected(assignment.operationId(), version); }
@@ -91,6 +118,9 @@ public final class AssignmentControl {
         required(expected, "expected");
         required(binding, "binding");
         required(now, "now");
+        if (assignment.operationId().equals(binding.handoffId())) {
+            throw conflict("Handoff and assignment identifiers must differ");
+        }
         if (preparation != null) {
             if (!preparation.binding().equals(binding) || !preparationExpected.equals(expected)) {
                 throw conflict("Handoff identity reused with different input or precondition");

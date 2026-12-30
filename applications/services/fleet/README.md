@@ -226,4 +226,4 @@ Reservas sigue con respuestas 501 y Viajes conserva su gateway demo. Faltan cont
 
 ## F11 contract proposal
 
-The [assignment handoff contract](docs/f11/README.md) defines preparation, transfer, recovery and a complete proposed Fleet v3 contract and coordinated single-version cutover. The [first implementation increment](docs/f11/implementation.md) adds domain decisions only; persistence, v3 endpoints and distributed integration remain pending. The current v2 API and its runtime specification are unchanged.
+The [assignment handoff contract](docs/f11/README.md) defines preparation, transfer, recovery and a complete proposed Fleet v3 contract and coordinated single-version cutover. The [implementation](docs/f11/implementation.md) includes domain decisions, PostgreSQL persistence and transactional Outbox delivery. The v3 HTTP endpoints and distributed integration remain pending. The current v2 API and its runtime specification are unchanged.

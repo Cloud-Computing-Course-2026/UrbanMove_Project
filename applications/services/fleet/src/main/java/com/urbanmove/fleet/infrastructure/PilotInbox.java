@@ -21,6 +21,8 @@ public final class PilotInbox {
 
     private final JsonSchema purchases = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7)
             .getSchema(PilotInbox.class.getResourceAsStream("/static/purchase.v2.schema.json"));
+    private final JsonSchema handoffs = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7)
+            .getSchema(PilotInbox.class.getResourceAsStream("/contracts/handoff.v1.schema.json"));
 
     public static JsonSchema schema() {
         return JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7)
@@ -35,10 +37,15 @@ public final class PilotInbox {
 
     public boolean accept(JsonNode event, Runnable onFirstDelivery) {
         if (event == null) return false;
+        boolean handoff = JdbcHandoffEvents.TYPE.equals(event.path("type").asText());
         boolean purchased = "urbanmove.fleet.VehiclePurchased.v2".equals(event.path("type").asText());
         if (purchased && (!event.at("/data/batchId").equals(event.at("/data/operationId"))
                 || !event.at("/data/batchId").equals(event.path("correlationid")))) return false;
-        if (!(purchased ? purchases : contract).validate(event).isEmpty()
+        if (handoff) {
+            if (!handoffs.validate(event).isEmpty()
+                    || !event.path("subject").equals(event.at("/data/operationId"))
+                    || !event.path("correlationid").equals(event.at("/data/handoffId"))) return false;
+        } else if (!(purchased ? purchases : contract).validate(event).isEmpty()
                 || !event.path("subject").equals(event.at("/data/vehicleId"))) return false;
         UUID id;
         try {
@@ -50,7 +57,8 @@ public final class PilotInbox {
             int inserted = db.update("INSERT INTO fleet_pilot_inbox(source,id) VALUES (?,?) ON CONFLICT DO NOTHING",
                     event.get("source").asText(), id);
             if (inserted == 1) {
-                onFirstDelivery.run();
+                // The wildcard queue observes handoffs, but its projection only tracks vehicle versions.
+                if (!handoff) onFirstDelivery.run();
                 return;
             }
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

@@ -27,33 +27,41 @@ The model accepts a supplied instant; it does not infer a physical result from
 time. It checks service identity, not token validity or scopes. HTTP adapters must
 authenticate and authorize every call, including successful receipt replays.
 
-## Explicit boundaries
+## Second increment — durable Fleet decisions
 
-This increment is not wired into the live application. The existing v2 runtime
-continues unchanged; no v3 endpoint is enabled and no migration is applied. These
-domain decisions alone do not provide database locking or crash recovery.
+The internal Handoffs application service uses the same FleetStore transaction,
+operation lock and vehicle lock as claim and release. JdbcHandoffStore locks the
+assignment row and reconstructs control from the current holder, release timestamp,
+version and immutable receipts. Every call reloads committed data. The participant
+and scope checks at the HTTP boundary still require the v3 adapter.
 
-An application transaction must load current state under the shared assignment
-and vehicle locks, apply the decision, and atomically persist control, receipts,
-audit and Outbox. A storage adapter must enforce global uniqueness of the handoff,
-reservation, ride and opening IDs. Durable release-key replay is deliberately an
-application responsibility: resolve a successful same-key receipt before invoking
-the first-execution release decision. Reconstituting domain state from persistent
-records is part of that next increment, not a feature demonstrated here.
+V9 assigns version zero to existing active assignments and one to previously
+released assignments. It preserves unknown holders for explicit reconciliation.
+Each binding is unique by assignment, handoff, public reservation, ride and opening
+intent. Each receipt records the actor, phase, time and input/output versions.
+The phase fixes the response status and the assignment/version pair fixes its ETag.
+Release keys are unique per actor. Replays use the immutable terminal assignment
+and its recorded result version. Competing key reuse rolls back the losing write.
+
+V10 allows exactly one aggregate per Outbox row. A handoff event references its
+audit receipt by assignment and control version. Vehicle changes retain their
+existing history and version sequence. The pilot validates and deduplicates
+handoff messages separately without changing vehicle projections.
+
+Only the internal use cases are wired. The existing HTTP API stays on v2.
+This build refuses legacy release for assignments that entered handoff.
+Drain all older writers before activation because they lack this guard.
+Keep production handoff disabled until the single-version migration and
+physical outcome prerequisites in the [contract](README.md) are met.
 
 ## Remaining increments
 
-1. Application orchestration, state reconstitution, persistence port and PostgreSQL
-   migration: durable control/receipts, binding uniqueness and lock ordering shared
-   with claim, release and maintenance. Prove transaction rollback and concurrency.
-2. Audit and transactional Outbox for handoff facts, with safe broker bindings or
-   schema dispatch for existing subscribers. Prove retries and duplicate delivery.
-3. Implement all v3 routes using existing controllers/services where applicable;
+1. Implement all v3 routes using existing controllers/services where applicable;
    add handoff endpoints, strict request/precondition validation and permissions.
    Promote the complete contract as the single runtime specification.
-4. Update Identity allowlists and actual consumers/automation. Execute the coordinated
+2. Update Identity allowlists and actual consumers/automation. Execute the coordinated
    single-version cutover only after integration prerequisites pass.
-5. Implement owner-specific start contracts and durable coordination in Reservations
+3. Implement owner-specific start contracts and durable coordination in Reservations
    and Rentals, with real device outcome guarantees. Verify the distributed expiry,
    cancellation, opening and recovery scenarios with both services.
 
@@ -61,7 +69,7 @@ No story is marked Done by this increment. The [acceptance matrix](acceptance.md
 remains the integration completion criteria; pure domain tests cannot establish
 multi-replica exclusion, restart recovery or physical opening safety.
 
-## Verification observed
+## First increment verification
 
 On 2026-12-29, from the repository root with JDK 21:
 
@@ -79,3 +87,23 @@ defect in this bounded decision model.
 No PostgreSQL, broker, HTTP v3, cross-replica, restart or real-service integration
 test was run for this increment. The supplied vehicle snapshots and service actors
 in the new tests are synthetic inputs, not evidence from deployed services.
+
+## Second increment verification
+
+On 2026-12-30, using disposable PostgreSQL 17 and RabbitMQ 4 instances with
+the [Fleet test settings](../../README.md#pruebas-con-postgresql-real), from the repository root:
+
+```powershell
+./applications/mvnw.cmd -o -B -ntp -f applications/pom.xml -pl services/fleet verify
+```
+
+115 passed, zero failures, errors or skips. Eleven persistence tests cover
+preparation versus release, transfer versus abort, concurrent key reuse,
+historical replay after reassignment, deferred withdrawal, binding uniqueness,
+legacy release rejection and injected Outbox and receipt failures. Flyway tests
+upgrade existing schemas through V10. The RabbitMQ suite includes wildcard
+delivery of a handoff and duplicate processing without a vehicle projection change.
+
+Concurrency used separate transactions in one JVM. Replays reload PostgreSQL
+records. Separate service replicas, process restarts, HTTP v3 and end-to-end
+Reservations/Rentals coordination remain unverified.

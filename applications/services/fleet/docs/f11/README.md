@@ -1,8 +1,8 @@
 # F11: reservation-to-ride assignment handoff
 
 **Status: contract merged; implementation started, not deployed.** The
-[implementation progress](implementation.md) records the first domain increment
-and the remaining persistence, API and integration work. This package prepares
+[implementation progress](implementation.md) records domain and persistence work
+and the remaining API and integration work. This package prepares
 US-05 (#7), with US-07 (#1) and US-08 (#2). It does not close any of those stories.
 The current Fleet API remains v2.1.0; Reservations still returns 501 and Rentals
 still uses its demo gateway. New routes below are not advertised by FleetSpec.
@@ -190,8 +190,7 @@ Analytics/broker failure cannot block committed assignment control.
 Implementation needs durable binding/receipt uniqueness and lock ordering shared
 with claim, release and maintenance. Domain/application rules remain independent
 of Spring/JDBC; adapters enforce atomic persistence per ADR-16. No remote call
-is made while holding Fleet database locks. SQL migration and ports are later
-implementation deliverables, not executable changes in this package.
+is made while holding Fleet database locks. V9 and V10 add assignment control, receipts and assignment events. See the implementation notes for the transaction boundary.
 
 ## Migration and consumer work
 
@@ -215,9 +214,9 @@ one active major version per environment, including inventory/read operations.
 4. Rentals: replace the demo gateway with real start authorization, durable physical
    outcomes, completion/abort and v3 release; preserve its demo API until its own
    versioned migration is defined. Never map `PREPARED` to a successful ride.
-5. Consumers: bind the new event explicitly and validate its own schema. The current
-   `fleet.pilot` queue binds `urbanmove.fleet.*.v1` in `RabbitEvents`; it would receive
-   the new event and reject it through the strict vehicle schema. Before publication,
+5. Consumers: bind the new event explicitly and validate its own schema. The
+   `fleet.pilot` queue binds `urbanmove.fleet.*.v1` in `RabbitEvents`. The updated
+   PilotInbox dispatches handoff events to their own schema. Older consumers reject them. Before publication,
    replace that wildcard with explicit vehicle-type bindings (remove the persisted
    wildcard binding from the broker, not just from code), or deploy a dispatcher
    that selects the correct schema. Apply this check to every existing wildcard
