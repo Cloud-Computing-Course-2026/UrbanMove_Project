@@ -1,6 +1,8 @@
 # F11: reservation-to-ride assignment handoff
 
-**Status: proposed contract, not implemented or deployed.** This package prepares
+**Status: contract merged; implementation started, not deployed.** The
+[implementation progress](implementation.md) records the first domain increment
+and the remaining persistence, API and integration work. This package prepares
 US-05 (#7), with US-07 (#1) and US-08 (#2). It does not close any of those stories.
 The current Fleet API remains v2.1.0; Reservations still returns 501 and Rentals
 still uses its demo gateway. New routes below are not advertised by FleetSpec.
