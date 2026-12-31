@@ -32,4 +32,4 @@ reservations:
     response-timeout: 3s
   reconciler:
     enabled: true
-    interval: 1s
+    interval: PT1S # @Scheduled solo admite milisegundos o este formato
