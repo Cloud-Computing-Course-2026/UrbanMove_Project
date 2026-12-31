@@ -42,7 +42,7 @@ class SessionTest {
 
     @Test
     void refreshTokenIsStoredOnlyAsHash() throws Exception {
-        String refreshToken = login("hash@test.local").get("refreshToken").asText();
+        String refreshToken = login("session-token-hash@test.local").get("refreshToken").asText();
 
         Integer withRawToken = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM refresh_tokens WHERE token_hash = ?", Integer.class, refreshToken);
