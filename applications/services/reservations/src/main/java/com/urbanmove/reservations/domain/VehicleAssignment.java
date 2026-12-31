@@ -20,7 +20,7 @@ import java.util.UUID;
  *
  * @param controlTag   etiqueta que devuelve Flota con la asignación. Se copia sin interpretarla; null si no se conoce
  * @param releaseKey   identifica la liberación; null hasta que se decide liberar
- * @param attempts     reintentos en la fase actual
+ * @param attempts     veces que se ha retomado en la fase actual, sin contar el primer intento
  * @param nextActionAt cuándo volver a llamar a Flota; null si no hay nada pendiente
  */
 public record VehicleAssignment(UUID operationId, UUID reservationId, AssignmentPhase phase, long version,
@@ -69,10 +69,18 @@ public record VehicleAssignment(UUID operationId, UUID reservationId, Assignment
         return phase == NEEDS_REVIEW ? this : finishedAs(NEEDS_REVIEW);
     }
 
-    public VehicleAssignment retryAt(Instant when) {
+    /** Se retoma ahora. Si el proceso cae antes de anotar el resultado, otro la retomará en ese instante. */
+    public VehicleAssignment retakenUntil(Instant when) {
         require(isWaiting());
         return new VehicleAssignment(operationId, reservationId, phase, version + 1, controlTag, releaseKey,
                 attempts + 1, when);
+    }
+
+    /** Sigue sin resultado: se volverá a intentar en ese instante. */
+    public VehicleAssignment postponedTo(Instant when) {
+        require(isWaiting());
+        return new VehicleAssignment(operationId, reservationId, phase, version + 1, controlTag, releaseKey,
+                attempts, when);
     }
 
     private boolean isWaiting() {

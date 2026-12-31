@@ -11,6 +11,8 @@ import com.urbanmove.reservations.domain.Reservation;
 import com.urbanmove.reservations.domain.ReservationStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -58,6 +60,23 @@ class JdbcReservationRepository implements ReservationRepository {
         return jdbc.sql("SELECT * FROM reservations WHERE public_id = :id AND user_id = :userId")
                 .param("id", id).param("userId", userId)
                 .query(JdbcReservationRepository::toReservation).optional();
+    }
+
+    @Override
+    public Optional<Reservation> findById(UUID id) {
+        return jdbc.sql("SELECT * FROM reservations WHERE public_id = :id").param("id", id)
+                .query(JdbcReservationRepository::toReservation).optional();
+    }
+
+    @Override
+    public List<Reservation> findDue(UUID userId, UUID vehicleId, Instant now) {
+        return jdbc.sql("""
+                SELECT * FROM reservations
+                WHERE (user_id = :userId OR vehicle_id = :vehicleId)
+                    AND status IN ('PENDING', 'CONFIRMED') AND expires_at <= :now
+                ORDER BY id""")
+                .param("userId", userId).param("vehicleId", vehicleId).param("now", utc(now))
+                .query(JdbcReservationRepository::toReservation).list();
     }
 
     @Override
