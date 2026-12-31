@@ -20,7 +20,7 @@ F01–F08 forman el núcleo. F09 amplía el inventario con adquisiciones. F10 cu
 
 ## Contrato HTTP y ampliaciones previstas
 
-La base protegida es `/api/v2/fleet`. La versión `/api/v1/fleet` se reserva para pruebas aisladas y excluye las compras. Los identificadores de vehículo, asignación e intervención son UUID. Se mantiene `BICYCLE` o `SCOOTER`. El adaptador de un consumidor antiguo traduce `BIKE` a `BICYCLE`. Un identificador numérico de reserva se guarda como referencia externa con su origen, nunca se convierte en el UUID de operación.
+La base protegida es `/api/v3/fleet`. Los identificadores de vehículo, asignación e intervención son UUID. Se mantiene `BICYCLE` o `SCOOTER`. El adaptador de un consumidor antiguo traduce `BIKE` a `BICYCLE`. Un identificador numérico de reserva se guarda como referencia externa con su origen, nunca se convierte en el UUID de operación.
 
 Conservar las respuestas actuales de alta, consulta, asignación y liberación, incluida la devolución del estado **actual** al repetir una operación conocida. Los campos nuevos serán opcionales para clientes existentes. La autenticación obligatoria cambia el acceso. La [versión mayor 2](../README.md#acceso-protegido-de-f07) exige tokens en todas las operaciones. Migrar los clientes antes de activarla. Si un consumidor no admite los estados ampliados o el nuevo contrato, introducir una versión mayor y acordar la retirada de la anterior antes del despliegue. Ninguna versión anónima se expondrá en AWS.
 
@@ -141,4 +141,4 @@ Revisar con los responsables del dominio y sus consumidores las propuestas anter
 
 ## F11 contract proposal
 
-See the [versioned handoff proposal](f11/README.md), [OpenAPI](f11/openapi.yaml) and [acceptance scenarios](f11/acceptance.md). Preparation fences release before opening; transfer preserves the active assignment. These are proposed obligations, not implemented F11 behavior.
+See the [versioned handoff proposal](f11/README.md), [OpenAPI](../src/main/resources/static/openapi.yaml) and [acceptance scenarios](f11/acceptance.md). Preparation fences release before opening; transfer preserves the active assignment. Fleet implements these routes. Distributed coordination is pending.

@@ -25,7 +25,7 @@ class FleetContracts(unittest.TestCase):
         self.api = self.source.current[HTTP]
         self.vehicle = self.api["components"]["schemas"]["Vehicle"]
         self.paths = self.api["paths"]
-        self.catalog = self.paths["/api/v1/fleet/vehicles"]["get"]
+        self.catalog = self.paths["/api/v3/fleet/vehicles"]["get"]
         self.events = self.source.current[ASYNC]
         self.payload = self.source.current[EVENT]["properties"]["data"]
 
@@ -34,13 +34,13 @@ class FleetContracts(unittest.TestCase):
 
     def test_existing_contracts_and_new_optional_output(self):
         self.assertEqual(self.verify(), FILES)
-        self.api["info"]["version"] = "1.5.0"
+        self.api["info"]["version"] = "3.1.0"
         self.vehicle["properties"]["color"] = {"type": "string"}
         self.assertEqual(self.verify(), FILES)
 
     def test_new_operation_and_optional_query(self):
-        self.api["info"]["version"] = "1.5.0"
-        self.paths["/api/v1/fleet/types"] = {"get": {
+        self.api["info"]["version"] = "3.1.0"
+        self.paths["/api/v3/fleet/types"] = {"get": {
             "operationId": "types", "responses": {"200": {"description": "Types"}}}}
         self.catalog["parameters"].append({"in": "query", "name": "color", "schema": {"type": "string"}})
         self.assertEqual(self.verify(), FILES)
@@ -57,14 +57,14 @@ class FleetContracts(unittest.TestCase):
             self.verify()
 
     def test_optional_input_on_closed_request(self):
-        patch = self.paths["/api/v1/fleet/vehicles/{id}"]["patch"]
+        patch = self.paths["/api/v3/fleet/vehicles/{id}"]["patch"]
         body = patch["requestBody"]["content"]["application/json"]["schema"]
         body["properties"]["color"] = {"type": "string"}
-        self.api["info"]["version"] = "1.5.0"
+        self.api["info"]["version"] = "3.1.0"
         self.assertEqual(self.verify(), FILES)
 
     def test_removed_endpoint(self):
-        del self.paths["/api/v1/fleet/vehicles"]
+        del self.paths["/api/v3/fleet/vehicles"]
         with self.assertRaisesRegex(ValueError, "vehicles: removed"):
             self.verify()
 
@@ -90,9 +90,21 @@ class FleetContracts(unittest.TestCase):
         self.catalog["description"] = "Catalog"
         self.assertEqual(self.verify(), FILES)
 
-    def test_major_bump_does_not_bypass_v1(self):
-        self.api["info"]["version"] = "2.0.0"
+    def test_major_bump_does_not_bypass_v3(self):
+        self.api["info"]["version"] = "4.0.0"
         with self.assertRaisesRegex(ValueError, "major"):
+            self.verify()
+
+    def test_release_cannot_lose_assignment_precondition(self):
+        release = self.paths["/api/v3/fleet/assignments/{operationId}/release"]["put"]
+        release["parameters"] = [p for p in release["parameters"] if "$ref" not in p]
+        with self.assertRaisesRegex(ValueError, "IfMatch: removed"):
+            self.verify()
+
+    def test_changed_handoff_scope_is_breaking(self):
+        route = "/api/v3/fleet/assignments/{operationId}/handoffs/{handoffId}"
+        self.paths[route]["put"]["x-scopes"] = ["fleet.release"]
+        with self.assertRaisesRegex(ValueError, "x-scopes"):
             self.verify()
 
     def test_event_routes_must_match_schema(self):

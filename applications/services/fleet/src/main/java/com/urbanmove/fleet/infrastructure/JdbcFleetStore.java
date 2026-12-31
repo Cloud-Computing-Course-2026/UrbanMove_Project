@@ -277,11 +277,12 @@ public class JdbcFleetStore implements PurchaseStore {
 
     @Override
     public Assignment markReleased(UUID operationId) {
-        return jdbc.queryForObject("""
-                UPDATE assignments SET released_at = CURRENT_TIMESTAMP
-                WHERE operation_id = ? AND released_at IS NULL
+        return jdbc.query("""
+                UPDATE assignments SET released_at = CURRENT_TIMESTAMP, control_version = 1
+                WHERE operation_id = ? AND released_at IS NULL AND control_version = 0
                 RETURNING operation_id, vehicle_id, released_at, holder
-                """, ASSIGNMENT, operationId);
+                """, ASSIGNMENT, operationId).stream().findFirst()
+                .orElseThrow(() -> new Failure("CONFLICT", "Handoff requires versioned release"));
     }
 
     @Override

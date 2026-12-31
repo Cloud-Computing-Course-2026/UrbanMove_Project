@@ -154,7 +154,7 @@ paths:
                 access_token: <JWT>
                 token_type: Bearer
                 expires_in: 900
-                scope: fleet.assign fleet.release
+                scope: fleet.assign fleet.release fleet.handoff
         '400':
           description: grant_type ausente o distinto de client_credentials
           content:

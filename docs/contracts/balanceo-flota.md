@@ -1,5 +1,10 @@
 # Balanceo de Flota para CH-FLT-02
 
+The v3 client reads assignment control before its first release and retains the
+original ETag and idempotency key for all retries, including the late retry after
+reassignment. The Docker evidence below predates the v3 cutover. Repeat CH-FLT-02
+on the migrated deployment before attributing that evidence to v3.
+
 **Estado** — F08, verificado en Docker local. [Puertos y verificación de tráfico](../../automations/integration/application/balancing.py) con [pruebas de contrato](../../automations/integration/tests/test_balancing.py). El [ensayo](../../automations/integration/application/replica.py) utiliza el [adaptador NGINX](../../automations/integration/adapters/outbound/nginx.py) y el [control de réplicas](../../automations/integration/adapters/outbound/fleet_chaos.py). El adaptador ALB sigue pendiente.
 
 [ADR-06, INF-04](../adr/ADR-06-infraestructura-como-codigo-modular.md) define los destinos y la aceptación. [ADR-16](../adr/ADR-16-arquitectura-hexagonal.md) y [ADR-25](../adr/ADR-25-devops-en-arquitectura-hexagonal.md) sitúan estos puertos en la automatización de integración. El dominio Java de Flota permanece independiente del balanceador.
@@ -16,7 +21,7 @@ El punto de composición elige los adaptadores al inicio. Recibe el origen HTTPS
 | `ReplicaControl.interrupt(replica)` | Solo interrumpe el destino ganador después de comprobar pertenencia al entorno de ensayo. Rechaza destinos ajenos o ambiguos. |
 | `restore(replica)` | Restablece la capacidad incluso tras un fallo del ensayo. Repetir la acción es seguro. Se admite una identidad nueva. |
 
-El cliente envía altas, asignaciones, consultas, liberaciones e historial por `/api/v2/fleet` sin parámetro de nodo. Mantendrá método, ruta, consulta, cuerpo, autorización, `If-Match`, `Idempotency-Key` y las respuestas con sus códigos, `ETag` y correlación. No se repetirán escrituras automáticamente en el proxy. Solo el cliente podrá repetir la misma operación con la misma identidad. Las rutas administrativas y las sondas permanecerán privadas.
+El cliente envía altas, asignaciones, consultas, liberaciones e historial por `/api/v3/fleet` sin parámetro de nodo. Mantendrá método, ruta, consulta, cuerpo, autorización, `If-Match`, `Idempotency-Key` y las respuestas con sus códigos, `ETag` y correlación. No se repetirán escrituras automáticamente en el proxy. Solo el cliente podrá repetir la misma operación con la misma identidad. Las rutas administrativas y las sondas permanecerán privadas.
 
 ## Adaptadores y equivalencia prevista en AWS
 

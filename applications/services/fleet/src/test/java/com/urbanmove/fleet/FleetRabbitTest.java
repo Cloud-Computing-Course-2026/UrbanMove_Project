@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rabbitmq.client.GetResponse;
 import com.urbanmove.fleet.application.*;
+import com.urbanmove.fleet.domain.AssignmentControl;
 import com.urbanmove.fleet.domain.Fleet.VehicleType;
 import com.urbanmove.fleet.infrastructure.RabbitEvents;
 import java.util.UUID;
@@ -22,7 +23,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static com.urbanmove.fleet.FleetTestRequests.get;
+import static com.urbanmove.fleet.FleetTestRequests.put;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -36,6 +38,7 @@ class FleetRabbitTest {
     }
 
     @Autowired FleetOperations fleet;
+    @Autowired Handoffs handoffs;
     @Autowired com.urbanmove.fleet.application.Purchases purchases;
     @Autowired JdbcTemplate db;
     @Autowired TransactionTemplate tx;
@@ -92,9 +95,43 @@ class FleetRabbitTest {
         admin.declareBinding(BindingBuilder.bind(queue).to(exchange).with("urbanmove.fleet.*.v1"));
     }
 
+    @Test
+    void wildcardPilotReceiptsHandoffsWithoutChangingVehicleProjection() throws Exception {
+        bind();
+        UUID vehicle = UUID.randomUUID(), op = UUID.randomUUID();
+        var binding = new AssignmentControl.Binding(UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), UUID.randomUUID());
+        fleet.register(vehicle, VehicleType.BICYCLE);
+        fleet.claim(op, vehicle, AssignmentControl.RESERVATIONS);
+        var subscriber = new PilotConsumer(db, tx, this::snapshot);
+        for (int i = 0; i < 2; i++) {
+            assertThat(relay.sendNext()).isTrue();
+            assertThat(subscriber.accept(json.readTree(rabbit.receive(name, 4000).getBody()))).isTrue();
+        }
+        var expected = new AssignmentControl.Expected(op, 0);
+        handoffs.prepare(op, AssignmentControl.RESERVATIONS, expected, binding);
+        handoffs.prepare(op, AssignmentControl.RESERVATIONS, expected, binding);
+        assertThat(relay.sendNext()).isTrue();
+        assertThat(outbox.claim()).isEmpty();
+        var delivery = rabbit.receive(name, 4000);
+        assertThat(delivery).isNotNull();
+        var event = json.readTree(delivery.getBody());
+        assertThat(event.path("type").asText()).isEqualTo("urbanmove.fleet.AssignmentHandoffChanged.v1");
+        assertThat(event.path("subject").asText()).isEqualTo(op.toString());
+        assertThat(event.path("correlationid").asText()).isEqualTo(binding.handoffId().toString());
+        assertThat(subscriber.accept(event)).isTrue();
+        assertThat(subscriber.accept(event)).isTrue();
+        assertThat(subscriber.meters.get("fleet.pilot.duplicates").counter().count()).isOne();
+        assertThat(db.queryForObject("SELECT count(*) FROM pilot_projection", Integer.class)).isOne();
+        assertThat(db.queryForObject("SELECT status FROM pilot_projection WHERE id=?", String.class, vehicle))
+                .isEqualTo("ASSIGNED");
+        ((com.fasterxml.jackson.databind.node.ObjectNode) event).put("subject", vehicle.toString());
+        assertThat(subscriber.accept(event)).isFalse();
+    }
+
     private JsonNode snapshot(UUID vehicle) {
         try {
-            return json.readTree(mvc.perform(get("/api/v1/fleet/vehicles/" + vehicle))
+            return json.readTree(mvc.perform(get("/api/v3/fleet/vehicles/" + vehicle))
                     .andReturn().getResponse().getContentAsByteArray());
         } catch (Exception failure) {
             throw new IllegalStateException(failure);
@@ -175,8 +212,7 @@ class FleetRabbitTest {
     void requestCorrelationSurvivesPersistenceBrokerAndPilotConsumption() throws Exception {
         bind();
         UUID vehicle = UUID.randomUUID();
-        var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .put("/api/v1/fleet/vehicles/" + vehicle).contentType("application/json")
+        var result = mvc.perform(put("/api/v3/fleet/vehicles/" + vehicle).contentType("application/json")
                 .content("{\"vehicleType\":\"BICYCLE\"}")).andReturn().getResponse();
         assertThat(result.getStatus()).isEqualTo(201);
         var trace = UUID.fromString(result.getHeader("X-Correlation-Id"));

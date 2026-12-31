@@ -3,6 +3,7 @@ WORKDIR /workspace
 COPY pom.xml ./
 COPY services/fleet/pom.xml services/fleet/pom.xml
 COPY services/fleet/src services/fleet/src
+COPY services/fleet/docs/f11/handoff.v1.schema.json services/fleet/docs/f11/
 RUN mvn -B -ntp -f services/fleet/pom.xml package -DskipTests
 FROM eclipse-temurin:21-jre-alpine
 RUN addgroup -S urbanmove && adduser -S urbanmove -G urbanmove

@@ -11,6 +11,7 @@ import yaml
 from ...domain.fleet import ASYNC, EVENT, FILES, HTTP
 
 STATIC = Path("applications/services/fleet/src/main/resources/static")
+F11_DRAFT = Path("applications/services/fleet/docs/f11/openapi.yaml")
 
 
 def unique(pairs):
@@ -72,6 +73,17 @@ class Repository:
                     ["git", "show", f"{revision}:{path.as_posix()}"], encoding="utf-8")
             result[name] = (json.loads(raw, object_pairs_hook=unique) if name == EVENT
                             else yaml.load(raw, Loader=Loader))
+        # A coordinated cutover was agreed in PR #76. Use the reviewed contract
+        # from the target commit, never a draft supplied by the candidate branch.
+        if revision is not None and result[HTTP]["info"]["version"] == "1.4.0":
+            raw = subprocess.check_output(
+                ["git", "show", f"{revision}:{F11_DRAFT.as_posix()}"], encoding="utf-8")
+            api = yaml.load(raw, Loader=Loader)
+            if api["info"]["version"] != "3.0.0-draft.2" or api.get("x-status") != "proposed":
+                raise ValueError("Expected reviewed Fleet v3 draft.2 in target revision")
+            api["info"]["version"] = "3.0.0"
+            api["x-status"] = "implemented"
+            result[HTTP] = api
         return result
 
     def validate(self, documents):

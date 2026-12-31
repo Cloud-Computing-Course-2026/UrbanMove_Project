@@ -11,13 +11,11 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@ConditionalOnProperty(name = "fleet.api-version", havingValue = "v2", matchIfMissing = true)
-@RequestMapping("/api/v2/fleet/purchases")
+@RequestMapping("/api/v3/fleet/purchases")
 final class PurchaseHttp {
     private final Purchases purchases;
 
@@ -45,7 +43,7 @@ final class PurchaseHttp {
         Purchase purchase = parse(identifier(batchId), body);
         var receipt = new Receipt(purchase);
         if (!purchases.acquire(purchase, caller.actor())) return ResponseEntity.ok(receipt);
-        return ResponseEntity.created(URI.create("/api/v2/fleet/purchases/" + batchId)).body(receipt);
+        return ResponseEntity.created(URI.create("/api/v3/fleet/purchases/" + batchId)).body(receipt);
     }
 
     private static Purchase parse(UUID batchId, JsonNode body) {

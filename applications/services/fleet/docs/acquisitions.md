@@ -2,11 +2,11 @@
 
 [US-04](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/10) · [F09](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/64)
 
-Flota gestiona la adquisición en el puerto 8103 y en su propia base PostgreSQL, según ADR-01 y ADR-02. El [contrato de compra](../src/main/resources/purchases.yaml) se incorpora a `/openapi-v2.json`. Identidad concede `fleet.purchase` a ADMIN. Renovar el JWT después de actualizar Identidad. Una credencial anterior sin el permiso devuelve 403 incluso al repetir una compra.
+Flota gestiona la adquisición en el puerto 8103 y en su propia base PostgreSQL, según ADR-01 y ADR-02. El [contrato de compra](../src/main/resources/static/openapi.yaml) se incorpora a `/openapi-v3.json`. Identidad concede `fleet.purchase` a ADMIN. Renovar el JWT después de actualizar Identidad. Una credencial anterior sin el permiso devuelve 403 incluso al repetir una compra.
 
 ## Registrar y consultar
 
-El cliente genera el UUID del lote antes de enviar `PUT /api/v2/fleet/purchases/{batchId}` y conserva el cuerpo y el identificador para recuperarse de una respuesta perdida. Ejemplo de cuerpo con dos vehículos por un total de 1.250,50 EUR.
+El cliente genera el UUID del lote antes de enviar `PUT /api/v3/fleet/purchases/{batchId}` y conserva el cuerpo y el identificador para recuperarse de una respuesta perdida. Ejemplo de cuerpo con dos vehículos por un total de 1.250,50 EUR.
 
 ```json
 {

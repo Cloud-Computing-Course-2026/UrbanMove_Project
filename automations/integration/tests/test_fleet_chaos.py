@@ -1,8 +1,27 @@
 import unittest
-from unittest.mock import create_autospec
+from unittest.mock import call, create_autospec, Mock
+from uuid import UUID
+
+from automations.integration.adapters.outbound.fleet_chaos import ComposeFleet
 
 from automations.integration.application.fleet_chaos import TestEnvironment, run_chaos, wait_for
 from automations.integration.domain.fleet_chaos import CREATED, UPDATED, MODEL, Delivery
+
+
+class AssignmentClient(unittest.TestCase):
+    def test_release_replays_the_same_key_and_control_etag(self):
+        client = ComposeFleet()
+        client.request = Mock(side_effect=[({}, {"ETag": '"original"'}), ({}, 200, None), ({}, 200, None)])
+        op = "00000000-0000-4000-8000-000000000001"
+        path = "/api/v3/fleet/assignments/" + op
+        client.assignment(op, release=True)
+        client.assignment(op, release=True)
+        read, first, replay = client.request.call_args_list
+        self.assertEqual(read, call(path))
+        self.assertEqual(first, replay)
+        self.assertEqual(first.args, (path + "/release",))
+        self.assertEqual(first.kwargs["headers"]["If-Match"], '"original"')
+        self.assertEqual(UUID(first.kwargs["headers"]["Idempotency-Key"]).version, 4)
 
 
 class FleetChaos(unittest.TestCase):

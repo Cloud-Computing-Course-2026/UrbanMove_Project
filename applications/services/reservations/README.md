@@ -54,6 +54,6 @@ cd applications
 ./mvnw -B -ntp -pl services/reservations verify
 ~~~
 
-## F11 consumer contract proposal
+## F11 integration
 
-The [Fleet handoff proposal](../fleet/docs/f11/README.md) requires a durable `STARTING` transition that excludes expiry/cancellation release intents, a stable handoff tuple, and recovery through receipts. It proposes v3 assignment control/release and `fleet.handoff`; neither is available today. The current public API and reservation events are unchanged. Owner-specific start coordination endpoints with Rentals remain an integration prerequisite.
+[Fleet v3](../fleet/docs/f11/README.md) is implemented locally. Reservations must persist STARTING before preparing the handoff with fleet.handoff and exclude cancellation and expiry. This coordination remains pending.
