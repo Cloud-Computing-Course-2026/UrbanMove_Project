@@ -34,6 +34,58 @@ class AssignmentControlTest {
     }
 
     @Test
+    void unpreparedAssignmentHasNoHandoffToReadOrResolve() {
+        var initial = claimed();
+        fails("NOT_FOUND", () -> initial.handoff(binding.handoffId(), RESERVATIONS));
+        fails("NOT_FOUND", () -> resolve(initial, Outcome.OPENED));
+    }
+
+    @Test
+    void restoreRejectsMissingTransitionsAndReleaseDuringPreparation() {
+        var first = prepared();
+        var last = resolve(first.control(), Outcome.OPENED);
+        var active = first.control().assignment();
+        var transferred = last.control().assignment();
+        var released = new Assignment(operation, vehicleId, now.plusSeconds(1), RESERVATIONS);
+        fails("CONFLICT", () -> restore(active, 0, first.receipt(), null));
+        fails("CONFLICT", () -> restore(active, 0, null, last.receipt()));
+        fails("CONFLICT", () -> restore(transferred, 2, null, last.receipt()));
+        fails("CONFLICT", () -> restore(released, 2, first.receipt(), null));
+        fails("CONFLICT", () -> restore(transferred, 1, first.receipt(), last.receipt()));
+    }
+
+    @Test
+    void restoreRejectsForeignOrIncompletePreparationReceipts() {
+        var active = claimed().assignment();
+        for (Receipt invalid : java.util.List.of(
+                new Receipt(operation, vehicleId, binding, Phase.ABORTED, 1, now),
+                new Receipt(operation, vehicleId, binding, Phase.PREPARED, 2, now),
+                new Receipt(UUID.randomUUID(), vehicleId, binding, Phase.PREPARED, 1, now),
+                new Receipt(operation, UUID.randomUUID(), binding, Phase.PREPARED, 1, now),
+                new Receipt(operation, vehicleId, null, Phase.PREPARED, 1, now),
+                new Receipt(operation, vehicleId, binding, Phase.PREPARED, 1, null))) {
+            fails("CONFLICT", () -> restore(active, 1, invalid, null));
+        }
+    }
+
+    @Test
+    void restoreRequiresTerminalReceiptForTheSameVehicleOperationAndRide() {
+        var first = prepared();
+        var transferred = resolve(first.control(), Outcome.OPENED).control().assignment();
+        var otherRide = new Binding(binding.handoffId(), binding.reservationId(), UUID.randomUUID(), binding.openingOperationId());
+        var end = now.plusSeconds(1);
+        for (Receipt invalid : java.util.List.of(
+                new Receipt(operation, vehicleId, binding, Phase.TRANSFERRED, 1, end),
+                new Receipt(operation, vehicleId, otherRide, Phase.TRANSFERRED, 2, end),
+                new Receipt(UUID.randomUUID(), vehicleId, binding, Phase.TRANSFERRED, 2, end),
+                new Receipt(operation, UUID.randomUUID(), binding, Phase.TRANSFERRED, 2, end),
+                new Receipt(operation, vehicleId, binding, Phase.TRANSFERRED, 2, null),
+                new Receipt(operation, vehicleId, binding, Phase.PREPARED, 2, end))) {
+            fails("CONFLICT", () -> restore(transferred, 2, first.receipt(), invalid));
+        }
+    }
+
+    @Test
     void transferPreservesActiveAssignmentAndVehicleUntilExplicitRelease() {
         var first = prepared();
         var complete = resolve(first.control(), Outcome.OPENED);
