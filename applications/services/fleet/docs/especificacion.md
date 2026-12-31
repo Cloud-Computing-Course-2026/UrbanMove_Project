@@ -2,7 +2,7 @@
 
 **Estado a 28 de diciembre de 2026.** El [núcleo F01–F08](../README.md#núcleo-funcional) está verificado en Docker y CI. La [API protegida v2](../README.md#acceso-protegido-de-f07) ofrece trece operaciones. Conserva las once originales de [OpenAPI 1.4.0](../src/main/resources/static/openapi.yaml) y añade el registro y la consulta de [compras por lote de F09](acquisitions.md).
 
-El [plan del piloto](../../../../docs/plan-implementacion.md#piloto-de-flota) separa las pruebas de portabilidad de las ampliaciones del servicio. Quedan pendientes F10, F11 y la integración con los consumidores reales. Cada incremento requiere actualizar los contratos ejecutables y las pruebas de compatibilidad.
+El [plan del piloto](../../../../docs/plan-implementacion.md#piloto-de-flota) separa las pruebas de portabilidad de las ampliaciones del servicio. Quedan pendientes F10, F11, F12 y la integración con los consumidores reales. Cada incremento requiere actualizar los contratos ejecutables y las pruebas de compatibilidad.
 
 ## Alcance y autoridad
 
@@ -120,6 +120,7 @@ La liberación con retirada pendiente genera un solo `VehicleReleased` con estad
 | F09 | [Compra implementada](acquisitions.md) con UUID de lote, proveedor, moneda, costes exactos y lista de activos únicos. Validar todo el lote antes de incorporarlo en una transacción. Repetir con otra composición implica conflicto. Usar `VehiclePurchased` en lugar de `VehicleRegistered` para la versión inicial de cada activo de compra. Identificar el lote para evitar doble recuento en Analítica. |
 | F10 | Propuesta identificada, origen, destino y responsable. Flota acepta o rechaza y reserva en exclusiva el vehículo para el traslado. Confirmar destino antes del cierre. Una cancelación con ubicación incierta pasa a conciliación. La función de recolocación propone, nunca modifica la base. |
 | F11 | Reservas compensa una retención fallida liberando la misma asignación. Al iniciar viaje, serializa inicio y caducidad. Transferir el control a Viajes mediante una operación idempotente vinculada a la asignación vigente, sin liberar y volver a adquirir. Un vencimiento tardío no puede liberar el vehículo transferido. Ante acuse físico incierto conservar la exclusión y reconciliar según las [secuencias](../../../../docs/secuencias.md). |
+| F12 | [Available vehicle search by zone](zone-search/README.md) under US-05 (#7), coordinated with Geolocation (#8). The contract defines filtering, pagination and failure handling. Implementation is pending. |
 
 ## Aplicación de los ADR
 
