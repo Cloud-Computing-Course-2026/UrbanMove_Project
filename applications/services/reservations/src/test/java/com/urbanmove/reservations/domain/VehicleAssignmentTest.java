@@ -36,7 +36,7 @@ class VehicleAssignmentTest {
     @Test
     void everyReleaseRetryKeepsTheSameKeyAndTag() {
         VehicleAssignment releasing = requested().assigned(TAG).releaseAt(LATER, RELEASE_KEY);
-        VehicleAssignment retried = releasing.retryAt(LATER).retryAt(LATER.plusSeconds(5));
+        VehicleAssignment retried = releasing.retakenUntil(LATER).retakenUntil(LATER.plusSeconds(5));
 
         assertThat(retried.releaseKey()).isEqualTo(RELEASE_KEY);
         assertThat(retried.controlTag()).isEqualTo(TAG);
@@ -59,7 +59,7 @@ class VehicleAssignmentTest {
     @Test
     void retriesRepeatTheSameOperationAndRestartInEachPhase() {
         VehicleAssignment requested = requested();
-        VehicleAssignment retried = requested.retryAt(LATER);
+        VehicleAssignment retried = requested.retakenUntil(LATER);
 
         assertThat(retried.operationId()).isEqualTo(requested.operationId());
         assertThat(retried.attempts()).isEqualTo(1);
@@ -77,7 +77,7 @@ class VehicleAssignmentTest {
         VehicleAssignment underReview = requested().needsReview();
 
         assertThat(underReview.phase()).isEqualTo(NEEDS_REVIEW);
-        assertRejected(() -> underReview.retryAt(LATER));
+        assertRejected(() -> underReview.retakenUntil(LATER));
         assertRejected(() -> requested().closed().assigned(TAG));
         assertRejected(() -> requested().closed().releaseAt(LATER, RELEASE_KEY));
     }

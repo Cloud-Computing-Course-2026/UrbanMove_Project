@@ -6,6 +6,9 @@ import static com.urbanmove.reservations.infrastructure.persistence.Timestamps.u
 import com.urbanmove.reservations.application.VehicleAssignmentRepository;
 import com.urbanmove.reservations.domain.AssignmentPhase;
 import com.urbanmove.reservations.domain.VehicleAssignment;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -34,11 +37,16 @@ class JdbcVehicleAssignmentRepository implements VehicleAssignmentRepository {
     public Optional<VehicleAssignment> findByReservation(UUID reservationId) {
         return jdbc.sql("SELECT * FROM fleet_assignments WHERE reservation_id = :reservationId")
                 .param("reservationId", reservationId)
-                .query((row, rowNumber) -> new VehicleAssignment(row.getObject("operation_id", UUID.class),
-                        row.getObject("reservation_id", UUID.class), AssignmentPhase.valueOf(row.getString("phase")),
-                        row.getLong("version"), row.getString("control_tag"),
-                        row.getObject("release_key", UUID.class), row.getInt("attempts"), instant(row, "next_action_at")))
-                .optional();
+                .query(JdbcVehicleAssignmentRepository::toAssignment).optional();
+    }
+
+    @Override
+    public Optional<VehicleAssignment> lockNextDue(Instant now) {
+        return jdbc.sql("""
+                SELECT * FROM fleet_assignments WHERE next_action_at <= :now
+                ORDER BY next_action_at LIMIT 1 FOR UPDATE SKIP LOCKED""")
+                .param("now", utc(now))
+                .query(JdbcVehicleAssignmentRepository::toAssignment).optional();
     }
 
     @Override
@@ -48,6 +56,13 @@ class JdbcVehicleAssignmentRepository implements VehicleAssignmentRepository {
                     release_key = :releaseKey, attempts = :attempts, next_action_at = :nextActionAt
                 WHERE operation_id = :operationId AND version = :version - 1"""), changed)
                 .update() == 1;
+    }
+
+    private static VehicleAssignment toAssignment(ResultSet row, int rowNumber) throws SQLException {
+        return new VehicleAssignment(row.getObject("operation_id", UUID.class),
+                row.getObject("reservation_id", UUID.class), AssignmentPhase.valueOf(row.getString("phase")),
+                row.getLong("version"), row.getString("control_tag"), row.getObject("release_key", UUID.class),
+                row.getInt("attempts"), instant(row, "next_action_at"));
     }
 
     private static JdbcClient.StatementSpec withMutableColumns(JdbcClient.StatementSpec sql,

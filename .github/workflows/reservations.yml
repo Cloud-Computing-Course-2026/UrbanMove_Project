@@ -6,6 +6,9 @@ on:
       - 'applications/mvnw'
       - 'applications/.mvn/wrapper/**'
       - 'applications/services/reservations/**'
+      # Las pruebas comparan las llamadas con estos contratos.
+      - 'applications/services/fleet/src/main/resources/static/openapi.yaml'
+      - 'applications/services/users/src/main/resources/static/openapi.yaml'
       - 'applications/infrastructure/**'
       - 'docker-compose.yml'
       - '.env.example'

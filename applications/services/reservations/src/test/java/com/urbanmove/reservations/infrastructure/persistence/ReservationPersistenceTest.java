@@ -190,7 +190,7 @@ class ReservationPersistenceTest {
         assertThat(ready.controlTag()).isEqualTo(tag);
 
         // Desde aquí, ni un reintento ni otra orden de liberar cambian la clave o el ETag.
-        VehicleAssignment retried = saved(ready.retryAt(nextAction.plusSeconds(5)));
+        VehicleAssignment retried = saved(ready.retakenUntil(nextAction.plusSeconds(5)));
         assertThat(retried.releaseAt(nextAction, UUID.randomUUID())).isSameAs(retried);
         assertThatThrownBy(() -> retried.controlTagFound("\"otro-etag\"")).isInstanceOf(TransitionRejectedException.class);
         VehicleAssignment closed = saved(retried.closed());

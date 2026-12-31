@@ -4,7 +4,7 @@ Crea, confirma, cancela y caduca reservas según el [ADR-14](../../../docs/adr/A
 
 ## Estado actual
 
-Están el contrato, las reglas del dominio y la base de datos. Faltan los casos de uso, la llamada a Flota y los eventos: la API responde 501. El trabajo se sigue en la [#1](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/1).
+Están los casos de uso, la llamada a Flota y el reconciliador. Falta conectarlos a la API, que responde 501, y publicar los eventos, que ya se guardan. El trabajo se sigue en la [#1](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/1).
 
 | Contrato | Fuente |
 | --- | --- |
@@ -52,19 +52,46 @@ La función [`reservation_expiry`](../../lambdas/reservation_expiry/README.md) l
 Arquitectura hexagonal ([ADR-16](../../../docs/adr/ADR-16-arquitectura-hexagonal.md)), comprobada con ArchUnit:
 
 - `domain`: `Reservation` y `VehicleAssignment`, con sus transiciones. Reciben el instante como dato, sin leer el reloj.
-- `application`: los puertos de los repositorios.
-- `infrastructure`: adaptadores web y de PostgreSQL.
+- `application`: crear, confirmar, cancelar y reconciliar, y los puertos que necesitan.
+- `infrastructure`: adaptadores web, de PostgreSQL, de la outbox y de Flota. Las rutas, cabeceras y códigos de Flota solo están en `FleetV3Assignments`.
 
 | Migración | Contenido |
 | --- | --- |
 | V1 | Esquema inicial. Su tabla `vehicles` ya no se usa, porque la autoridad es Flota, y se retirará al final |
 | V2 | UUID público, versión, clave de idempotencia, los seis estados, índices de reserva activa y `fleet_assignments` |
-| V3 | `reservations_outbox`, todavía sin uso |
+| V3 | `reservations_outbox`. Los eventos se guardan con cada cambio, todavía sin publicar |
 
 - **Exclusión:** dos índices únicos parciales impiden una segunda reserva activa del mismo vehículo o usuario, también con varias réplicas.
 - **Carreras:** cada cambio se guarda solo si la versión sigue siendo la que se leyó. Si no, hay que volver a leer y decidir.
 - **Asignación aparte:** la liberación en Flota puede terminar después que la reserva, por eso tiene su propia fila y estado.
 - **Liberación repetible:** Flota v3 exige el mismo `If-Match` y la misma `Idempotency-Key` en cada reintento, y ambos se guardan antes de llamar. Si se perdió la respuesta al asignar, la clave se guarda primero y el `ETag`, en cuanto se consulta.
+
+### Llamadas a Flota
+
+La reserva y el UUID de operación se guardan antes de llamar, y la respuesta, en otra transacción. Durante la llamada no hay ninguna abierta. Límites: 1 s para conectar y 3 s para recibir la respuesta.
+
+| Respuesta de Flota | Al asignar | Al liberar |
+| --- | --- | --- |
+| 200 o 201 | Vehículo asignado y evento `VehicleReserved` | Liberado |
+| 404 | `CANCELLED`, el vehículo no existe | Se reintenta. Es definitivo cuando ya no puede llegar una petición de asignar |
+| 409 | `CANCELLED`, el vehículo está ocupado | A revisión |
+| Sin respuesta, 429 o 5xx | Se reintenta durante 60 s. Después, `CANCELLED` y se libera por si acaso | Se reintenta sin límite, con esperas de hasta 60 s |
+| 401 | Otro token y un reintento. Si persiste, como sin respuesta | Igual |
+| 400, 403, 412, 428 u otra | `CANCELLED` y a revisión | A revisión |
+
+- **A revisión** significa fase `NEEDS_REVIEW` y un error en el registro. No se libera a ciegas.
+- **Confirmación tardía:** si la reserva ya terminó, no se reabre. Se libera esa asignación.
+- **Reconciliador:** cada segundo retoma lo pendiente. Con `FOR UPDATE SKIP LOCKED`, cada réplica toma filas distintas. Si un proceso cae, otro sigue a los 30 s.
+- **Tras caducar**, el vehículo sigue asignado en Flota hasta que el reconciliador lo libera. Reservarlo en ese momento puede dar 409.
+- **Eventos:** cancelar o caducar solo genera evento si antes hubo `VehicleReserved`.
+
+| Variable | Uso |
+| --- | --- |
+| `FLEET_URL`, `IDENTITY_URL` | Direcciones de Flota y de Identidad |
+| `RESERVATIONS_CLIENT_ID`, `RESERVATIONS_CLIENT_SECRET` | Credenciales para pedir el token de servicio |
+| `URBANMOVE_RESERVATION_TTL_MINUTES` | Plazo de la reserva, 15 por defecto |
+
+Sin las URL o el secreto el servicio arranca con un aviso, pero ninguna reserva obtiene vehículo.
 
 ### Si una migración se detiene
 
@@ -89,6 +116,8 @@ cd applications
 ~~~
 
 Las de base de datos necesitan un PostgreSQL desechable, porque borran sus tablas. Sin `RESERVATIONS_TEST_DB_URL`, `RESERVATIONS_TEST_DB_USER` y `RESERVATIONS_TEST_DB_PASSWORD` se omiten. El [CI](../../../.github/workflows/reservations.yml) las ejecuta siempre.
+
+Flota e Identidad se simulan con un servidor HTTP. Cada petición y cada respuesta se comparan con su OpenAPI, así que un cambio de contrato hace fallar estas pruebas. El reloj lo mueve cada prueba.
 
 ## F11 integration
 

@@ -72,7 +72,7 @@ Las reglas y casos de uso deben ser independientes de Spring. En [Flota](../appl
 
 | Componente | Alcance actual |
 | --- | --- |
-| Reservas | Controlador esqueleto con respuestas 501. El SQL define tablas e índices parciales. Lógica de bloqueo y publicación pendientes. |
+| Reservas | [Casos de uso, cliente de Flota v3 y reconciliador](../applications/services/reservations/README.md#llamadas-a-flota). La API responde 501 y los eventos se guardan sin publicar. |
 | Flota | API de alta, consulta individual, [catálogo paginado con filtros](../applications/services/fleet/README.md#catálogo-de-vehículos), [edición y baja lógica](../applications/services/fleet/README.md#edición-y-baja-lógica), [inmovilización y reincorporación](../applications/services/fleet/README.md#inmovilización-y-reincorporación), asignación exclusiva y liberación idempotente en PostgreSQL. Recuperación por identificador persistente, [historial por vehículo y Outbox con RabbitMQ](../applications/services/fleet/README.md#historial-y-eventos). [Núcleo F01–F08 verificado en Docker y CI](pruebas-y-demostracion.md#cierre-de-f08) con autorización v2 y balanceo NGINX de prueba. F09 incorpora [compras por lote](../applications/services/fleet/docs/acquisitions.md). Queda verificar la ingesta de compras con Analítica y la integración con Reservas y Viajes. |
 | Identidad | Persistencia JDBC/Flyway, [JWT propios con emisor, audiencia y permisos](../applications/services/users/docs/contrato-token.md), tokens de servicio, sesiones y outbox. La federación OIDC del ADR-10 requiere integración y migración. |
 | Viajes | Demo Java 21 con Maven Wrapper, H2/PostgreSQL, gateway demo y outbox RabbitMQ. Organización del ADR-21. Integración remota pendiente. |

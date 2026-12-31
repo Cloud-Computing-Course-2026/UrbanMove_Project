@@ -17,3 +17,19 @@ spring:
 
   transaction:
     default-timeout: 10s
+
+# Sin las URL o las credenciales el servicio arranca, pero no puede pedir vehículos a Flota.
+reservations:
+  time-to-live: ${URBANMOVE_RESERVATION_TTL_MINUTES:15}m
+  fleet:
+    url: ${FLEET_URL:}
+  identity:
+    url: ${IDENTITY_URL:}
+    client-id: ${RESERVATIONS_CLIENT_ID:reservations}
+    client-secret: ${RESERVATIONS_CLIENT_SECRET:}
+  http:
+    connect-timeout: 1s
+    response-timeout: 3s
+  reconciler:
+    enabled: true
+    interval: PT1S # @Scheduled solo admite milisegundos o este formato
