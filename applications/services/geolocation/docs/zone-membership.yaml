@@ -1,0 +1,83 @@
+openapi: 3.0.3
+info:
+  title: Geolocation vehicle membership proposal
+  version: 1.0.0-draft.1
+x-status: proposed
+servers:
+  - url: http://localhost:8102
+security:
+  - bearer: []
+paths:
+  /api/v1/geolocation/zones/{zoneId}/vehicle-membership:
+    post:
+      operationId: checkVehicleMembership
+      summary: Filter candidate IDs by current zone membership
+      description: >-
+        Read-only, safe to retry. Check the zone even for an empty batch.
+        Return the subset in input order with a valid current position inside
+        the geofence, boundary included. Exclude missing, stale and future
+        observations. Return no coordinates. See Fleet zone search proposal.
+      x-scopes: [geolocation.membership.read]
+      x-service-subjects: [fleet]
+      parameters:
+        - name: zoneId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleIds'
+            example:
+              vehicleIds: [11111111-1111-4111-8111-111111111111, 22222222-2222-4222-8222-222222222222]
+      responses:
+        '200':
+          description: Complete matching subset, possibly empty
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleIds'
+              example:
+                vehicleIds: [22222222-2222-4222-8222-222222222222]
+        '400':
+          description: Invalid zone UUID or batch
+          content: &problem
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid token
+          content: *problem
+        '403':
+          description: Wrong caller or scope
+          content: *problem
+        '404':
+          description: Unknown or inactive zone
+          content: *problem
+        '503':
+          description: Cannot reliably evaluate membership
+          content: *problem
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    VehicleIds:
+      type: object
+      additionalProperties: false
+      required: [vehicleIds]
+      properties:
+        vehicleIds:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items: {type: string, format: uuid}
+    Problem:
+      type: object
+      required: [type, title, status, detail]
+      properties:
+        type: {type: string, format: uri}
+        title: {type: string}
+        status: {type: integer, minimum: 400, maximum: 599}
+        detail: {type: string}
