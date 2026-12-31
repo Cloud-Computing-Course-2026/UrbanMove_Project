@@ -220,8 +220,9 @@ Además del núcleo se exigen estos resultados del ámbito asignado por [ADR-01]
 | F09 | [Adquisiciones implementadas en v2](docs/acquisitions.md) | Registrar lote, proveedor, costes y vehículos incorporados. Repetir la compra no duplica activos, costes ni eventos. Un lote rechazado no deja altas parciales. Reconciliar inventario e historial con el lote original. |
 | F10 | Recolocación | Recibir una propuesta de demanda identificable, aceptarla o rechazarla y seguir la orden por origen, destino y responsable hasta cierre o cancelación. Evitar traslados simultáneos del mismo vehículo y su asignación durante el traslado. Repetir la propuesta o su cierre produce un único efecto. |
 | F11 | Coordinación e historial distribuido | Con servicios reales, verificar reserva, caducidad, cancelación, inicio y fin de viaje, compensación y recuperación tras caída. Conciliar retirada y vuelta al servicio con Mantenimiento y las señales de Telemetría. Contrastar destino y capacidad con Geolocalización y Estaciones por contrato. Reconstruir el historial por vehículo sin duplicados ni lecturas de bases ajenas. |
+| F12 | [Available vehicle search by zone](docs/zone-search/README.md) | Contract integrated in #80. Implementation and integration tests with Geolocation and Identity remain pending. |
 
-Flota se considera terminada cuando F01–F11 cuentan con evidencia satisfactoria, los contratos ampliados se han vuelto a verificar en ambos destinos y se ha demostrado la portabilidad del servicio. Una simulación de otro dominio solo acredita el contrato local. Los procedimientos de producción y la aceptación global de infraestructura se siguen por separado en E6/E7.
+Flota se considera terminada cuando F01–F12 cuentan con evidencia satisfactoria, los contratos ampliados se han vuelto a verificar en ambos destinos y se ha demostrado la portabilidad del servicio. Una simulación de otro dominio solo acredita el contrato local. Los procedimientos de producción y la aceptación global de infraestructura se siguen por separado en E6/E7.
 
 ## Integración pendiente
 
