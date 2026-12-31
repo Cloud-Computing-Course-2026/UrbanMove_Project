@@ -30,7 +30,7 @@ class TokenClaimsTest {
         UserCredential user = UserCredential.newUser("tecnico@test.local", "hash", Role.MAINTENANCE);
 
         JsonNode expected = new ObjectMapper().readTree("""
-                {"iss": "urbanmove-test", "aud": ["users", "history", "fleet"], "sub": "%s", "subject_type": "user",
+                {"iss": "urbanmove-test", "aud": ["users", "history", "fleet", "reservations"], "sub": "%s", "subject_type": "user",
                  "email": "tecnico@test.local", "role": "MAINTENANCE", "scope": "fleet.read fleet.maintenance",
                  "iat": %d, "exp": %d}
                 """.formatted(user.getId(), NOW.getEpochSecond(), NOW.getEpochSecond() + 900));
