@@ -1,0 +1,87 @@
+name: Reservations CI
+on:
+  push:
+    paths: &paths
+      - 'applications/pom.xml'
+      - 'applications/mvnw'
+      - 'applications/.mvn/wrapper/**'
+      - 'applications/services/reservations/**'
+      - 'applications/infrastructure/**'
+      - 'docker-compose.yml'
+      - '.env.example'
+      - '.github/workflows/reservations.yml'
+  pull_request:
+    paths: *paths
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Todos los tests con PostgreSQL real. Domains omite los de base de datos.
+  verify:
+    runs-on: ubuntu-latest
+    # Contraseña del contenedor del CI: en GitHub Secrets, nunca en el repositorio (P12).
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: urbanmove_reservations
+          POSTGRES_USER: reservations
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U reservations -d urbanmove_reservations"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            **/pom.xml
+            applications/.mvn/wrapper/maven-wrapper.properties
+      - run: ./mvnw -B -ntp -pl services/reservations verify
+        working-directory: applications
+        env:
+          RESERVATIONS_TEST_DB_URL: jdbc:postgresql://localhost:5432/urbanmove_reservations
+          RESERVATIONS_TEST_DB_USER: reservations
+          RESERVATIONS_TEST_DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: reservations-tests
+          path: applications/services/reservations/target/surefire-reports
+      - name: Tabla de cobertura
+        run: |
+          echo "### Cobertura con PostgreSQL" >> "$GITHUB_STEP_SUMMARY"
+          python3 -m automations.integration.coverage reservations >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: reservations-coverage
+          path: applications/services/reservations/target/site/jacoco
+
+  # Imagen Docker y migraciones con el rol propio del servicio, que no es superusuario.
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Preparar .env con contraseñas aleatorias
+        run: sed "s/cambia-esto.*/$(openssl rand -hex 32)/" .env.example > .env
+      - name: Arrancar Reservas
+        run: |
+          docker compose up -d --build postgres rabbitmq reservations-service
+          curl -fsS -o /dev/null --retry 60 --retry-delay 2 --retry-all-errors http://localhost:8106/openapi.yaml
+      - name: Migraciones aplicadas y API todavía sin implementar
+        run: |
+          versions=$(docker compose exec -T postgres psql -U urbanmove -d urbanmove_reservations -Atc \
+            "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success")
+          test "$versions" = 1,2,3
+          url="http://localhost:8106/api/v1/reservations/$(uuidgen)"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$url")" = 501
+      - name: Registros si algo falla
+        if: failure()
+        run: docker compose logs --tail 100 postgres rabbitmq reservations-service
