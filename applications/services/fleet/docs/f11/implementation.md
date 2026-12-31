@@ -48,22 +48,18 @@ audit receipt by assignment and control version. Vehicle changes retain their
 existing history and version sequence. The pilot validates and deduplicates
 handoff messages separately without changing vehicle projections.
 
-Only the internal use cases are wired. The existing HTTP API stays on v2.
-This build refuses legacy release for assignments that entered handoff.
-Drain all older writers before activation because they lack this guard.
-Keep production handoff disabled until the single-version migration and
-physical outcome prerequisites in the [contract](README.md) are met.
+## Third increment — HTTP API and consumer migration
 
-## Remaining increments
+Fleet exposes all 17 authenticated operations under /api/v3/fleet. The static
+OpenAPI and /openapi-v3.json share one source. Claim and control reads use the
+same transaction for the response snapshot. Release requires a strong assignment
+ETag and a UUID Idempotency-Key. Identity grants fleet.handoff to Reservations
+and fleet.start to Rentals. The former anonymous mode and v2 routes are removed.
 
-1. Implement all v3 routes using existing controllers/services where applicable;
-   add handoff endpoints, strict request/precondition validation and permissions.
-   Promote the complete contract as the single runtime specification.
-2. Update Identity allowlists and actual consumers/automation. Execute the coordinated
-   single-version cutover only after integration prerequisites pass.
-3. Implement owner-specific start contracts and durable coordination in Reservations
-   and Rentals, with real device outcome guarantees. Verify the distributed expiry,
-   cancellation, opening and recovery scenarios with both services.
+The NGINX and integration clients now use v3. Before deployment, renew service
+tokens, reconcile legacy data, drain old replicas and verify external callers.
+Real coordination of expiry, opening and physical closure remains pending.
+The HTTP adapter trusts authenticated Rentals assertions as specified by F11.
 
 No story is marked Done by this increment. The [acceptance matrix](acceptance.md)
 remains the integration completion criteria; pure domain tests cannot establish
@@ -107,3 +103,19 @@ delivery of a handoff and duplicate processing without a vehicle projection chan
 Concurrency used separate transactions in one JVM. Replays reload PostgreSQL
 records. Separate service replicas, process restarts, HTTP v3 and end-to-end
 Reservations/Rentals coordination remain unverified.
+
+## Third increment verification
+
+Using the disposable PostgreSQL 17 and RabbitMQ 4 settings above, the following
+commands ran from the repository root with JDK 21 and cached Maven dependencies.
+
+```powershell
+./applications/mvnw.cmd -o -B -ntp -f applications/pom.xml -pl services/fleet clean verify
+./applications/mvnw.cmd -o -B -ntp -f applications/pom.xml -pl services/users '-Dtest=ServiceTokenTest,TokenClaimsTest' test
+```
+
+Fleet passed 120 tests with no skips, including authenticated MockMvc requests,
+legacy route rejection, preparation, transfer, abort, release and replay. Identity
+passed 18 selected token tests. The automation suite passed 50 Python tests and
+the compatibility comparison against 88addef. The Docker chaos and balancing
+scenarios, remote CI and coordinated deployment were not run for this increment.

@@ -14,8 +14,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class FleetApplication {
     @Bean
-    Handoffs handoffs(FleetStore store, HandoffStore controls) {
-        return new Handoffs(store, controls);
+    Handoffs handoffs(FleetStore store, HandoffStore controls, FleetOperations operations) {
+        return new Handoffs(store, controls, operations);
     }
 
     @Bean

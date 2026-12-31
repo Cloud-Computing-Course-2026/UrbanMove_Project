@@ -44,8 +44,8 @@ class ServiceTokenTest {
 
     @ParameterizedTest
     @CsvSource({
-            "reservations, " + RESERVATIONS_SECRET + ", fleet.assign fleet.release",
-            "rentals, " + RENTALS_SECRET + ", fleet.release"})
+            "reservations, " + RESERVATIONS_SECRET + ", fleet.assign fleet.release fleet.handoff",
+            "rentals, " + RENTALS_SECRET + ", fleet.release fleet.start"})
     void eachServiceGetsItsOwnTokenWithoutPersonalData(String id, String secret, String scope) throws Exception {
         JsonNode response = json.readTree(requestToken(basic(id, secret))
                 .andExpect(status().isOk())

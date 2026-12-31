@@ -20,7 +20,7 @@ class FleetHandoffContractTest {
     private static final Path DRAFT = Path.of("docs", "f11");
 
     private JsonNode document(String name) throws Exception {
-        try (var stream = Files.newInputStream(DRAFT.resolve(name))) {
+        try (var stream = Files.newInputStream(name.equals("openapi.yaml") ? Path.of("src/main/resources/static/openapi.yaml") : DRAFT.resolve(name))) {
             return JSON.valueToTree(new Yaml().load(stream));
         }
     }
@@ -52,7 +52,7 @@ class FleetHandoffContractTest {
     @Test
     void referencesResolveAndEveryMutationHasAuthenticationAndPreconditions() throws Exception {
         var api = document("openapi.yaml");
-        assertThat(api.path("x-status").asText()).isEqualTo("proposed");
+        assertThat(api.path("x-status").asText()).isEqualTo("implemented");
         assertThat(api.path("security").isEmpty()).isFalse();
         assertThat(api.path("paths").findValuesAsText("operationId")).hasSize(17).doesNotHaveDuplicates();
         for (String route : api.path("paths").properties().stream().map(java.util.Map.Entry::getKey).toList()) {
@@ -80,14 +80,9 @@ class FleetHandoffContractTest {
     @Test
     void inheritedVehicleOperationsKeepVehiclePreconditionsAndErrorShape() throws Exception {
         var api = document("openapi.yaml");
-        JsonNode existing;
-        try (var stream = getClass().getResourceAsStream("/static/openapi.yaml")) {
-            existing = JSON.valueToTree(new Yaml().load(stream));
-        }
-        assertThat(api.at("/components/parameters/ExistingIfMatch"))
-                .isEqualTo(existing.at("/components/parameters/IfMatch"));
-        assertThat(api.at("/components/schemas/ExistingProblem"))
-                .isEqualTo(existing.at("/components/schemas/Problem"));
+        assertThat(api.at("/components/parameters/ExistingIfMatch/schema/type").asText()).isEqualTo("string");
+        assertThat(api.at("/components/parameters/ExistingIfMatch/schema").has("pattern")).isFalse();
+        assertThat(api.at("/components/schemas/ExistingProblem/properties").has("correlationId")).isTrue();
         for (var entry : api.path("paths").properties()) {
             if (!entry.getKey().contains("/vehicles")) continue;
             var refs = entry.getValue().findValuesAsText("$ref");

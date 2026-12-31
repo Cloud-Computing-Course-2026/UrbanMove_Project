@@ -23,7 +23,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static com.urbanmove.fleet.FleetTestRequests.get;
+import static com.urbanmove.fleet.FleetTestRequests.put;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -130,7 +131,7 @@ class FleetRabbitTest {
 
     private JsonNode snapshot(UUID vehicle) {
         try {
-            return json.readTree(mvc.perform(get("/api/v1/fleet/vehicles/" + vehicle))
+            return json.readTree(mvc.perform(get("/api/v3/fleet/vehicles/" + vehicle))
                     .andReturn().getResponse().getContentAsByteArray());
         } catch (Exception failure) {
             throw new IllegalStateException(failure);
@@ -211,8 +212,7 @@ class FleetRabbitTest {
     void requestCorrelationSurvivesPersistenceBrokerAndPilotConsumption() throws Exception {
         bind();
         UUID vehicle = UUID.randomUUID();
-        var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .put("/api/v1/fleet/vehicles/" + vehicle).contentType("application/json")
+        var result = mvc.perform(put("/api/v3/fleet/vehicles/" + vehicle).contentType("application/json")
                 .content("{\"vehicleType\":\"BICYCLE\"}")).andReturn().getResponse();
         assertThat(result.getStatus()).isEqualTo(201);
         var trace = UUID.fromString(result.getHeader("X-Correlation-Id"));

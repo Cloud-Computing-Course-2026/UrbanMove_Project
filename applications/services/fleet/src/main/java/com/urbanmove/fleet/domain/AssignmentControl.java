@@ -97,6 +97,8 @@ public final class AssignmentControl {
                 last, last == null ? null : new Expected(current.operationId(), 1));
     }
 
+    public Receipt latestReceipt() { return terminal == null ? preparation : terminal; }
+
     public Assignment assignment() { return assignment; }
     public long controlVersion() { return version; }
     public Expected expected() { return new Expected(assignment.operationId(), version); }
@@ -109,7 +111,7 @@ public final class AssignmentControl {
     public Receipt handoff(UUID handoffId, String actor) {
         requireParticipant(actor);
         requireHandoff(handoffId);
-        return terminal == null ? preparation : terminal;
+        return latestReceipt();
     }
 
     public Decision prepare(String actor, Expected expected, Binding binding, Vehicle vehicle,

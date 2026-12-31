@@ -50,7 +50,7 @@ class TokenClaimsTest {
     @ParameterizedTest
     @EnumSource(Role.class)
     void noPersonCanAssignOrReleaseVehicles(Role role) throws Exception {
-        assertThat(scopeOf(role).split(" ")).doesNotContain("fleet.assign", "fleet.release");
+        assertThat(scopeOf(role).split(" ")).doesNotContain("fleet.assign", "fleet.release", "fleet.handoff", "fleet.start");
     }
 
     @Test

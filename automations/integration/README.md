@@ -25,7 +25,7 @@ Usar una referencia actualizada. El comando lee los tres [contratos de Flota](..
 | AsyncAPI 2.6 de Flota | Comprueba el canal `{eventType}`, su operación, correlación, tipos y enlace al esquema. Es una comprobación específica del canal publicado. |
 | JSON Schema draft-07 | Valida el esquema y los ejemplos de CloudEvents con ambas versiones en ambos sentidos. El esquema v1 está cerrado. Un campo nuevo, incluso opcional, puede romper al consumidor anterior. |
 
-La salida indica el SHA y, ante una ruptura estructural, la ruta afectada. Las reglas conservadoras pueden rechazar otras modificaciones que requieran revisión. Si se necesita una ruptura, conservar v1 durante la transición y acordar el nuevo contrato, consumidores y retirada. Cambiar únicamente la versión mayor falla. La revisión debe comprobar además el incremento de versión adecuado y los cambios semánticos, por ejemplo el resultado de un reintento. Los controles estructurales se complementan con las pruebas Java de productores, consumidores y persistencia.
+During the F11 cutover the HTTP baseline for a target still serving the old 1.4.0 static file is its reviewed `docs/f11/openapi.yaml` draft.2, promoted to 3.0.0 for comparison. Missing or unexpected drafts fail the check. Once the target publishes v3, comparisons use its runtime OpenAPI again. Vehicle event contracts stay on their independent v1 baseline throughout. Reviewers must check rollout, retirement and retry semantics in addition to structural changes.
 
 Los [ensayos](tests/test_fleet_contracts.py) modifican copias en memoria. Una eliminación deliberada de `Vehicle.status` debe producir un diagnóstico de incompatibilidad y añadir `Vehicle.color` opcional debe aceptarse. El trabajo `verify` falla si se incumple cualquiera de esas expectativas. La obligatoriedad de este trabajo para fusionar depende de la protección de la rama.
 
@@ -41,7 +41,7 @@ Solo usa la biblioteca estándar. «Sin informe» indica que el módulo no tiene
 
 ## Entorno de caos
 
-Los dos escenarios usan la API v2 con tokens sintéticos de administrador y Reservas firmados con una clave aleatoria de la ejecución. El SQL de arranque del proyecto crea los roles de PostgreSQL con contraseñas temporales distintas. No se monta el volumen del entorno habitual. Solo el Compose de pruebas habilita métricas HTTP en un puerto dinámico de la interfaz local. Los identificadores de correlación HTTP y AMQP deben coincidir.
+Los dos escenarios usan la API v3 con tokens sintéticos de administrador y Reservas firmados con una clave aleatoria de la ejecución. El SQL de arranque del proyecto crea los roles de PostgreSQL con contraseñas temporales distintas. No se monta el volumen del entorno habitual. Solo el Compose de pruebas habilita métricas HTTP en un puerto dinámico de la interfaz local. Los identificadores de correlación HTTP y AMQP deben coincidir.
 
 ## CH-FLT-01
 

@@ -7,6 +7,8 @@ import java.util.stream.Collectors;
 public enum Scope {
     FLEET_READ("fleet.read"),
     FLEET_INVENTORY("fleet.inventory"),
+    FLEET_HANDOFF("fleet.handoff"),
+    FLEET_START("fleet.start"),
     FLEET_ASSIGN("fleet.assign"),
     FLEET_RELEASE("fleet.release"),
     FLEET_MAINTENANCE("fleet.maintenance"),

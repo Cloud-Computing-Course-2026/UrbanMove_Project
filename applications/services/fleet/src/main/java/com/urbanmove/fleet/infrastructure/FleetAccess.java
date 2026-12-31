@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -27,14 +28,10 @@ class FleetAccess implements HandlerInterceptor, WebMvcConfigurer {
 
     private final JwtParser parser;
 
-    FleetAccess(@Value("${fleet.api-version:v2}") String version,
+    FleetAccess(@Value("${fleet.api-version:v3}") String version,
                 @Value("${JWT_ISSUER:}") String issuer, @Value("${JWT_SECRET:}") String secret) {
-        if (version.equals("v1") && issuer.equals("urbanmove-local")) {
-            parser = null;
-            return;
-        }
-        if (!version.equals("v2") || issuer.isBlank() || secret.isBlank()) {
-            throw new IllegalStateException("Fleet v2 requires JWT_ISSUER and JWT_SECRET");
+        if (!version.equals("v3") || issuer.isBlank() || secret.isBlank()) {
+            throw new IllegalStateException("Fleet v3 requires JWT_ISSUER and JWT_SECRET");
         }
         parser = Jwts.parser().sig().clear().add(Jwts.SIG.HS256).and()
                 .verifyWith(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8)))
@@ -51,21 +48,19 @@ class FleetAccess implements HandlerInterceptor, WebMvcConfigurer {
         if (!(handler instanceof HandlerMethod method) || method.getBeanType() == FleetSpec.class
                 || !method.getBeanType().getPackageName().startsWith("com.urbanmove.fleet")) return true;
         Caller caller;
-        if (parser == null) {
-            var principal = request.getUserPrincipal();
-            caller = new Caller(principal == null ? "local" : "user:" + principal.getName(),
-                    Set.of("fleet.inventory"));
-        } else {
-            try {
-                caller = authenticate(request);
-            } catch (RuntimeException invalid) {
-                response.setHeader("WWW-Authenticate", "Bearer");
-                throw new Failure("UNAUTHORIZED", "Valid Fleet access token required");
-            }
-            var required = method.getMethodAnnotation(Requires.class);
-            if (required == null || Arrays.stream(required.value()).noneMatch(caller::allows)) {
-                throw new Failure("FORBIDDEN", "Insufficient permission");
-            }
+        try {
+            caller = authenticate(request);
+        } catch (RuntimeException invalid) {
+            response.setHeader("WWW-Authenticate", "Bearer");
+            throw new Failure("UNAUTHORIZED", "Valid Fleet access token required");
+        }
+        var required = method.getMethodAnnotation(Requires.class);
+        if (required == null || Arrays.stream(required.value()).noneMatch(caller::allows)) {
+            throw new Failure("FORBIDDEN", "Insufficient permission");
+        }
+        // Every Fleet path variable is a UUID. Spring accepts abbreviated forms.
+        if (request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) instanceof java.util.Map<?, ?> ids) {
+            for (Object value : ids.values()) AssignmentHttp.uuid(value.toString());
         }
         request.setAttribute("fleetCaller", caller);
         return true;
@@ -84,9 +79,9 @@ class FleetAccess implements HandlerInterceptor, WebMvcConfigurer {
         if ("user".equals(type) && UUID.fromString(id).toString().equals(id)) {
             allowed = Set.of("fleet.read", "fleet.inventory", "fleet.maintenance", "fleet.audit", "fleet.purchase");
         } else if ("service".equals(type) && "reservations".equals(id)) {
-            allowed = Set.of("fleet.assign", "fleet.release");
+            allowed = Set.of("fleet.assign", "fleet.release", "fleet.handoff");
         } else if ("service".equals(type) && "rentals".equals(id)) {
-            allowed = Set.of("fleet.release");
+            allowed = Set.of("fleet.release", "fleet.start");
         } else {
             throw new IllegalArgumentException();
         }

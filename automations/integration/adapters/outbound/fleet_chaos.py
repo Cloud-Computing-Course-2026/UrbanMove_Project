@@ -10,7 +10,7 @@ from pathlib import Path
 from secrets import token_hex
 import ssl
 import subprocess
-from uuid import UUID
+from uuid import UUID, uuid4
 from urllib.request import build_opener, HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request
 
 from ...domain.fleet_chaos import Delivery
@@ -25,6 +25,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 class ComposeFleet:
     def __init__(self, replicas=1):
+        self.release_headers = {}
         self.balancer = None
         self.stopped = None
         self.replicas = replicas
@@ -96,7 +97,7 @@ class ComposeFleet:
     def request(self, path, *, method="GET", body=None, headers=None, broker=False, with_status=False):
         url = (self.broker if broker else self.fleet) + path
         req = Request(url, method=method, headers=headers or {})
-        if path.startswith("/api/v2/"):
+        if path.startswith("/api/v3/"):
             req.add_header("Authorization", "Bearer " + self.token("/assignments/" in path))
         if broker:
             auth = ("pilot:" + self.env["CHAOS_MQ_PASSWORD"]).encode()
@@ -135,13 +136,13 @@ class ComposeFleet:
             return False
 
     def register(self, vehicle):
-        self.request("/api/v2/fleet/vehicles/" + vehicle, method="PUT",
+        self.request("/api/v3/fleet/vehicles/" + vehicle, method="PUT",
                      body={"vehicleType": "BICYCLE"})
-        _, headers = self.request("/api/v2/fleet/vehicles/" + vehicle)
+        _, headers = self.request("/api/v3/fleet/vehicles/" + vehicle)
         return headers["ETag"]
 
     def edit(self, vehicle, etag, key, model):
-        _, headers = self.request("/api/v2/fleet/vehicles/" + vehicle, method="PATCH", body={"model": model},
+        _, headers = self.request("/api/v3/fleet/vehicles/" + vehicle, method="PATCH", body={"model": model},
                      headers={"If-Match": etag, "Idempotency-Key": key})
 
         self.edit_trace = headers["X-Correlation-Id"]
@@ -151,10 +152,10 @@ class ComposeFleet:
         return value["measurements"][0]["value"] == 1
 
     def read(self, vehicle):
-        return self.request("/api/v2/fleet/vehicles/" + vehicle)[0]
+        return self.request("/api/v3/fleet/vehicles/" + vehicle)[0]
 
     def history(self, vehicle):
-        return self.request(f"/api/v2/fleet/vehicles/{vehicle}/history")[0]["items"]
+        return self.request(f"/api/v3/fleet/vehicles/{vehicle}/history")[0]["items"]
 
     def outbox(self, vehicle):
         sql = """SELECT event_id, version, attempts, sent_at IS NOT NULL, lease IS NOT NULL
@@ -189,13 +190,23 @@ psql -h 127.0.0.1 -U reservations -d "$1" -Atc 'SELECT 1' 2>&1 || true"""
                 raise RuntimeError("No se pudo demostrar el aislamiento de Flota")
 
     def probe(self, vehicle):
-        _, headers = self.request("/api/v2/fleet/vehicles/" + vehicle)
+        _, headers = self.request("/api/v3/fleet/vehicles/" + vehicle)
         return UUID(headers["X-Correlation-Id"])
 
     def assignment(self, operation, vehicle=None, release=False):
-        path = "/api/v2/fleet/assignments/" + operation + ("/release" if release else "")
+        path = "/api/v3/fleet/assignments/" + operation
+        headers = None
+        if release:
+            # One release intent per assignment in this exercise. Even a late replay
+            # must use the original precondition, not a new GET of the terminal state.
+            if operation not in self.release_headers:
+                _, control = self.request(path)
+                self.release_headers[operation] = {
+                    "If-Match": control["ETag"], "Idempotency-Key": str(uuid4())}
+            headers = self.release_headers[operation]
+            path += "/release"
         try:
-            return self.request(path, with_status=True,
+            return self.request(path, with_status=True, headers=headers,
                                 method="PUT" if release or vehicle else "GET",
                                 body={"vehicleId": vehicle} if vehicle else None)
         except HTTPError as error:

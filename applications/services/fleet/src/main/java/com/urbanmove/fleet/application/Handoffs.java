@@ -9,10 +9,12 @@ import java.util.UUID;
 import java.util.function.Function;
 
 public final class Handoffs {
+    private final FleetOperations operations;
     private final FleetStore fleet;
     private final HandoffStore controls;
 
-    public Handoffs(FleetStore fleet, HandoffStore controls) {
+    public Handoffs(FleetStore fleet, HandoffStore controls, FleetOperations operations) {
+        this.operations = operations;
         this.fleet = fleet;
         this.controls = controls;
     }
@@ -31,6 +33,15 @@ public final class Handoffs {
 
     private static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    /** Keep the existing claim lock until we have the matching control snapshot. */
+    public Result<AssignmentControl> claim(UUID op, UUID vehicleId, String actor) {
+        if (!AssignmentControl.RESERVATIONS.equals(actor)) throw new Failure("FORBIDDEN", "Reservations required");
+        return fleet.atomic(() -> {
+            var result = operations.claim(op, vehicleId, actor);
+            return new Result<>(controls.load(op).read(actor), result.created());
+        });
     }
 
     public AssignmentControl read(UUID op, String actor) {

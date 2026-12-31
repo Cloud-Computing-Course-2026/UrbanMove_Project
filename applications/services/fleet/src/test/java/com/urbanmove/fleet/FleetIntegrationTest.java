@@ -21,7 +21,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.assertj.core.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static com.urbanmove.fleet.FleetTestRequests.*;
+import static com.urbanmove.fleet.domain.AssignmentControl.RESERVATIONS;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 
@@ -34,11 +35,11 @@ class FleetIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
-    private static final String CATALOG = "/api/v1/fleet/vehicles";
+    private static final String CATALOG = "/api/v3/fleet/vehicles";
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
-        registry.add("fleet.api-version", () -> "v1");
+        registry.add("JWT_SECRET", () -> SECRET);
         registry.add("JWT_ISSUER", () -> "urbanmove-local");
         registry.add("fleet.events.enabled", () -> "false");
         registry.add("spring.datasource.url", () -> System.getenv("FLEET_TEST_DB_URL"));
@@ -175,19 +176,21 @@ class FleetIntegrationTest {
     @Test
     void httpLifecycleAndRetries() throws Exception {
         UUID vehicle = UUID.randomUUID(), op = UUID.randomUUID();
-        String path = "/api/v1/fleet/vehicles/" + vehicle;
+        String path = "/api/v3/fleet/vehicles/" + vehicle;
         mvc.perform(put(path).contentType(APPLICATION_JSON).content("{\"vehicleType\":\"BICYCLE\"}"))
                 .andExpect(status().isCreated()).andExpect(header().string("Location", path));
         mvc.perform(put(path).contentType(APPLICATION_JSON).content("{\"vehicleType\":\"BICYCLE\"}"))
                 .andExpect(status().isOk());
-        String assignment = "/api/v1/fleet/assignments/" + op;
+        String assignment = "/api/v3/fleet/assignments/" + op;
         String body = "{\"vehicleId\":\"" + vehicle + "\"}";
-        mvc.perform(put(assignment).contentType(APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("ACTIVE"));
+        String initial = mvc.perform(put(assignment).contentType(APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(header().exists("ETag")).andReturn().getResponse().getHeader("ETag");
+        UUID key = UUID.randomUUID();
         mvc.perform(put(assignment).contentType(APPLICATION_JSON).content(body)).andExpect(status().isOk());
         mvc.perform(get(path)).andExpect(jsonPath("$.status").value("ASSIGNED")).andExpect(jsonPath("$.version").value(1));
-        mvc.perform(put(assignment + "/release")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RELEASED"));
-        mvc.perform(put(assignment + "/release")).andExpect(status().isOk());
+        mvc.perform(release(op, initial, key)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RELEASED"));
+        mvc.perform(release(op, initial, key)).andExpect(status().isOk());
         mvc.perform(put(assignment).contentType(APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RELEASED"));
         mvc.perform(get(assignment)).andExpect(jsonPath("$.releasedAt").isNotEmpty());
@@ -275,30 +278,31 @@ class FleetIntegrationTest {
 
     @Test
     void invalidRequestsAndMissingResources() throws Exception {
-        String vehicles = "/api/v1/fleet/vehicles/";
+        String vehicles = "/api/v3/fleet/vehicles/";
         mvc.perform(get(vehicles + UUID.randomUUID())).andExpect(status().isNotFound());
         mvc.perform(get(vehicles + "invalid")).andExpect(status().isBadRequest());
         mvc.perform(put(vehicles + UUID.randomUUID()).contentType(APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
         mvc.perform(put(vehicles + UUID.randomUUID()).contentType(APPLICATION_JSON).content("{\"vehicleType\":\"CAR\"}"))
                 .andExpect(status().isBadRequest());
-        String op = "/api/v1/fleet/assignments/" + UUID.randomUUID();
+        UUID missing = UUID.randomUUID();
+        String op = "/api/v3/fleet/assignments/" + missing;
         mvc.perform(put(op).contentType(APPLICATION_JSON).content("{}" )).andExpect(status().isBadRequest());
         mvc.perform(put(op).contentType(APPLICATION_JSON).content("{\"vehicleId\":\"" + UUID.randomUUID() + "\"}"))
                 .andExpect(status().isNotFound());
-        mvc.perform(put(op + "/release")).andExpect(status().isNotFound());
+        mvc.perform(release(missing, "\"assignment-" + missing + "-0\"", UUID.randomUUID())).andExpect(status().isNotFound());
         mvc.perform(get(op)).andExpect(status().isNotFound());
     }
 
     @Test
     void conflictsAreReportedWithoutChangingData() throws Exception {
         UUID vehicle = vehicle(), other = vehicle(), op = UUID.randomUUID();
-        fleet.claim(op, vehicle);
-        mvc.perform(put("/api/v1/fleet/vehicles/" + vehicle).contentType(APPLICATION_JSON).content("{\"vehicleType\":\"SCOOTER\"}"))
+        fleet.claim(op, vehicle, RESERVATIONS);
+        mvc.perform(put("/api/v3/fleet/vehicles/" + vehicle).contentType(APPLICATION_JSON).content("{\"vehicleType\":\"SCOOTER\"}"))
                 .andExpect(status().isConflict());
-        mvc.perform(put("/api/v1/fleet/assignments/" + op).contentType(APPLICATION_JSON).content("{\"vehicleId\":\"" + other + "\"}"))
+        mvc.perform(put("/api/v3/fleet/assignments/" + op).contentType(APPLICATION_JSON).content("{\"vehicleId\":\"" + other + "\"}"))
                 .andExpect(status().isConflict());
-        mvc.perform(put("/api/v1/fleet/assignments/" + UUID.randomUUID()).contentType(APPLICATION_JSON).content("{\"vehicleId\":\"" + vehicle + "\"}"))
+        mvc.perform(put("/api/v3/fleet/assignments/" + UUID.randomUUID()).contentType(APPLICATION_JSON).content("{\"vehicleId\":\"" + vehicle + "\"}"))
                 .andExpect(status().isConflict());
         assertThat(fleet.vehicle(other).status()).isEqualTo("AVAILABLE");
     }
@@ -336,7 +340,7 @@ class FleetIntegrationTest {
                         "{\"model\":\"City\",\"purchaseDate\":\"2020-03-01\",\"manufacturer\":\"ACME\"}", false))
                 .andExpect(status().isOk()).andExpect(header().string("ETag", next))
                 .andExpect(content().string(first.getContentAsString()));
-        Vehicle replay = new FleetService(store).changeInventory(new InventoryCommand("local", key, id, id, 0,
+        Vehicle replay = new FleetService(store).changeInventory(new InventoryCommand("user:" + ADMIN, key, id, id, 0,
                 new Edit("City", "ACME", java.time.LocalDate.of(2020, 3, 1))));
         assertThat(replay.version()).isOne();
         assertThat(fleet.vehicle(id).model()).isEqualTo("Road");
@@ -352,7 +356,9 @@ class FleetIntegrationTest {
         mvc.perform(change(id, initial, key, "{\"model\":\"Other\"}", false)).andExpect(status().isConflict());
         mvc.perform(change(id, tag(id), key, MODEL, false)).andExpect(status().isConflict());
         mvc.perform(change(other, tag(other), key, MODEL, false)).andExpect(status().isConflict());
-        mvc.perform(change(other, tag(other), key, MODEL, false).principal(() -> "second")).andExpect(status().isOk());
+        mvc.perform(patchAs(CATALOG + "/" + other, UUID.randomUUID().toString()).contentType(APPLICATION_JSON)
+                .header("If-Match", tag(other)).header("Idempotency-Key", key.toString()).content(MODEL))
+                .andExpect(status().isOk());
         mvc.perform(change(id, initial, UUID.randomUUID(), MODEL, false))
                 .andExpect(status().isPreconditionFailed()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
         mvc.perform(change(id, tag(other), UUID.randomUUID(), MODEL, false)).andExpect(status().isPreconditionFailed());
@@ -460,7 +466,7 @@ class FleetIntegrationTest {
         var results = parallel(
                 () -> mvc.perform(change(id, etag, UUID.randomUUID(), REASON, true))
                         .andReturn().getResponse().getStatus(),
-                () -> mvc.perform(put("/api/v1/fleet/assignments/" + op).contentType(APPLICATION_JSON)
+                () -> mvc.perform(put("/api/v3/fleet/assignments/" + op).contentType(APPLICATION_JSON)
                         .content(json.writeValueAsString(java.util.Map.of("vehicleId", id))))
                         .andReturn().getResponse().getStatus());
         if (results.get(0) == 200) {
@@ -483,12 +489,12 @@ class FleetIntegrationTest {
     @Test
     void currentOrderOnlyAndClosedOrderCannotBeReused() throws Exception {
         UUID id = vehicle(), work = UUID.randomUUID(), next = UUID.randomUUID(), key = UUID.randomUUID();
-        mvc.perform(order(id, work, key, tag(id), false).principal(() -> "workshop"))
+        mvc.perform(order(id, work, key, tag(id), false))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WITHDRAWN"))
                 .andExpect(jsonPath("$.pendingWithdrawal").value(false))
                 .andExpect(jsonPath("$.reason").doesNotExist());
         assertThat(jdbc.queryForObject("SELECT request_body->>'reason' FROM inventory_changes WHERE actor = ?",
-                String.class, "user:workshop")).isEqualTo("Frame damage");
+                String.class, "user:" + WORKSHOP)).isEqualTo("Frame damage");
         assertThatThrownBy(() -> fleet.claim(UUID.randomUUID(), id)).isInstanceOf(Failure.class);
         String withdrawn = tag(id);
         mvc.perform(order(id, next, UUID.randomUUID(), withdrawn, false)).andExpect(status().isConflict());
@@ -571,17 +577,19 @@ class FleetIntegrationTest {
     @Test
     void pendingWithdrawalPreventsReassignmentRacingRelease() throws Exception {
         UUID id = vehicle(), op = UUID.randomUUID(), next = UUID.randomUUID(), key = UUID.randomUUID();
-        fleet.claim(op, id);
+        fleet.claim(op, id, RESERVATIONS);
+        String controlTag = mvc.perform(get("/api/v3/fleet/assignments/" + op)).andExpect(status().isOk())
+                .andExpect(header().exists("ETag")).andReturn().getResponse().getHeader("ETag");
         UUID work = UUID.randomUUID();
         String initial = tag(id);
         for (int attempt = 0; attempt < 2; attempt++) {
             mvc.perform(order(id, work, key, initial, false))
                     .andExpect(status().isAccepted()).andExpect(jsonPath("$.version").value(2));
         }
-        var claim = put("/api/v1/fleet/assignments/" + next).contentType(APPLICATION_JSON)
+        var claim = put("/api/v3/fleet/assignments/" + next).contentType(APPLICATION_JSON)
                 .content(json.writeValueAsString(java.util.Map.of("vehicleId", id)));
         var results = parallel(
-                () -> mvc.perform(put("/api/v1/fleet/assignments/" + op + "/release")).andReturn().getResponse().getStatus(),
+                () -> mvc.perform(release(op, controlTag, UUID.randomUUID())).andReturn().getResponse().getStatus(),
                 () -> mvc.perform(claim).andReturn().getResponse().getStatus());
         assertThat(results).containsExactly(200, 409);
         assertThat(fleet.vehicle(id).status()).isEqualTo("WITHDRAWN");
@@ -593,11 +601,13 @@ class FleetIntegrationTest {
     @Test
     void releaseRacingWithdrawalNeedsAtMostOneFreshPrecondition() throws Exception {
         UUID id = vehicle(), work = UUID.randomUUID(), op = UUID.randomUUID(), key = UUID.randomUUID();
-        fleet.claim(op, id);
+        fleet.claim(op, id, RESERVATIONS);
+        String controlTag = mvc.perform(get("/api/v3/fleet/assignments/" + op)).andExpect(status().isOk())
+                .andExpect(header().exists("ETag")).andReturn().getResponse().getHeader("ETag");
         String initial = tag(id);
         var results = parallel(
                 () -> mvc.perform(order(id, work, key, initial, false)).andReturn().getResponse().getStatus(),
-                () -> mvc.perform(put("/api/v1/fleet/assignments/" + op + "/release")).andReturn().getResponse().getStatus());
+                () -> mvc.perform(release(op, controlTag, UUID.randomUUID())).andReturn().getResponse().getStatus());
         assertThat(results.get(1)).isEqualTo(200);
         if (results.get(0) == 412) {
             mvc.perform(order(id, work, key, tag(id), false)).andExpect(status().isOk());
@@ -606,7 +616,7 @@ class FleetIntegrationTest {
         }
         assertThat(fleet.vehicle(id).status()).isEqualTo("WITHDRAWN");
         assertThat(fleet.vehicle(id).version()).isEqualTo(3);
-        assertThat(fleet.assignment(op).released()).isTrue();
+        assertThat(fleet.assignment(op, RESERVATIONS).released()).isTrue();
     }
 
     @Test
@@ -615,7 +625,7 @@ class FleetIntegrationTest {
             UUID id = vehicle(), work = UUID.randomUUID();
             String etag = tag(id);
             var competing = retire ? change(id, etag, UUID.randomUUID(), REASON, true)
-                    : put("/api/v1/fleet/assignments/" + UUID.randomUUID()).contentType(APPLICATION_JSON)
+                    : put("/api/v3/fleet/assignments/" + UUID.randomUUID()).contentType(APPLICATION_JSON)
                         .content(json.writeValueAsString(java.util.Map.of("vehicleId", id)));
             var results = parallel(
                     () -> mvc.perform(order(id, work, UUID.randomUUID(), etag, false)).andReturn().getResponse().getStatus(),

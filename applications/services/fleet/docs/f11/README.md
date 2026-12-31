@@ -1,11 +1,8 @@
 # F11: reservation-to-ride assignment handoff
 
-**Status: contract merged; implementation started, not deployed.** The
-[implementation progress](implementation.md) records domain and persistence work
-and the remaining API and integration work. This package prepares
-US-05 (#7), with US-07 (#1) and US-08 (#2). It does not close any of those stories.
-The current Fleet API remains v2.1.0; Reservations still returns 501 and Rentals
-still uses its demo gateway. New routes below are not advertised by FleetSpec.
+**Fleet v3 implemented locally.** [Progress and verification](implementation.md)
+cover the Fleet boundary. Real Reservations, Rentals and device coordination
+remain pending. This does not close US-05, US-07 or US-08.
 
 Sources: [ADR-13](../../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md),
 [ADR-14](../../../../../docs/adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md),
@@ -17,9 +14,9 @@ the [current Fleet contract](../../README.md),
 
 ## Contract artifacts and version choice
 
-- [OpenAPI](openapi.yaml): proposed **3.0.0-draft.2**, covering the entire Fleet API, including existing
+- [OpenAPI](../../src/main/resources/static/openapi.yaml) **3.0.0**, covering the entire Fleet API, including existing
   inventory, catalog, maintenance actions, history, purchases and assignment operations.
-- [AsyncAPI](asyncapi.yaml) and [JSON Schema](handoff.v1.schema.json): proposed new
+- [AsyncAPI](asyncapi.yaml) and [JSON Schema](handoff.v1.schema.json): new
   `urbanmove.fleet.AssignmentHandoffChanged.v1` fact, separate from vehicle v1 events.
 - [Examples](examples.json): successful exchanges, a replay and invalid bodies.
 - [Acceptance scenarios](acceptance.md): implementation and integration obligations.
@@ -31,8 +28,7 @@ remains `ACTIVE`, and its vehicle remains `ASSIGNED` throughout.
 
 Preparation changes release semantics and requires concurrency preconditions.
 Under ADR-13 this proposal uses a new major **Fleet API v3** instead of silently
-changing v2. The user-selected scope is the entire API with one active version. The contract
-is pending implementation and team review; it does not introduce a new ADR. They apply existing ADR-14 invariants without
+changing v2. The user-selected scope is the entire API with one active version. The implementation applies ADR-14 without
 choosing a saga framework, cloud provider or wallet policy. Direct starts and F10
 relocations are outside this increment.
 
@@ -140,7 +136,7 @@ use the current version. An old released operation never affects a new assignmen
 ## Authentication, retries and errors
 
 Keep the existing token issuer, audience `fleet`, subject_type and service IDs.
-Proposed scopes are `fleet.handoff` for Reservations and `fleet.start` for Rentals;
+Service scopes are `fleet.handoff` for Reservations and `fleet.start` for Rentals;
 neither is granted to people. `fleet.release` remains required for release.
 GET handoff permits either named participant with its respective new scope,
 including after transfer/abort/release. GET assignment control requires its current
@@ -200,8 +196,7 @@ operation uses `/api/v3/fleet`; v1/v2 routes and aliases are disabled. Keep exac
 one active major version per environment, including inventory/read operations.
 
 1. Identity: add the proposed scopes to the exact service allowlists and issue
-   fresh tokens. Existing claims/roles remain unchanged. Current tokens do not
-   already grant these permissions.
+   fresh tokens. Existing claims/roles remain unchanged. Previously issued tokens lack these permissions.
 2. Fleet: migrate control versions and receipts; reconcile legacy holderless active
    assignments. Pause incoming Fleet traffic, stop/drain all old replicas and queued
    assignment commands, migrate data, update all consumers and then start v3 replicas.
