@@ -1,14 +1,16 @@
 openapi: 3.1.0
 info:
   title: UrbanMove Reservations
-  version: 1.0.0
+  version: 1.1.0
   description: |
-    Crear, confirmar, cancelar y caducar reservas (ADR-14). Contrato definido antes de implementar (ADR-13):
-    hasta que se complete la #1, el servicio responde 501.
+    Crear, confirmar, cancelar y caducar reservas (ADR-14). La operación interna
+    expire-timed-out todavía responde 501.
 
     Flota decide si un vehículo está disponible. Una reserva solo cuenta con él cuando `vehicleAssigned` es true.
     `id` es el UUID público de la reserva. El usuario sale siempre del token, nunca del cuerpo.
     Los errores son application/problem+json, con un `code` estable.
+    Todas las respuestas llevan X-Correlation-ID. Si la petición trae uno con formato UUID, se conserva.
+    La 1.1.0 añade la consulta de la reserva activa. Es compatible con la 1.0.0.
 servers:
 - url: http://localhost:8106
 security:
@@ -116,6 +118,33 @@ paths:
                 detail: El vehículo no está disponible
                 instance: /api/v1/reservations
                 code: VEHICLE_UNAVAILABLE
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/reservations/active:
+    get:
+      operationId: getActiveReservation
+      summary: Consultar la reserva activa propia
+      description: |
+        Devuelve la reserva PENDING, CONFIRMED o STARTING del usuario. Una ya vencida no cuenta como activa.
+        Que no haya ninguna es una situación normal: 404 con el código NO_ACTIVE_RESERVATION.
+      responses:
+        '200':
+          $ref: '#/components/responses/Reservation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: El usuario no tiene ninguna reserva activa (NO_ACTIVE_RESERVATION)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: No tienes ninguna reserva activa
+                instance: /api/v1/reservations/active
+                code: NO_ACTIVE_RESERVATION
         '503':
           $ref: '#/components/responses/Unavailable'
   /api/v1/reservations/{id}:

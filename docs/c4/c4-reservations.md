@@ -1,6 +1,6 @@
 # Contenedores del dominio de Reservas
 
-La vista aplica ADR-14, ADR-17 y ADR-19. ADR-03 y ADR-08 siguen propuestos en el [registro](../adr/README.md). El controlador responde 501. Persistencia operativa, coordinación y publicación siguen pendientes.
+La vista aplica ADR-14, ADR-17 y ADR-19. ADR-03 y ADR-08 siguen propuestos en el [registro](../adr/README.md). La API, la persistencia y la coordinación con Flota están implementadas. Siguen pendientes la caducidad programada y la publicación de eventos.
 
 ~~~mermaid
 C4Container

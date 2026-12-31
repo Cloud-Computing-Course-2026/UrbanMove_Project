@@ -80,6 +80,16 @@ public record Reservation(UUID id, UUID userId, UUID vehicleId, UUID idempotency
         return changedTo(EXPIRED, assignedAt, confirmedAt, null, null);
     }
 
+    /** Cómo se ve en ese instante: si ya ha vencido, caducada, aunque todavía no se haya guardado así. */
+    public Reservation asOf(Instant now) {
+        return isOpen() && isDue(now) ? expire(now) : this;
+    }
+
+    /** Flota ha asignado el vehículo y la reserva sigue activa. */
+    public boolean holdsVehicle() {
+        return assignedAt != null && status.isActive();
+    }
+
     /** Vence al llegar a expiresAt: en ese instante exacto gana la caducidad. */
     private boolean isDue(Instant now) {
         return !now.isBefore(expiresAt);

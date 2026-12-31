@@ -4,11 +4,11 @@ Crea, confirma, cancela y caduca reservas según el [ADR-14](../../../docs/adr/A
 
 ## Estado actual
 
-Están los casos de uso, la llamada a Flota y el reconciliador. Falta conectarlos a la API, que responde 501, y publicar los eventos, que ya se guardan. El trabajo se sigue en la [#1](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/1).
+La API permite crear, consultar, confirmar y cancelar reservas con Identidad y Flota. Faltan la operación interna de caducidad, que responde 501, y publicar los eventos, que ya se guardan. El trabajo se sigue en la [#1](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/1).
 
 | Contrato | Fuente |
 | --- | --- |
-| API HTTP 1.0.0 | [openapi.yaml](src/main/resources/static/openapi.yaml) |
+| API HTTP 1.1.0 | [openapi.yaml](src/main/resources/static/openapi.yaml) |
 | Eventos 2.0.0 | [asyncapi.yaml](src/main/resources/static/asyncapi.yaml) y [JSON Schema](src/main/resources/static/reservation.v1.schema.json) |
 
 `ReservationsContractTest` valida las referencias, los ejemplos y una lista de [eventos inválidos](src/test/resources/contracts/invalid-events.json).
@@ -82,7 +82,7 @@ La reserva y el UUID de operación se guardan antes de llamar, y la respuesta, e
 - **A revisión** significa fase `NEEDS_REVIEW` y un error en el registro. No se libera a ciegas.
 - **Confirmación tardía:** si la reserva ya terminó, no se reabre. Se libera esa asignación.
 - **Reconciliador:** cada segundo retoma lo pendiente. Con `FOR UPDATE SKIP LOCKED`, cada réplica toma filas distintas. Si un proceso cae, otro sigue a los 30 s.
-- **Tras caducar**, el vehículo sigue asignado en Flota hasta que el reconciliador lo libera. Reservarlo en ese momento puede dar 409.
+- **Tras caducar**, el vehículo lo libera el reconciliador. Si alguien lo pide antes, crear caduca esa reserva e intenta liberarlo una vez antes de pedirlo. Si falla, responde 409.
 - **Eventos:** cancelar o caducar solo genera evento si antes hubo `VehicleReserved`.
 
 | Variable | Uso |
@@ -90,8 +90,17 @@ La reserva y el UUID de operación se guardan antes de llamar, y la respuesta, e
 | `FLEET_URL`, `IDENTITY_URL` | Direcciones de Flota y de Identidad |
 | `RESERVATIONS_CLIENT_ID`, `RESERVATIONS_CLIENT_SECRET` | Credenciales para pedir el token de servicio |
 | `URBANMOVE_RESERVATION_TTL_MINUTES` | Plazo de la reserva, 15 por defecto |
+| `JWT_SECRET`, `JWT_ISSUER` | Los mismos que Identidad, para verificar los tokens. Sin ellos el servicio no arranca |
+| `MANAGEMENT_PORT` | Puerto interno de Actuator, 8182 por defecto |
 
 Sin las URL o el secreto el servicio arranca con un aviso, pero ninguna reserva obtiene vehículo.
+
+### Observabilidad
+
+- **Correlación:** `X-Correlation-ID` se conserva si es un UUID; si no, se genera. Va en la respuesta, en los registros y en los eventos.
+- **Salud:** `/actuator/health/readiness` en el puerto 8182, que Compose no publica. Depende de la base, no de Flota ni de Identidad.
+- **Métricas** en `/actuator/prometheus`: `reservations_fleet_calls_total` por operación y resultado, `reservations_assignments` por fase y `reservations_outbox_pending`. Una asignación en `needs_review` necesita atención.
+- Los registros no incluyen tokens, secretos ni el usuario.
 
 ### Si una migración se detiene
 
@@ -117,7 +126,23 @@ cd applications
 
 Las de base de datos necesitan un PostgreSQL desechable, porque borran sus tablas. Sin `RESERVATIONS_TEST_DB_URL`, `RESERVATIONS_TEST_DB_USER` y `RESERVATIONS_TEST_DB_PASSWORD` se omiten. El [CI](../../../.github/workflows/reservations.yml) las ejecuta siempre.
 
-Flota e Identidad se simulan con un servidor HTTP. Cada petición y cada respuesta se comparan con su OpenAPI, así que un cambio de contrato hace fallar estas pruebas. El reloj lo mueve cada prueba.
+En `verify`, Flota e Identidad se simulan con un servidor HTTP. Cada petición y cada respuesta se comparan con su OpenAPI, así que un cambio de contrato hace fallar estas pruebas. El reloj lo mueve cada prueba.
+
+### Con Identidad y Flota reales
+
+`e2e/recorrido.py` registra usuarios y vehículos y comprueba el recorrido completo, dos usuarios a la vez y Flota parada. El CI lo ejecuta en cada cambio. En local, con el `.env` ya creado, `e2e/compose.temporal.yaml` usa otros volúmenes y no toca los de desarrollo. Desde la raíz, en Bash:
+
+~~~sh
+C="--env-file .env -f docker-compose.yml -f applications/services/reservations/e2e/compose.temporal.yaml --profile domains"
+docker compose $C up -d --build --wait postgres
+docker compose $C up -d --build --no-deps identity-service fleet-service reservations-service
+python applications/services/reservations/e2e/recorrido.py $C
+docker compose $C down -v
+~~~
+
+Los contenedores y los puertos son los mismos que en desarrollo: hay que parar antes ese entorno. `down -v` borra solo los volúmenes temporales, siempre que se use con las mismas opciones.
+
+Para probarlo a mano, [reservations.http](http/reservations.http) contiene las peticiones en orden.
 
 ## F11 integration
 

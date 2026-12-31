@@ -1,4 +1,4 @@
-package com.urbanmove.reservations.infrastructure.fleet;
+package com.urbanmove.reservations.support;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -28,28 +28,28 @@ import java.util.concurrent.Executors;
  * Servidor HTTP que hace de Flota v3 y de Identidad. Se comporta como dice el contrato de Flota salvo cuando la prueba
  * pide un fallo, y anota cada petición con su respuesta para compararlas con el OpenAPI.
  */
-final class SimulatedServices implements AutoCloseable {
-    static final String CLIENT_ID = "reservations";
-    static final String CLIENT_SECRET = "secreto-de-prueba";
+public final class SimulatedServices implements AutoCloseable {
+    public static final String CLIENT_ID = "reservations";
+    public static final String CLIENT_SECRET = "secreto-de-prueba";
     private static final String ASSIGNMENTS = "/api/v3/fleet/assignments/";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     /** @param status -1 si no se llegó a responder */
-    record Call(String method, String path, Map<String, String> headers, String body, int status, String etag,
+    public record Call(String method, String path, Map<String, String> headers, String body, int status, String etag,
                 String responseBody) {
-        boolean isToken() {
+        public boolean isToken() {
             return path.equals("/auth/token");
         }
 
-        boolean isClaim() {
+        public boolean isClaim() {
             return method.equals("PUT") && !isRelease();
         }
 
-        boolean isRelease() {
+        public boolean isRelease() {
             return path.endsWith("/release");
         }
 
-        UUID operationId() {
+        public UUID operationId() {
             return UUID.fromString(path.substring(ASSIGNMENTS.length()).replace("/release", ""));
         }
     }
@@ -81,7 +81,7 @@ final class SimulatedServices implements AutoCloseable {
     private volatile int permanentStatus;
     private volatile Answer tokenAnswer;
 
-    SimulatedServices() {
+    public SimulatedServices() {
         try {
             server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         } catch (IOException failure) {
@@ -92,12 +92,12 @@ final class SimulatedServices implements AutoCloseable {
         server.start();
     }
 
-    String url() {
+    public String url() {
         return "http://" + server.getAddress().getHostString() + ":" + server.getAddress().getPort();
     }
 
     /** Los tokens ya emitidos siguen valiendo, porque el servicio los conserva entre pruebas. */
-    void reset() {
+    public void reset() {
         synchronized (assignments) {
             assignments.clear();
         }
@@ -111,71 +111,71 @@ final class SimulatedServices implements AutoCloseable {
     // --- Lo que prepara la prueba ---
 
     /** Responde ese código sin hacer la operación. */
-    void nextAnswers(int status) {
+    public void nextAnswers(int status) {
         faults.add(new Fault(false, status, null, null, false));
     }
 
     /** Hace la operación y corta la conexión sin responder. */
-    void nextAnswerIsLost() {
+    public void nextAnswerIsLost() {
         faults.add(new Fault(true, 0, null, null, true));
     }
 
     /** Hace la operación normal, con algo que ocurre antes de atenderla. */
-    void beforeNext(Runnable action) {
+    public void beforeNext(Runnable action) {
         faults.add(new Fault(true, 0, action, null, false));
     }
 
     /** Hace la operación, y algo ocurre antes de que llegue la respuesta. */
-    void beforeNextAnswerArrives(Runnable action) {
+    public void beforeNextAnswerArrives(Runnable action) {
         faults.add(new Fault(true, 0, null, action, false));
     }
 
     /** Todas las peticiones a Flota reciben ese código, hasta que se ponga 0. */
-    void always(int status) {
+    public void always(int status) {
         permanentStatus = status;
     }
 
-    void vehicleDoesNotExist(UUID vehicleId) {
+    public void vehicleDoesNotExist(UUID vehicleId) {
         unknownVehicles.add(vehicleId);
     }
 
-    void vehicleTakenByAnotherOperation(UUID vehicleId) {
+    public void vehicleTakenByAnotherOperation(UUID vehicleId) {
         synchronized (assignments) {
             assignments.put(UUID.randomUUID(), new Assignment(vehicleId));
         }
     }
 
-    void rejectIssuedTokens() {
+    public void rejectIssuedTokens() {
         validTokens.clear();
     }
 
-    void identityAnswers(int status, String body) {
+    public void identityAnswers(int status, String body) {
         tokenAnswer = new Answer(status, null, body);
     }
 
     // --- Lo que comprueba la prueba ---
 
-    List<Call> calls() {
+    public List<Call> calls() {
         return List.copyOf(calls);
     }
 
-    List<Call> fleetCalls() {
+    public List<Call> fleetCalls() {
         return calls.stream().filter(call -> !call.isToken()).toList();
     }
 
-    List<Call> claims() {
+    public List<Call> claims() {
         return fleetCalls().stream().filter(Call::isClaim).toList();
     }
 
-    List<Call> releases() {
+    public List<Call> releases() {
         return fleetCalls().stream().filter(Call::isRelease).toList();
     }
 
-    long tokenRequests() {
+    public long tokenRequests() {
         return calls.stream().filter(Call::isToken).count();
     }
 
-    boolean isVehicleTaken(UUID vehicleId) {
+    public boolean isVehicleTaken(UUID vehicleId) {
         synchronized (assignments) {
             return isTaken(vehicleId);
         }

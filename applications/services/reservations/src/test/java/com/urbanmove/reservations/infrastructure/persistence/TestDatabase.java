@@ -1,5 +1,6 @@
 package com.urbanmove.reservations.infrastructure.persistence;
 
+import com.urbanmove.reservations.support.TestTokens;
 import org.springframework.test.context.DynamicPropertyRegistry;
 
 /** Base PostgreSQL desechable: las pruebas borran sus tablas. No hay H2 porque no admite los índices parciales. */
@@ -25,6 +26,9 @@ public final class TestDatabase {
         registry.add("spring.datasource.url", TestDatabase::url);
         registry.add("spring.datasource.username", TestDatabase::user);
         registry.add("spring.datasource.password", TestDatabase::password);
+        registry.add("urbanmove.jwt.secret", () -> TestTokens.SECRET);
+        registry.add("urbanmove.jwt.issuer", () -> TestTokens.ISSUER);
+        registry.add("management.server.port", () -> 0); // Varios contextos de prueba no chocan.
         // Cada prueba lo ejecuta cuando le conviene.
         registry.add("reservations.reconciler.enabled", () -> false);
     }

@@ -1,0 +1,29 @@
+# Entorno desechable para probar Reservas con Identidad y Flota reales. Se añade a docker-compose.yml:
+# cambia el nombre de todos los volúmenes para no tocar los de desarrollo, y limita la memoria.
+name: urbanmove-reservas-prueba
+services:
+  identity-service:
+    environment:
+      IDENTITY_EVENTS_ENABLED: 'false'
+      PROFILES_EVENTS_ENABLED: 'false'
+      JAVA_TOOL_OPTIONS: &java -Xmx192m -XX:+UseSerialGC
+  fleet-service:
+    environment:
+      FLEET_EVENTS_ENABLED: 'false'
+      FLEET_EVENTS_PILOT_QUEUE: 'false'
+      JAVA_TOOL_OPTIONS: *java
+  reservations-service:
+    environment:
+      JAVA_TOOL_OPTIONS: *java
+volumes:
+  postgres_data:
+    name: urbanmove_reservas_prueba_postgres
+  rabbitmq_data:
+    name: urbanmove_reservas_prueba_rabbitmq
+  localstack_data:
+    name: urbanmove_reservas_prueba_localstack
+  mongo_data:
+    name: urbanmove_reservas_prueba_mongo
+networks:
+  default:
+    name: urbanmove-reservas-prueba

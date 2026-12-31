@@ -57,7 +57,7 @@ class ReservationsContractTest {
 
     @Test
     void openApiReferencesExistAndOperationsAreUnique() {
-        assertThat(API.path("paths").findValuesAsText("operationId")).hasSize(5).doesNotHaveDuplicates();
+        assertThat(API.path("paths").findValuesAsText("operationId")).hasSize(6).doesNotHaveDuplicates();
         for (String reference : API.findValuesAsText("$ref")) {
             assertThat(reference).startsWith("#/");
             assertThat(API.at(reference.substring(1)).isMissingNode()).as(reference).isFalse();
@@ -67,7 +67,7 @@ class ReservationsContractTest {
     @Test
     void openApiExamplesMatchTheirSchemas() {
         List<JsonNode> withExample = API.findParents("example");
-        assertThat(withExample).hasSize(8);
+        assertThat(withExample).hasSize(9);
         for (JsonNode content : withExample) {
             ObjectNode schema = content.path("schema").deepCopy();
             schema.set("components", API.path("components")); // las referencias apuntan a #/components

@@ -81,7 +81,7 @@ services:
       context: ./applications
       dockerfile: services/reservations/Dockerfile
     container_name: urbanmove-reservations
-    restart: on-failure
+    restart: on-failure:5
     depends_on:
       postgres:
         condition: service_healthy
@@ -94,6 +94,14 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${RESERVATIONS_DB_NAME:-urbanmove_reservations}
       SPRING_DATASOURCE_USERNAME: reservations
       SPRING_DATASOURCE_PASSWORD: ${RESERVATIONS_DB_PASSWORD:-}
+      MANAGEMENT_PORT: 8182
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_ISSUER: ${JWT_ISSUER:-urbanmove-local}
+      IDENTITY_URL: http://identity-service:8100
+      # Flota está en el perfil domains. Sin ella el servicio arranca y las reservas quedan pendientes.
+      FLEET_URL: http://fleet-service:8103
+      RESERVATIONS_CLIENT_ID: ${RESERVATIONS_CLIENT_ID:-reservations}
+      RESERVATIONS_CLIENT_SECRET: ${RESERVATIONS_CLIENT_SECRET:-}
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-urbanmove}
@@ -102,6 +110,14 @@ services:
       URBANMOVE_RESERVATION_TTL_MINUTES: ${URBANMOVE_RESERVATION_TTL_MINUTES:-15}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -q -O- http://localhost:8182/actuator/health/readiness
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 10
   identity-service:
     build:
       context: ./applications/services/users

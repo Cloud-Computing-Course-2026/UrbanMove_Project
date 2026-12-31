@@ -6,9 +6,9 @@ on:
       - 'applications/mvnw'
       - 'applications/.mvn/wrapper/**'
       - 'applications/services/reservations/**'
-      # Las pruebas comparan las llamadas con estos contratos.
-      - 'applications/services/fleet/src/main/resources/static/openapi.yaml'
-      - 'applications/services/users/src/main/resources/static/openapi.yaml'
+      # Las pruebas comparan las llamadas con sus contratos y el recorrido usa los servicios reales.
+      - 'applications/services/fleet/src/main/**'
+      - 'applications/services/users/src/main/**'
       - 'applications/infrastructure/**'
       - 'docker-compose.yml'
       - '.env.example'
@@ -66,7 +66,7 @@ jobs:
           name: reservations-coverage
           path: applications/services/reservations/target/site/jacoco
 
-  # Imagen Docker y migraciones con el rol propio del servicio, que no es superusuario.
+  # Arranque sin Flota y recorrido con Identidad y Flota reales. El rol de la base no es superusuario.
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -74,17 +74,33 @@ jobs:
       - uses: actions/checkout@v5
       - name: Preparar .env con contraseñas aleatorias
         run: sed "s/cambia-esto.*/$(openssl rand -hex 32)/" .env.example > .env
-      - name: Arrancar Reservas
+      - name: Arrancar Reservas sin Identidad ni Flota
         run: |
-          docker compose up -d --build postgres rabbitmq reservations-service
-          curl -fsS -o /dev/null --retry 60 --retry-delay 2 --retry-all-errors http://localhost:8106/openapi.yaml
-      - name: Migraciones aplicadas y API todavía sin implementar
+          docker compose up -d --build --wait --wait-timeout 180 postgres rabbitmq reservations-service
+      - name: Migraciones, API y puerto interno
         run: |
           versions=$(docker compose exec -T postgres psql -U urbanmove -d urbanmove_reservations -Atc \
             "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success")
           test "$versions" = 1,2,3
-          url="http://localhost:8106/api/v1/reservations/$(uuidgen)"
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$url")" = 501
+          status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          test "$(status http://localhost:8106/api/v1/reservations/active)" = 401
+          test "$(status -X POST http://localhost:8106/api/v1/internal/reservations/expire-timed-out)" = 501
+          test "$(status http://localhost:8106/actuator/health)" = 404
+          docker compose exec -T reservations-service wget -q -O- http://localhost:8182/actuator/prometheus \
+            | grep -q '^reservations_assignments{'
+      - name: Recorrido con Identidad y Flota reales
+        run: |
+          docker compose --profile domains up -d --build identity-service fleet-service
+          for port in 8100 8103; do
+            curl -s -o /dev/null --retry 60 --retry-delay 2 --retry-all-errors "http://localhost:$port/"
+          done
+          python3 -u applications/services/reservations/e2e/recorrido.py --profile domains
+      - name: Los registros no contienen tokens, secretos ni correos
+        run: |
+          docker compose logs --no-log-prefix reservations-service > reservations.log
+          grep -q http_request reservations.log
+          secret=$(grep '^JWT_SECRET=' .env | cut -d= -f2)
+          if grep -cE "eyJ|$secret|@example" reservations.log; then exit 1; fi
       - name: Registros si algo falla
         if: failure()
-        run: docker compose logs --tail 100 postgres rabbitmq reservations-service
+        run: docker compose --profile domains logs --tail 100 postgres reservations-service identity-service fleet-service
