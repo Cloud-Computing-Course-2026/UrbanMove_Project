@@ -1,0 +1,61 @@
+# Recorrido manual de Reservas (cliente HTTP de IntelliJ), en orden y con el entorno "local".
+# Necesita Identidad, Flota y Reservas en marcha. userPassword, adminEmail y adminPassword van en
+# http-client.private.env.json, que NO se versiona. Los tokens se capturan de la respuesta del login.
+
+### 1. Login del administrador, el único que da de alta vehículos
+POST {{identityUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "{{adminEmail}}", "password": "{{adminPassword}}" }
+
+> {% client.global.set("adminToken", response.body.accessToken); %}
+
+### 2. Alta de una bicicleta en Flota -> 201 (200 si ya existía)
+PUT {{fleetUrl}}/api/v3/fleet/vehicles/274437c5-b252-4dcf-97d3-079ea0062439
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "vehicleType": "BICYCLE" }
+
+### 3. Registro de una usuaria -> 201 (409 si ya existe)
+POST {{identityUrl}}/auth/register
+Content-Type: application/json
+
+{ "email": "reserva@example.com", "password": "{{userPassword}}" }
+
+### 4. Login de la usuaria
+POST {{identityUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "reserva@example.com", "password": "{{userPassword}}" }
+
+> {% client.global.set("userToken", response.body.accessToken); %}
+
+### 5. Reservar -> 201 con vehicleAssigned true (202 si Flota está parada)
+POST {{reservationsUrl}}/api/v1/reservations
+Authorization: Bearer {{userToken}}
+Idempotency-Key: {{$random.uuid}}
+Content-Type: application/json
+
+{ "vehicleId": "274437c5-b252-4dcf-97d3-079ea0062439" }
+
+> {% client.global.set("reservationId", response.body.id); %}
+
+### 6. Mi reserva activa -> 200 (404 si no hay ninguna o ha vencido)
+GET {{reservationsUrl}}/api/v1/reservations/active
+Authorization: Bearer {{userToken}}
+
+### 7. Confirmar -> 200
+POST {{reservationsUrl}}/api/v1/reservations/{{reservationId}}/confirm
+Authorization: Bearer {{userToken}}
+
+### 8. Cancelar -> 200. El vehículo vuelve a AVAILABLE en Flota
+POST {{reservationsUrl}}/api/v1/reservations/{{reservationId}}/cancel
+Authorization: Bearer {{userToken}}
+
+### 9. Estado del vehículo en Flota
+GET {{fleetUrl}}/api/v3/fleet/vehicles/274437c5-b252-4dcf-97d3-079ea0062439
+Authorization: Bearer {{adminToken}}
+
+### 10. Sin token -> 401
+GET {{reservationsUrl}}/api/v1/reservations/active

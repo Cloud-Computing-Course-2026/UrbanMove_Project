@@ -13,6 +13,9 @@ public interface ReservationRepository {
     /** Solo si es de ese usuario: una reserva ajena se trata igual que una inexistente. */
     Optional<Reservation> findOwned(UUID id, UUID userId);
 
+    /** La que ocupa el cupo del usuario, aunque ya haya vencido. */
+    Optional<Reservation> findActive(UUID userId);
+
     /** Para los procesos internos, que no actúan en nombre de un usuario. */
     Optional<Reservation> findById(UUID id);
 

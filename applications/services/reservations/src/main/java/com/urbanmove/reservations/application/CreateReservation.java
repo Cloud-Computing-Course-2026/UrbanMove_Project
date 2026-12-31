@@ -5,6 +5,7 @@ import com.urbanmove.reservations.domain.VehicleAssignment;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -67,16 +68,20 @@ public final class CreateReservation {
             if (!existing.vehicleId().equals(vehicleId)) {
                 throw new IdempotencyKeyReusedException();
             }
-            return new Result(existing, true);
+            return new Result(existing.asOf(clock.instant()), true);
         });
     }
 
     /** Sin esto, una reserva vencida seguiría bloqueando al usuario o al vehículo hasta que pasara la Lambda. */
     private void expireDue(UUID userId, UUID vehicleId) {
-        changes.atomically(() -> {
+        List<Reservation> dueOfVehicle = changes.atomically(() -> {
             Instant now = clock.instant();
-            reservations.findDue(userId, vehicleId, now).forEach(due -> changes.expire(due, now));
-            return null;
+            List<Reservation> due = reservations.findDue(userId, vehicleId, now);
+            due.forEach(reservation -> changes.finish(reservation, reservation.expire(now), now,
+                    reservation.vehicleId().equals(vehicleId) ? RetryPolicy.endOfAttempt(now) : now));
+            return due.stream().filter(reservation -> reservation.vehicleId().equals(vehicleId)).toList();
         });
+        // Se va a pedir ese vehículo ahora. Si la liberación falla, Flota lo rechazará y seguirá el reconciliador.
+        dueOfVehicle.forEach(expired -> steps.tryNow(changes.assignmentOf(expired)));
     }
 }

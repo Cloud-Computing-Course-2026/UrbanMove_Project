@@ -1,4 +1,4 @@
-package com.urbanmove.reservations.infrastructure.fleet;
+package com.urbanmove.reservations.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -9,7 +9,7 @@ import com.fasterxml.jackson.databind.node.TextNode;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SchemaValidatorsConfig;
 import com.networknt.schema.SpecVersion.VersionFlag;
-import com.urbanmove.reservations.infrastructure.fleet.SimulatedServices.Call;
+import com.urbanmove.reservations.support.SimulatedServices.Call;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -20,15 +20,18 @@ import java.util.Map;
 import org.yaml.snakeyaml.Yaml;
 
 /** Compara una llamada con el OpenAPI de su dueño: si Flota cambia el contrato, estas pruebas fallan. */
-final class OpenApiContract {
+public final class OpenApiContract {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Path SERVICES = Path.of("..");
-    static final OpenApiContract FLEET = new OpenApiContract("fleet");
-    static final OpenApiContract USERS = new OpenApiContract("users");
+    public static final OpenApiContract FLEET = new OpenApiContract("fleet", VersionFlag.V7);
+    public static final OpenApiContract USERS = new OpenApiContract("users", VersionFlag.V7);
+    public static final OpenApiContract RESERVATIONS = new OpenApiContract("reservations", VersionFlag.V202012);
 
     private final JsonNode api;
+    private final VersionFlag schemaVersion;
 
-    private OpenApiContract(String service) {
+    private OpenApiContract(String service, VersionFlag schemaVersion) {
+        this.schemaVersion = schemaVersion;
         Path file = SERVICES.resolve(service).resolve("src/main/resources/static/openapi.yaml");
         try {
             api = JSON.valueToTree(new Yaml().load(Files.readString(file)));
@@ -37,13 +40,13 @@ final class OpenApiContract {
         }
     }
 
-    static void checkAll(List<Call> calls) {
+    public static void checkAll(List<Call> calls) {
         calls.forEach(call -> (call.isToken() ? USERS : FLEET).check(call));
     }
 
-    void check(Call call) {
+    public void check(Call call) {
         String name = call.method() + " " + call.path() + " " + call.status();
-        JsonNode path = pathOf(call);
+        JsonNode path = pathOf(call.path());
         JsonNode operation = path.path(call.method().toLowerCase());
         assertThat(operation.isObject()).as(name + ": operación").isTrue();
 
@@ -86,13 +89,26 @@ final class OpenApiContract {
         }
     }
 
-    private JsonNode pathOf(Call call) {
+    /** Solo la respuesta: una petición mal hecha a propósito no puede cumplir el contrato. */
+    public void checkResponse(String method, String path, int status, String mediaType, String body) {
+        String name = method + " " + path + " " + status;
+        JsonNode response = pathOf(path).path(method.toLowerCase()).path("responses").path(String.valueOf(status));
+        assertThat(response.isObject()).as(name + ": respuesta documentada").isTrue();
+        JsonNode content = resolve(response).path("content").path(mediaType);
+        assertThat(content.isObject()).as(name + ": " + mediaType).isTrue();
+        assertValid(name, content.path("schema"), parse(body));
+    }
+
+    private JsonNode pathOf(String requested) {
+        if (api.path("paths").has(requested)) {
+            return api.path("paths").path(requested);
+        }
         for (Map.Entry<String, JsonNode> path : api.path("paths").properties()) {
-            if (call.path().matches(path.getKey().replaceAll("\\{[^}]+}", "[^/]+"))) {
+            if (requested.matches(path.getKey().replaceAll("\\{[^}]+}", "[^/]+"))) {
                 return path.getValue();
             }
         }
-        throw new AssertionError("Ruta fuera del contrato: " + call.path());
+        throw new AssertionError("Ruta fuera del contrato: " + requested);
     }
 
     private JsonNode resolve(JsonNode node) {
@@ -104,7 +120,7 @@ final class OpenApiContract {
         root.set("components", api.path("components"));
         root.putArray("allOf").add(schema);
         var config = SchemaValidatorsConfig.builder().formatAssertionsEnabled(true).build();
-        assertThat(JsonSchemaFactory.getInstance(VersionFlag.V7).getSchema(root, config).validate(value))
+        assertThat(JsonSchemaFactory.getInstance(schemaVersion).getSchema(root, config).validate(value))
                 .as(name + " " + value).isEmpty();
     }
 

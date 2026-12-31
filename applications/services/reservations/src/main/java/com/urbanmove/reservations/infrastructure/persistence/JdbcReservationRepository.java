@@ -63,6 +63,14 @@ class JdbcReservationRepository implements ReservationRepository {
     }
 
     @Override
+    public Optional<Reservation> findActive(UUID userId) {
+        return jdbc.sql("""
+                SELECT * FROM reservations
+                WHERE user_id = :userId AND status IN ('PENDING', 'CONFIRMED', 'STARTING')""")
+                .param("userId", userId).query(JdbcReservationRepository::toReservation).optional();
+    }
+
+    @Override
     public Optional<Reservation> findById(UUID id) {
         return jdbc.sql("SELECT * FROM reservations WHERE public_id = :id").param("id", id)
                 .query(JdbcReservationRepository::toReservation).optional();

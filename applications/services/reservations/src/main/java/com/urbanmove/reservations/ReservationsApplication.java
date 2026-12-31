@@ -3,6 +3,7 @@ package com.urbanmove.reservations;
 import com.urbanmove.reservations.application.CancelReservation;
 import com.urbanmove.reservations.application.ConfirmReservation;
 import com.urbanmove.reservations.application.CreateReservation;
+import com.urbanmove.reservations.application.FindReservation;
 import com.urbanmove.reservations.application.FleetAssignments;
 import com.urbanmove.reservations.application.ReconcileAssignments;
 import com.urbanmove.reservations.application.ReservationEvents;
@@ -30,6 +31,11 @@ public class ReservationsApplication {
                                             ReservationEvents events, UnitOfWork unitOfWork, FleetAssignments fleet,
                                             Clock clock, @Value("${reservations.time-to-live}") Duration timeToLive) {
         return new ReservationUseCases(reservations, assignments, events, unitOfWork, fleet, clock, timeToLive);
+    }
+
+    @Bean
+    FindReservation findReservation(ReservationUseCases useCases) {
+        return useCases.find();
     }
 
     @Bean

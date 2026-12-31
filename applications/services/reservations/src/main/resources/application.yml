@@ -1,5 +1,6 @@
 server:
   port: 8106
+  shutdown: graceful
 
 spring:
   application:
@@ -9,6 +10,8 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/urbanmove_reservations}
     username: ${SPRING_DATASOURCE_USERNAME:reservations}
     password: ${SPRING_DATASOURCE_PASSWORD:}
+    hikari:
+      connection-timeout: 3000
 
   # Los volúmenes antiguos ya tienen las tablas de la V1, pero no el historial de Flyway.
   flyway:
@@ -17,6 +20,33 @@ spring:
 
   transaction:
     default-timeout: 10s
+
+# Actuator en un puerto interno, como Usuarios e Historial: ni la salud ni las métricas se publican junto a la API.
+# La salud no depende de Flota ni de Identidad: sin ellas se puede consultar, cancelar y dejar reservas pendientes.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8182}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "
+
+# Secreto y emisor compartidos con Identidad para verificar los tokens (HS256). Sin ellos el servicio no arranca.
+urbanmove:
+  jwt:
+    secret: ${JWT_SECRET:}
+    issuer: ${JWT_ISSUER:}
 
 # Sin las URL o las credenciales el servicio arranca, pero no puede pedir vehículos a Flota.
 reservations:

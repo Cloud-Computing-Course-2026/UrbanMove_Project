@@ -30,8 +30,11 @@ import com.urbanmove.reservations.domain.ReservationStatus;
 import com.urbanmove.reservations.domain.TransitionRejectedException;
 import com.urbanmove.reservations.domain.TransitionRejectedException.Reason;
 import com.urbanmove.reservations.domain.VehicleAssignment;
-import com.urbanmove.reservations.infrastructure.fleet.SimulatedServices.Call;
 import com.urbanmove.reservations.infrastructure.persistence.TestDatabase;
+import com.urbanmove.reservations.support.MutableClock;
+import com.urbanmove.reservations.support.OpenApiContract;
+import com.urbanmove.reservations.support.SimulatedServices;
+import com.urbanmove.reservations.support.SimulatedServices.Call;
 import java.io.InputStream;
 import java.time.Duration;
 import java.time.Instant;
@@ -560,24 +563,42 @@ class ReservationFlowTest {
     // --- Reservas vencidas y eventos ---
 
     @Test
-    void creatingExpiresFirstTheDueReservationsOfThatUserAndThatVehicle() {
-        UUID otherUser = UUID.randomUUID();
+    void creatingExpiresAndReleasesTheDueReservationOfThatVehicleBeforeAskingForIt() {
         UUID otherVehicle = UUID.randomUUID();
         Reservation ofTheUser = reserve();
-        Reservation ofTheVehicle = create.create(otherUser, otherVehicle, UUID.randomUUID(), UUID.randomUUID())
+        Reservation ofTheVehicle = create.create(UUID.randomUUID(), otherVehicle, UUID.randomUUID(), UUID.randomUUID())
                 .reservation();
         clock.advance(TIME_TO_LIVE);
 
-        // Flota aún no lo ha liberado, así que lo rechaza, pero las reservas vencidas ya no bloquean.
-        Reservation tooSoon = create.create(user, otherVehicle, UUID.randomUUID(), UUID.randomUUID()).reservation();
+        Reservation created = create.create(user, otherVehicle, UUID.randomUUID(), UUID.randomUUID()).reservation();
 
-        assertThat(tooSoon.cancellationReason()).isEqualTo(CancellationReason.VEHICLE_UNAVAILABLE);
+        assertThat(created.assignedAt()).isNotNull();
         assertThat(List.of(find(ofTheUser), find(ofTheVehicle))).extracting(Reservation::status)
                 .containsOnly(ReservationStatus.EXPIRED);
-        assertThat(events()).containsExactlyInAnyOrder(RESERVED, RESERVED, EXPIRED, EXPIRED);
+        assertThat(phaseOf(ofTheVehicle)).isEqualTo(AssignmentPhase.CLOSED);
+        assertThat(events()).containsExactlyInAnyOrder(RESERVED, RESERVED, RESERVED, EXPIRED, EXPIRED);
+        // El otro vehículo que tenía el usuario no lo espera nadie: lo libera el reconciliador.
+        assertThat(phaseOf(ofTheUser)).isEqualTo(AssignmentPhase.RELEASE_PENDING);
         new ReconciliationJob(reconcile).run();
-        Reservation retried = create.create(user, otherVehicle, UUID.randomUUID(), UUID.randomUUID()).reservation();
-        assertThat(retried.assignedAt()).isNotNull();
+        assertReleased(ofTheUser);
+    }
+
+    @Test
+    void ifThatReleaseFailsTheNormalFlowContinues() {
+        Reservation due = reserve();
+        clock.advance(TIME_TO_LIVE);
+        SERVICES.nextAnswers(503);
+
+        Reservation rejected = create.create(UUID.randomUUID(), vehicle, UUID.randomUUID(), UUID.randomUUID())
+                .reservation();
+
+        assertThat(rejected.cancellationReason()).isEqualTo(CancellationReason.VEHICLE_UNAVAILABLE);
+        assertThat(phaseOf(due)).isEqualTo(AssignmentPhase.RELEASE_PENDING);
+        clock.advance(Duration.ofSeconds(1));
+        new ReconciliationJob(reconcile).run();
+        assertReleased(due);
+        assertThat(SERVICES.releases()).extracting(call -> call.headers().get("Idempotency-Key")).hasSize(2)
+                .containsOnly(assignmentOf(due).releaseKey().toString());
     }
 
     @Test

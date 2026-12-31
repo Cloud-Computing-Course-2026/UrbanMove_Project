@@ -18,7 +18,7 @@ Escenarios de aceptación derivados del [registro ADR](adr/README.md). Cada ejec
 | Contratos y CI | Detectar cambios incompatibles y promover la misma imagen validada | 07, 13 |
 | Descubrimiento | Reemplazar instancia sin modificar consumidores | 18 |
 
-Identidad, Viajes y Flota tienen pruebas y workflows propios. Consultar sus README para ejecutarlos. [Flota](../applications/services/fleet/README.md#pruebas-con-postgresql-real) comprueba exclusión concurrente, idempotencia y rollback con PostgreSQL real; requiere una base desechable indicada mediante FLEET_TEST_DB_URL. Sus pruebas locales acreditan el alcance que efectivamente ejercitan. Reservas requiere completar lógica para probar sus invariantes. La demo de Viajes simula movilidad local y debe completarse con pruebas de integración remota.
+Identidad, Viajes y Flota tienen pruebas y workflows propios. Consultar sus README para ejecutarlos. [Flota](../applications/services/fleet/README.md#pruebas-con-postgresql-real) comprueba exclusión concurrente, idempotencia y rollback con PostgreSQL real; requiere una base desechable indicada mediante FLEET_TEST_DB_URL. Sus pruebas locales acreditan el alcance que efectivamente ejercitan. [Reservas](../applications/services/reservations/README.md#pruebas) prueba sus invariantes con PostgreSQL y un recorrido con Identidad y Flota reales. La demo de Viajes simula movilidad local y debe completarse con pruebas de integración remota.
 
 ## Entornos de referencia para validar portabilidad
 
