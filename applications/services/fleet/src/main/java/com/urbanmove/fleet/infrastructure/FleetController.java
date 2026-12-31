@@ -11,15 +11,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/${fleet.api-version:v2}/fleet")
+@RequestMapping("/api/v3/fleet")
 public class FleetController {
     public record RegisterVehicle(@NotNull VehicleType vehicleType) { }
-    public record ClaimVehicle(@NotNull UUID vehicleId) { }
-    public record AssignmentResponse(UUID operationId, UUID vehicleId, String status, java.time.Instant releasedAt) {
-        static AssignmentResponse from(Assignment a) {
-            return new AssignmentResponse(a.operationId(), a.vehicleId(), a.status(), a.releasedAt());
-        }
-    }
     private final FleetOperations fleet;
     public FleetController(FleetOperations fleet) { this.fleet = fleet; }
 
@@ -47,27 +41,5 @@ public class FleetController {
             throw new Failure("FORBIDDEN", "Inventory permission required");
         }
         return InventoryHttp.response(result);
-    }
-
-    @PutMapping("/assignments/{operationId}")
-    @Requires("fleet.assign")
-    public ResponseEntity<AssignmentResponse> claim(@PathVariable("operationId") UUID operationId, @Valid @RequestBody ClaimVehicle input, jakarta.servlet.http.HttpServletRequest request, @RequestAttribute("fleetCaller") FleetAccess.Caller caller) {
-        var result = fleet.claim(operationId, input.vehicleId(), caller.actor());
-        var body = AssignmentResponse.from(result.value());
-        return result.created() ? ResponseEntity.created(URI.create(request.getRequestURI())).body(body)
-                : ResponseEntity.ok(body);
-    }
-
-    @GetMapping("/assignments/{operationId}")
-    @Requires({"fleet.assign", "fleet.release"})
-    public AssignmentResponse assignment(@PathVariable("operationId") UUID operationId,
-            @RequestAttribute("fleetCaller") FleetAccess.Caller caller) {
-        return AssignmentResponse.from(fleet.assignment(operationId, caller.actor()));
-    }
-
-    @PutMapping("/assignments/{operationId}/release")
-    @Requires("fleet.release")
-    public AssignmentResponse release(@PathVariable("operationId") UUID operationId, @RequestAttribute("fleetCaller") FleetAccess.Caller caller) {
-        return AssignmentResponse.from(fleet.release(operationId, caller.actor()));
     }
 }

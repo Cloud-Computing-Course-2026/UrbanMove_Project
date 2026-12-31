@@ -47,7 +47,7 @@ http {
         listen 8443 ssl;
         ssl_certificate /run/pilot/cert.pem;
         ssl_certificate_key /run/pilot/key.pem;
-        location /api/v2/fleet/ {
+        location /api/v3/fleet/ {
             access_log /run/pilot/routes evidence;
             proxy_next_upstream off;
             proxy_connect_timeout 2s;

@@ -6,12 +6,11 @@ Servicio Java 17/Spring Boot, puerto 8103, con PostgreSQL privado y Flyway. La A
 
 ## Acceso protegido de F07
 
-El servicio y Compose arrancan en `/api/v2/fleet`. La [especificación protegida](src/main/java/com/urbanmove/fleet/infrastructure/FleetSpec.java) se sirve en `/openapi-v2.json`. Comparte las operaciones y esquemas de [v1](src/main/resources/static/openapi.yaml), añade Bearer, errores 401/403 y `x-scopes` (al menos uno). La versión 2.1.0 incorpora además [alta y consulta de compras por lote](docs/acquisitions.md). Aplicar a las trece operaciones el [contrato de Identidad](../users/docs/contrato-token.md). Usar el mismo `JWT_ISSUER` y `JWT_SECRET` que Identidad, con al menos 32 bytes y una clave distinta por entorno. Nunca registrar credenciales.
+Fleet exposes only `/api/v3/fleet`. The [OpenAPI source](src/main/resources/static/openapi.yaml) is also served at `/openapi-v3.json`. Configure JWT_ISSUER and JWT_SECRET consistently with Identity. Remove any old FLEET_API_VERSION override. All 17 operations require a Bearer access token with audience fleet. Set $auth to a PowerShell header dictionary containing Authorization for the appropriate user role in the examples below.
 
-- Enviar `Authorization: Bearer <access_token>` también al repetir una petición. La falta de token válido, incluida una audiencia sin `fleet` o un emisor diferente, produce 401. Permisos insuficientes o titular ajeno producen 403.
 - Las personas necesitan `fleet.read` para el catálogo y la ficha, además de `fleet.inventory` para ver bajas. Inventario permite altas, edición y baja. `fleet.maintenance` permite retirar y reincorporar. `fleet.audit` permite consultar el historial sin motivos ni actores.
-- Reservas usa `fleet.assign` para crear asignaciones y `fleet.release` para liberarlas. Viajes solo recibe `fleet.release`. Cualquiera de esos permisos permite consultar una asignación propia. Flota valida el titular incluso en una repetición. V5 deja sin titular las asignaciones antiguas. Antes del cambio, conciliar las activas con sus propietarios y acreditar su titularidad. Mientras tanto se bloquean las operaciones sobre ellas. La transferencia efectiva y el inicio directo siguen en F11.
-- Migrar primero Identidad, renovar las credenciales anteriores y adaptar los clientes. Los ejemplos v1 de esta guía solo se ejecutan en una instancia aislada de pruebas con `FLEET_API_VERSION=v1` y `JWT_ISSUER=urbanmove-local`. Cada instancia sirve una única versión de la API. Nunca conectar la demo anónima a datos reales ni compartir su base con v2. Para v2 sustituir el prefijo y añadir el token correspondiente. MFA y federación quedan fuera de esta fase provisional del ADR-10.
+- Reservations uses fleet.assign, fleet.handoff and fleet.release. Rentals uses fleet.start and fleet.release. Refresh service credentials after updating Identity.
+- Drain old replicas before admitting traffic. See the [handoff protocol](docs/f11/README.md) for coordination with Reservations and Rentals.
 
 | Método y ruta | Comportamiento |
 | --- | --- |
@@ -24,10 +23,12 @@ El servicio y Compose arrancan en `/api/v2/fleet`. La [especificación protegida
 | `PUT /vehicles/{id}/withdrawals/{workOrderId}` | [Inmovilización](#inmovilización-y-reincorporación) inmediata (200) o diferida (202). |
 | `PUT /vehicles/{id}/withdrawals/{workOrderId}/return` | Confirma el cierre apto de la orden vigente y devuelve el vehículo a servicio (200). |
 | `PUT /assignments/{operationId}` | Cuerpo `{"vehicleId":"<uuid>"}`. 201 al asignar; 200 al repetir; 409 si está ocupado o el identificador pertenece a otro vehículo. |
-| `GET /assignments/{operationId}` | Consulta persistente del resultado: operationId, vehicleId, status ACTIVE/RELEASED y releasedAt. |
-| `PUT /assignments/{operationId}/release` | Libera esa asignación; 200 también al repetir. Una liberación antigua nunca libera una asignación posterior. |
+| GET /assignments/{operationId} | Current holder reads control and strong ETag. |
+| PUT or GET /assignments/{operationId}/handoffs/{handoffId} | Prepare with If-Match, or read the latest receipt as either participant. |
+| PUT .../completion or .../abort | Rentals submits OPENED or NOT_OPENED_FINAL with the bound opening ID and preparation ETag. |
+| PUT /assignments/{operationId}/release | Holder supplies If-Match and Idempotency-Key. PREPARED blocks release. |
 
-UUID o cuerpos inválidos producen 400; recursos ausentes, 404; conflictos de negocio, 409. Fallos transitorios de conexión o bloqueo producen 503 con Retry-After. Los errores usan Problem Details. El alta sirve para aprovisionar datos de desarrollo. Esta entrega no incorpora autorización ni gestión administrativa completa; Compose publica el puerto únicamente en localhost.
+UUID o cuerpos inválidos producen 400; recursos ausentes, 404; conflictos de negocio, 409. Fallos transitorios de conexión o bloqueo producen 503 con Retry-After. Los errores usan Problem Details. El alta sirve para aprovisionar datos de desarrollo. Compose publica el puerto únicamente en localhost.
 
 El consumidor genera `operationId` antes de enviar la asignación y lo conserva para reintentos y consultas. Tras una respuesta perdida, puede consultar o repetir la misma petición. Si ya fue liberada, recibe RELEASED y no vuelve a adquirir el recurso; una nueva asignación requiere otro identificador. Los errores 404/409 no crean asignaciones y pueden reevaluarse en otra petición.
 
@@ -38,9 +39,9 @@ Cada mutación se confirma en una transacción local. El adaptador JDBC bloquea 
 Leer el vehículo por UUID y guardar el `ETag` completo, incluidas las comillas. Cada escritura exige ese valor en `If-Match` y un UUID nuevo en `Idempotency-Key`. Ejemplo en PowerShell para una bicicleta disponible de una base de pruebas. Sustituir el UUID por uno del catálogo.
 
 ```powershell
-$uri = 'http://localhost:8103/api/v1/fleet/vehicles/00000000-0000-4000-8000-000000000001'
-$current = Invoke-WebRequest -Uri $uri
-$headers = @{ 'If-Match' = [string]$current.Headers.ETag; 'Idempotency-Key' = [guid]::NewGuid().ToString() }
+$uri = 'http://localhost:8103/api/v3/fleet/vehicles/00000000-0000-4000-8000-000000000001'
+$current = Invoke-WebRequest -Headers $auth -Uri $uri
+$headers = $auth + @{ 'If-Match' = [string]$current.Headers.ETag; 'Idempotency-Key' = [guid]::NewGuid().ToString() }
 $patch = '{"model":"Urbana 2","manufacturer":"Acme","purchaseDate":"2024-01-15"}'
 $updated = Invoke-WebRequest -Method Patch -Uri $uri -Headers $headers -ContentType application/json -Body $patch
 $updated.Content
@@ -60,8 +61,8 @@ Usar la misma precondición `If-Match` y una clave UUID `Idempotency-Key` por in
 
 ```powershell
 $withdrawal = "$uri/withdrawals/$workOrderId"
-$current = Invoke-WebRequest -Uri $uri
-$headers = @{ 'If-Match' = [string]$current.Headers.ETag; 'Idempotency-Key' = [guid]::NewGuid().ToString() }
+$current = Invoke-WebRequest -Headers $auth -Uri $uri
+$headers = $auth + @{ 'If-Match' = [string]$current.Headers.ETag; 'Idempotency-Key' = [guid]::NewGuid().ToString() }
 Invoke-WebRequest -Method Put -Uri $withdrawal -Headers $headers -ContentType application/json -Body '{"reason":"Revisar frenos"}'
 ```
 
@@ -79,7 +80,7 @@ La migración [V3](src/main/resources/db/migration/V3__withdrawals.sql) reserva 
 
 ## Catálogo de vehículos
 
-`GET /api/v1/fleet/vehicles` devuelve 200 con `items` y `nextCursor`. Cada elemento tiene la misma forma que la consulta individual. Si no hay coincidencias, devuelve `{"items":[],"nextCursor":null}`. La consulta directa por ruta sigue devolviendo 404 para un UUID inexistente.
+`GET /api/v3/fleet/vehicles` devuelve 200 con `items` y `nextCursor`. Cada elemento tiene la misma forma que la consulta individual. Si no hay coincidencias, devuelve `{"items":[],"nextCursor":null}`. La consulta directa por ruta sigue devolviendo 404 para un UUID inexistente.
 
 | Parámetro opcional | Uso |
 | --- | --- |
@@ -94,12 +95,12 @@ Los filtros se aplican conjuntamente. Las bajas `RETIRED` se excluyen incluso al
 Ejemplo en PowerShell con el servicio local iniciado y bicicletas disponibles en la base de desarrollo.
 
 ```powershell
-$catalogo = 'http://localhost:8103/api/v1/fleet/vehicles'
+$catalogo = 'http://localhost:8103/api/v3/fleet/vehicles'
 $filtros = 'vehicleType=BICYCLE&status=AVAILABLE&limit=2'
-$pagina = Invoke-RestMethod -Uri "${catalogo}?${filtros}"
+$pagina = Invoke-RestMethod -Headers $auth -Uri "${catalogo}?${filtros}"
 $pagina.items
 if ($pagina.nextCursor) {
-    $siguiente = Invoke-RestMethod -Uri "${catalogo}?${filtros}&cursor=$($pagina.nextCursor)"
+    $siguiente = Invoke-RestMethod -Headers $auth -Uri "${catalogo}?${filtros}&cursor=$($pagina.nextCursor)"
     $siguiente.items
 }
 ```
@@ -119,10 +120,12 @@ Ejemplo PowerShell:
 ```powershell
 $vehicle = [guid]::NewGuid().ToString()
 $operation = [guid]::NewGuid().ToString()
-$base = 'http://localhost:8103/api/v1/fleet'
-Invoke-RestMethod -Method Put -Uri "$base/vehicles/$vehicle" -ContentType 'application/json' -Body '{"vehicleType":"BICYCLE"}'
-Invoke-RestMethod -Method Put -Uri "$base/assignments/$operation" -ContentType 'application/json' -Body (@{vehicleId=$vehicle} | ConvertTo-Json)
-Invoke-RestMethod -Method Put -Uri "$base/assignments/$operation/release"
+$base = 'http://localhost:8103/api/v3/fleet'
+Invoke-RestMethod -Headers $auth -Method Put -Uri "$base/vehicles/$vehicle" -ContentType 'application/json' -Body '{"vehicleType":"BICYCLE"}'
+# $reservations contains the Reservations service Authorization header.
+$claim = Invoke-WebRequest -Headers $reservations -Method Put -Uri "$base/assignments/$operation" -ContentType 'application/json' -Body (@{vehicleId=$vehicle} | ConvertTo-Json)
+$release = $reservations + @{'If-Match'=[string]$claim.Headers.ETag; 'Idempotency-Key'=[guid]::NewGuid().ToString()}
+Invoke-RestMethod -Headers $release -Method Put -Uri "$base/assignments/$operation/release"
 ```
 
 ## Arquitectura y pruebas del núcleo
@@ -133,7 +136,7 @@ Para ejecutar solo las pruebas unitarias y de arquitectura sin servicios externo
 
 ## Historial y eventos
 
-`GET /api/v1/fleet/vehicles/{id}/history?limit=25` devuelve `items` en versión ascendente y `nextCursor`. Enviar el valor como `cursor` para continuar hasta obtener `null`. El límite admite de 1 a 100 y por defecto vale 25. Una consulta inválida o un cursor de otro vehículo devuelve 400. Un vehículo desconocido devuelve 404. La respuesta muestra instante, operación, versión, estados anterior y resultante y retirada pendiente. El actor y el motivo se conservan internamente y quedan fuera de la respuesta y del evento. En v2 se exige `fleet.audit`.
+`GET /api/v3/fleet/vehicles/{id}/history?limit=25` devuelve `items` en versión ascendente y `nextCursor`. Enviar el valor como `cursor` para continuar hasta obtener `null`. El límite admite de 1 a 100 y por defecto vale 25. Una consulta inválida o un cursor de otro vehículo devuelve 400. Un vehículo desconocido devuelve 404. La respuesta muestra instante, operación, versión, estados anterior y resultante y retirada pendiente. El actor y el motivo se conservan internamente y quedan fuera de la respuesta y del evento. En v2 se exige `fleet.audit`.
 
 [Flyway V4](src/main/resources/db/migration/V4__history_outbox.sql) guarda una fila `BASELINE` por activo previo con su versión actual y la hora de migración, sin reconstruir cambios ni emitir altas ficticias. Cada cambio posterior confirma en PostgreSQL el estado, el resultado idempotente cuando procede, `vehicle_history` y `fleet_outbox` en una transacción. Las repeticiones sin cambio conservan la versión. El piloto conserva los registros sin purga automática.
 
@@ -224,6 +227,6 @@ Flota se considera terminada cuando F01–F11 cuentan con evidencia satisfactori
 
 Reservas sigue con respuestas 501 y Viajes conserva su gateway demo. Faltan contratos de coordinación, vinculación con usuario/reserva/viaje, caducidad, recuperación distribuida y consumidores reales. Esta API acredita exclusión y recuperación local; todavía no valida el ciclo completo de movilidad. ADR-14 fija los ciclos y ADR-08 sigue propuesto. Consultar el [registro ADR](../../../docs/adr/README.md) y [propiedad de datos](../../../docs/propiedad-datos.md).
 
-## F11 contract proposal
+## F11 implementation
 
-The [assignment handoff contract](docs/f11/README.md) defines preparation, transfer, recovery and a complete proposed Fleet v3 contract and coordinated single-version cutover. It is not implemented; the current v2 API and its runtime specification are unchanged.
+[Implementation and verification](docs/f11/implementation.md). Fleet exposes v3 locally. Production cutover and real Rentals/Reservations coordination remain pending.

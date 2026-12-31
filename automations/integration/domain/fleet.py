@@ -1,4 +1,4 @@
-"""Conservative evolution rules for the published Fleet v1 contracts (ADR-13)."""
+"""Conservative evolution rules for Fleet HTTP and vehicle events (ADR-13)."""
 import re
 
 HTTP = "openapi.yaml"

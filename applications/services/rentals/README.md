@@ -213,6 +213,6 @@ El [registro ADR](../../../docs/adr/README.md) conserva los estados y fuentes ca
 
 Esta carpeta se integra en **Alquileres** conforme al ADR-01. Los nombres, puertos y comandos anteriores describen la implementación existente. La [tabla de propiedad](../../../docs/propiedad-datos.md) guía la migración de responsabilidades y datos al catálogo de 13 dominios.
 
-## F11 consumer contract proposal
+## F11 integration
 
-The [Fleet handoff proposal](../fleet/docs/f11/README.md) requires a persisted opening authorization before physical opening, one recoverable opening intent, and confirmed opening before transfer. Unknown outcomes keep the assignment blocked. Proposed `fleet.start` permits completion or definitive abort; release follows confirmed closure through the proposed v3 API. The demo gateway does not implement these operations.
+[Fleet v3](../fleet/docs/f11/README.md) is implemented locally. Rentals must verify PREPARED before opening, persist the physical outcome and use fleet.start for completion or definitive abort. The demo gateway still needs replacement.

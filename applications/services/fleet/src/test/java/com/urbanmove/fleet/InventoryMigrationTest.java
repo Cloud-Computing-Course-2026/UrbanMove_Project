@@ -45,6 +45,7 @@ class InventoryMigrationTest {
                     .isEqualTo(3L);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema
                     + ".assignments WHERE holder IS NOT NULL", Integer.class)).isZero();
+            Flyway.configure().dataSource(source).schemas(schema).target("10").load().migrate();
             assertThat(jdbc.queryForObject("SELECT operation FROM " + schema
                     + ".vehicle_history WHERE vehicle_id = ?", String.class, id)).isEqualTo("BASELINE");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".fleet_outbox", Integer.class)).isZero();
@@ -89,6 +90,10 @@ class InventoryMigrationTest {
                     .isEqualTo(7L);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema
                     + ".assignments WHERE holder IS NOT NULL", Integer.class)).isZero();
+            Flyway.configure().dataSource(source).schemas(schema).target("10").load().migrate();
+            assertThat(jdbc.queryForList("SELECT control_version FROM " + schema
+                    + ".assignments WHERE holder IS NULL ORDER BY released_at NULLS FIRST", Long.class))
+                    .containsExactly(0L, 1L);
             assertThat(jdbc.queryForObject("SELECT operation FROM " + schema
                     + ".vehicle_history WHERE vehicle_id = ?", String.class, id)).isEqualTo("BASELINE");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".fleet_outbox", Integer.class)).isZero();

@@ -26,7 +26,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @EnabledIfEnvironmentVariable(named = "FLEET_TEST_DB_URL", matches = ".+")
 class FleetSecurityTest {
     static final String SECRET = UUID.randomUUID().toString();
-    static final String ROOT = "/api/v2/fleet/";
+    static final String ROOT = "/api/v3/fleet/";
     static final String USER = UUID.randomUUID().toString();
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
@@ -37,13 +37,21 @@ class FleetSecurityTest {
     final String admin = user("fleet.read fleet.inventory fleet.audit");
     final String reader = user("fleet.read");
     final String technician = user("fleet.read fleet.maintenance");
-    final String reservations = service("reservations", "fleet.assign fleet.release");
-    final String rides = service("rentals", "fleet.release");
+    final String reservations = service("reservations", "fleet.assign fleet.release fleet.handoff");
+    final String rides = service("rentals", "fleet.release fleet.start");
+    final UUID handoffId = UUID.randomUUID(), openingId = UUID.randomUUID();
+    final String handoff = assignment + "/handoffs/" + handoffId;
+    final String claimBody = "{\"vehicleId\":\"" + id + "\"}";
+    final String preparation = """
+            {"reservationId":"%s","rideId":"%s","openingOperationId":"%s"}
+            """.formatted(UUID.randomUUID(), UUID.randomUUID(), openingId).strip();
+    final String completion = "{\"openingOperationId\":\"" + openingId + "\",\"outcome\":\"OPENED\"}";
+    final String abort = completion.replace("OPENED", "NOT_OPENED_FINAL");
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
         FleetIntegrationTest.database(registry);
-        registry.add("fleet.api-version", () -> "v2");
+        registry.add("fleet.api-version", () -> "v3");
         registry.add("JWT_SECRET", () -> SECRET);
     }
 
@@ -82,6 +90,13 @@ class FleetSecurityTest {
     }
 
     @Test
+    void rejectsAbbreviatedPathIdentifiersBeforeLookingUpResources() throws Exception {
+        mvc.perform(as(get(ROOT + "assignments/1-1-1-1-1"), reservations)).andExpect(status().isBadRequest());
+        mvc.perform(as(get(assignment + "/handoffs/1-1-1-1-1"), rides)).andExpect(status().isBadRequest());
+        mvc.perform(as(get(ROOT + "vehicles/1-1-1-1-1"), reader)).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void readinessIncludesDatabaseAndSecretsStayOutsidePublicMetrics() throws Exception {
         mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
@@ -90,12 +105,26 @@ class FleetSecurityTest {
 
     @Test
     void contractDocumentsProtectedEndpoints() throws Exception {
-        mvc.perform(get("/openapi-v2.json")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.info.version").value("2.1.0"))
-                .andExpect(jsonPath("$.paths['/api/v2/fleet/purchases/{batchId}'].put['x-scopes'][0]").value("fleet.purchase"))
+        var response = mvc.perform(get("/openapi-v3.json")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.version").value("3.0.0"))
+                .andExpect(jsonPath("$['x-status']").value("implemented"))
+                .andExpect(jsonPath("$.paths['/api/v3/fleet/purchases/{batchId}'].put['x-scopes'][0]").value("fleet.purchase"))
                 .andExpect(jsonPath("$.components.schemas.PurchaseReceipt.properties.vehicles.maxItems").value(500))
-                .andExpect(jsonPath("$.paths['/api/v2/fleet/vehicles'].get['x-scopes'][0]").value("fleet.read"))
-                .andExpect(jsonPath("$.paths['/api/v2/fleet/vehicles'].get.responses['401']").exists());
+                .andExpect(jsonPath("$.paths['/api/v3/fleet/vehicles'].get['x-scopes'][0]").value("fleet.read"))
+                .andExpect(jsonPath("$.paths['/api/v3/fleet/vehicles'].get.responses['401']").exists())
+                .andReturn().getResponse();
+        var paths = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getContentAsByteArray()).get("paths");
+        assertThat(paths.findValuesAsText("operationId")).hasSize(17).doesNotHaveDuplicates();
+        for (var entry : paths.properties()) {
+            assertThat(entry.getKey()).startsWith(ROOT);
+            for (var operation : entry.getValue()) {
+                if (!operation.has("operationId")) continue;
+                assertThat(operation.path("x-scopes").isEmpty()).isFalse();
+                assertThat(operation.path("responses").has("401")).isTrue();
+                assertThat(operation.path("responses").has("403")).isTrue();
+            }
+        }
+        mvc.perform(get("/openapi-v2.json")).andExpect(status().isNotFound());
     }
 
     @Test
@@ -109,7 +138,11 @@ class FleetSecurityTest {
                 token(USER, "user", "fleet.read", "urbanmove-local", "fleet", 0, SECRET)}) {
             mvc.perform(as(get(bike), invalid)).andExpect(status().isUnauthorized());
         }
-        mvc.perform(get("/api/v1/fleet/vehicles")).andExpect(status().isNotFound());
+        for (String legacy : new String[]{"/api/v1/fleet/", "/api/v2/fleet/"}) {
+            mvc.perform(as(get(legacy + "vehicles"), reader)).andExpect(status().isNotFound());
+            mvc.perform(as(put(legacy + "assignments/" + op + "/release"), reservations))
+                    .andExpect(status().isNotFound());
+        }
     }
 
     @Test
@@ -118,6 +151,7 @@ class FleetSecurityTest {
         for (var request : new MockHttpServletRequestBuilder[] {get(ROOT + "vehicles"), get(bike),
                 put(bike), patch(bike), put(bike + "/retirement"), put(order), put(order + "/return"),
                 get(bike + "/history"), put(assignment), get(assignment), put(assignment + "/release"),
+                get(handoff), put(handoff), put(handoff + "/completion"), put(handoff + "/abort"),
                 put(ROOT + "purchases/" + op), get(ROOT + "purchases/" + op)}) {
             mvc.perform(request).andExpect(status().isUnauthorized());
             mvc.perform(as(request, user("unrelated"))).andExpect(status().isForbidden());
@@ -150,27 +184,148 @@ class FleetSecurityTest {
         assertThat(db.queryForObject("SELECT count(*) FROM fleet_outbox", Integer.class)).isEqualTo(5);
     }
 
+    String tag(int version) {
+        return "\"assignment-" + op + "-" + version + "\"";
+    }
+
+    MockHttpServletRequestBuilder release(String actor, int version, UUID key) {
+        return as(put(assignment + "/release"), actor)
+                .header("If-Match", tag(version)).header("Idempotency-Key", key);
+    }
+
+    MockHttpServletRequestBuilder prepare() {
+        return as(put(handoff), reservations).header("If-Match", tag(0)).content(preparation);
+    }
+
+    MockHttpServletRequestBuilder resolve(String action, String body) {
+        return as(put(handoff + "/" + action), rides).header("If-Match", tag(1)).content(body);
+    }
+
+    void claim() throws Exception {
+        register();
+        mvc.perform(as(put(assignment), reservations).content(claimBody))
+                .andExpect(status().isCreated()).andExpect(header().string("ETag", tag(0)))
+                .andExpect(jsonPath("$.holder").value("service:reservations"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.releasedAt").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.handoffId").doesNotHaveJsonPath());
+    }
+
+    @Test
+    void unreconciledLegacyAssignmentIsInaccessible() throws Exception {
+        claim();
+        db.update("UPDATE assignments SET holder=NULL WHERE operation_id=?", op);
+        for (String actor : new String[]{rides, reservations}) {
+            mvc.perform(as(get(assignment), actor)).andExpect(status().isForbidden());
+            mvc.perform(release(actor, 0, UUID.randomUUID())).andExpect(status().isForbidden());
+        }
+        mvc.perform(prepare()).andExpect(status().isForbidden());
+    }
+
     @Test
     void onlyHolderMayReadReplayOrReleaseIncludingAfterTransfer() throws Exception {
-        register();
-        String body = "{\"vehicleId\":\"" + id + "\"}";
-        mvc.perform(as(put(assignment), user("fleet.assign")).content(body)).andExpect(status().isForbidden());
-        mvc.perform(as(put(assignment), rides).content(body)).andExpect(status().isForbidden());
-        mvc.perform(as(put(assignment), reservations).content(body)).andExpect(status().isCreated());
-        mvc.perform(as(put(assignment), reservations).content(body)).andExpect(status().isOk());
-        for (String holder : new String[]{null, "service:reservations"}) {
-            db.update("UPDATE assignments SET holder=?", holder);
-            mvc.perform(as(get(assignment), rides)).andExpect(status().isForbidden());
-            mvc.perform(as(put(assignment + "/release"), rides)).andExpect(status().isForbidden());
-        }
+        claim();
+        mvc.perform(as(put(assignment), user("fleet.assign")).content(claimBody)).andExpect(status().isForbidden());
+        mvc.perform(as(put(assignment), rides).content(claimBody)).andExpect(status().isForbidden());
+        mvc.perform(as(put(assignment), reservations).content(claimBody)).andExpect(status().isOk());
+        mvc.perform(as(get(assignment), rides)).andExpect(status().isForbidden());
+        mvc.perform(release(rides, 0, UUID.randomUUID())).andExpect(status().isForbidden());
         assertThat(db.queryForObject("SELECT count(*) FROM fleet_outbox", Integer.class)).isEqualTo(2);
-        // F11 transfer fixture, never a public operation to set the owner.
-        db.update("UPDATE assignments SET holder='service:rentals'");
-        mvc.perform(as(put(assignment), reservations).content(body)).andExpect(status().isForbidden());
-        mvc.perform(as(get(assignment), rides)).andExpect(status().isOk());
-        mvc.perform(as(put(assignment + "/release"), rides)).andExpect(status().isOk());
-        mvc.perform(as(put(assignment + "/release"), reservations)).andExpect(status().isForbidden());
-        assertThat(db.queryForObject("SELECT count(*) FROM fleet_outbox", Integer.class)).isEqualTo(3);
+
+        var prepared = mvc.perform(prepare()).andExpect(status().isCreated())
+                .andExpect(header().string("Location", handoff)).andExpect(header().string("ETag", tag(1)))
+                .andExpect(jsonPath("$.phase").value("PREPARED"))
+                .andExpect(jsonPath("$.openingOperationId").value(openingId.toString()))
+                .andExpect(jsonPath("$.handoffId").value(handoffId.toString()))
+                .andExpect(jsonPath("$.recordedAt").isString())
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(as(get(handoff), rides)).andExpect(status().isOk()).andExpect(content().json(prepared, true));
+        mvc.perform(release(reservations, 1, UUID.randomUUID())).andExpect(status().isConflict());
+        var transferred = mvc.perform(resolve("completion", completion)).andExpect(status().isOk())
+                .andExpect(header().string("ETag", tag(2))).andExpect(jsonPath("$.phase").value("TRANSFERRED"))
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(as(put(assignment), reservations).content(claimBody)).andExpect(status().isForbidden());
+        mvc.perform(as(get(assignment), reservations)).andExpect(status().isForbidden());
+        mvc.perform(release(reservations, 1, UUID.randomUUID())).andExpect(status().isForbidden());
+        mvc.perform(as(get(assignment), rides)).andExpect(status().isOk())
+                .andExpect(header().string("ETag", tag(2))).andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.operationId").value(op.toString()))
+                .andExpect(jsonPath("$.vehicleId").value(id.toString()))
+                .andExpect(jsonPath("$.holder").value("service:rentals"))
+                .andExpect(jsonPath("$.handoffPhase").value("TRANSFERRED"));
+        mvc.perform(as(get(bike), reader)).andExpect(jsonPath("$.status").value("ASSIGNED"));
+        var key = UUID.randomUUID();
+        var released = mvc.perform(release(rides, 2, key)).andExpect(status().isOk())
+                .andExpect(header().string("ETag", tag(3))).andExpect(jsonPath("$.releasedAt").isString())
+                .andExpect(jsonPath("$.status").value("RELEASED")).andReturn().getResponse().getContentAsString();
+        mvc.perform(release(rides, 2, key)).andExpect(status().isOk()).andExpect(content().json(released, true));
+        mvc.perform(release(rides, 3, key)).andExpect(status().isConflict());
+        mvc.perform(release(reservations, 3, UUID.randomUUID())).andExpect(status().isForbidden());
+        mvc.perform(prepare()).andExpect(status().isCreated()).andExpect(header().string("ETag", tag(1)))
+                .andExpect(content().json(prepared, true));
+        mvc.perform(resolve("completion", completion)).andExpect(status().isOk())
+                .andExpect(header().string("ETag", tag(2))).andExpect(content().json(transferred, true));
+        mvc.perform(as(get(handoff), reservations)).andExpect(status().isOk()).andExpect(content().json(transferred, true));
+        mvc.perform(resolve("abort", abort)).andExpect(status().isConflict());
+        assertThat(db.queryForObject("SELECT count(*) FROM fleet_outbox", Integer.class)).isEqualTo(5);
+    }
+
+    @Test
+    void definitiveAbortKeepsTheVehicleOccupiedUntilVersionCheckedRelease() throws Exception {
+        claim();
+        mvc.perform(prepare()).andExpect(status().isCreated());
+        mvc.perform(resolve("abort", abort)).andExpect(status().isOk()).andExpect(header().string("ETag", tag(2)))
+                .andExpect(jsonPath("$.phase").value("ABORTED"));
+        mvc.perform(as(get(bike), reader)).andExpect(jsonPath("$.status").value("ASSIGNED"));
+        mvc.perform(resolve("completion", completion)).andExpect(status().isConflict());
+        mvc.perform(release(reservations, 1, UUID.randomUUID())).andExpect(status().isPreconditionFailed());
+        mvc.perform(release(reservations, 2, UUID.randomUUID())).andExpect(status().isOk());
+        mvc.perform(as(put(assignment), reservations).content(claimBody)).andExpect(status().isOk())
+                .andExpect(header().string("ETag", tag(3))).andExpect(jsonPath("$.status").value("RELEASED"));
+        mvc.perform(as(get(bike), reader)).andExpect(jsonPath("$.status").value("AVAILABLE"));
+    }
+
+    @Test
+    void handoffScopesAreRestrictedToTheirServiceAndRecheckedOnReplay() throws Exception {
+        claim();
+        mvc.perform(prepare()).andExpect(status().isCreated());
+        for (String actor : new String[]{service("reservations", "fleet.assign fleet.release"),
+                service("rentals", "fleet.handoff"), user("fleet.handoff fleet.start")}) {
+            mvc.perform(as(put(handoff), actor).header("If-Match", tag(0)).content(preparation))
+                    .andExpect(status().isForbidden());
+            mvc.perform(as(get(handoff), actor)).andExpect(status().isForbidden());
+        }
+        mvc.perform(resolve("completion", completion)).andExpect(status().isOk());
+        for (String actor : new String[]{service("rentals", "fleet.release"),
+                service("reservations", "fleet.start"), user("fleet.start")}) {
+            mvc.perform(as(put(handoff + "/completion"), actor).header("If-Match", tag(1)).content(completion))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void invalidPreconditionsAndUntrustedOutcomesCannotOpenOrRelease() throws Exception {
+        claim();
+        mvc.perform(as(put(handoff), reservations).content(preparation)).andExpect(status().is(428));
+        for (String invalid : new String[]{"*", "W/" + tag(0), tag(0) + "," + tag(1), "\"" + id + ":0\""}) {
+            mvc.perform(as(put(handoff), reservations).header("If-Match", invalid).content(preparation))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(prepare().header("If-Match", tag(0))).andExpect(status().isBadRequest());
+        mvc.perform(as(put(handoff), reservations).header("If-Match", tag(1)).content(preparation))
+                .andExpect(status().isPreconditionFailed());
+        mvc.perform(prepare().content(preparation.replace("}", ",\"holder\":\"service:rentals\"}")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(as(put(assignment + "/release"), reservations).header("If-Match", tag(0)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(release(reservations, 0, UUID.randomUUID()).content("{}")).andExpect(status().isBadRequest());
+        mvc.perform(prepare()).andExpect(status().isCreated());
+        mvc.perform(resolve("completion", abort)).andExpect(status().isBadRequest());
+        mvc.perform(resolve("abort", completion)).andExpect(status().isBadRequest());
+        mvc.perform(resolve("abort", abort.replace("NOT_OPENED_FINAL", "TIMEOUT"))).andExpect(status().isBadRequest());
+        mvc.perform(resolve("completion", completion.replace(openingId.toString(), UUID.randomUUID().toString())))
+                .andExpect(status().isConflict());
+        mvc.perform(as(get(handoff), rides)).andExpect(status().isOk()).andExpect(jsonPath("$.phase").value("PREPARED"));
     }
 
     private final String purchases = ROOT + "purchases/" + op;

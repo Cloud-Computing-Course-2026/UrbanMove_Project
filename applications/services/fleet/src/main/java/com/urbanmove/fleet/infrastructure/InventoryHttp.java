@@ -14,7 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/${fleet.api-version:v2}/fleet/vehicles/{id}")
+@RequestMapping("/api/v3/fleet/vehicles/{id}")
 public class InventoryHttp {
     private static final Pattern TAG = Pattern.compile("\"([0-9a-f-]{36}):(0|[1-9][0-9]*)\"");
     private final FleetOperations fleet;

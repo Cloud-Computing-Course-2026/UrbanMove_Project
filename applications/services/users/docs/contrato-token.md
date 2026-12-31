@@ -30,8 +30,8 @@ Los nombres son los de la [especificación de Flota](../../fleet/docs/especifica
 | USER | `fleet.read` |
 | MAINTENANCE | `fleet.read fleet.maintenance` |
 | ADMIN | `fleet.read fleet.inventory fleet.audit fleet.purchase` |
-| Reservas (`reservations`) | `fleet.assign fleet.release` |
-| Viajes (`rentals`) | `fleet.release` |
+| Reservas (`reservations`) | `fleet.assign fleet.release fleet.handoff` |
+| Viajes (`rentals`) | `fleet.release fleet.start` |
 
 `fleet.assign` y `fleet.release` nunca se conceden a personas. Solo ADMIN recibe `fleet.purchase` para registrar y consultar compras. `fleet.relocate` sigue reservado para F10.
 
@@ -76,7 +76,7 @@ Servicio de Reservas:
   "aud": ["fleet"],
   "sub": "reservations",
   "subject_type": "service",
-  "scope": "fleet.assign fleet.release",
+  "scope": "fleet.assign fleet.release fleet.handoff",
   "iat": 1798293600,
   "exp": 1798294500
 }
@@ -112,7 +112,7 @@ grant_type=client_credentials
   "access_token": "<JWT>",
   "token_type": "Bearer",
   "expires_in": 900,
-  "scope": "fleet.assign fleet.release"
+  "scope": "fleet.assign fleet.release fleet.handoff"
 }
 ```
 
@@ -132,6 +132,6 @@ Un token de servicio no vale como token de una persona: Usuarios, Historial y Re
 - Un token no se puede revocar. Un cambio de rol tarda como máximo 15 minutos en notarse.
 - El [ADR-10](../../../../docs/adr/ADR-10-autenticacion-y-autorizacion-federadas.md#fase-provisional) sitúa este contrato como fase provisional antes de Keycloak o Cognito.
 
-## Proposed F11 scopes (not issued yet)
+## F11 service scopes
 
-The [handoff contract](../../fleet/docs/f11/README.md) proposes `fleet.handoff` for `reservations` and `fleet.start` for `rentals`, with audience `fleet` and existing service identities. No person receives either scope. Add them to issuer and Fleet allowlists before the coordinated migration; current permissions above remain the implemented contract.
+Identity issues fleet.handoff only to reservations and fleet.start only to rentals. Renew service tokens before switching to [Fleet v3](../../fleet/docs/f11/README.md). The fleet audience and service subjects are unchanged.
