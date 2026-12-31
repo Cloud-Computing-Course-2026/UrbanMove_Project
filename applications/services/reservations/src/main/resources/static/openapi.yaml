@@ -3,8 +3,7 @@ info:
   title: UrbanMove Reservations
   version: 1.1.0
   description: |
-    Crear, confirmar, cancelar y caducar reservas (ADR-14). La operación interna
-    expire-timed-out todavía responde 501.
+    Crear, confirmar, cancelar y caducar reservas (ADR-14).
 
     Flota decide si un vehículo está disponible. Una reserva solo cuenta con él cuando `vehicleAssigned` es true.
     `id` es el UUID público de la reserva. El usuario sale siempre del token, nunca del cuerpo.
@@ -214,7 +213,8 @@ paths:
       operationId: expireTimedOutReservations
       summary: Caducar las reservas vencidas
       description: |
-        Operación interna que llama la función reservation_expiry. Trata un lote limitado y se puede repetir.
+        Operación interna que llama la función reservation_expiry. Caduca como máximo 100, empezando por
+        las más antiguas, y se puede repetir. Si alguna falla, sigue con las demás y hasMore queda a true.
         Los vehículos se liberan en Flota después de responder.
       security:
       - internalToken: []

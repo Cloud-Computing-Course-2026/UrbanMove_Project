@@ -28,6 +28,7 @@ public final class TestDatabase {
         registry.add("spring.datasource.password", TestDatabase::password);
         registry.add("urbanmove.jwt.secret", () -> TestTokens.SECRET);
         registry.add("urbanmove.jwt.issuer", () -> TestTokens.ISSUER);
+        registry.add("urbanmove.internal-auth-token", () -> TestTokens.INTERNAL);
         registry.add("management.server.port", () -> 0); // Varios contextos de prueba no chocan.
         // Cada prueba lo ejecuta cuando le conviene.
         registry.add("reservations.reconciler.enabled", () -> false);

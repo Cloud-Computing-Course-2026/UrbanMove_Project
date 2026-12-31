@@ -254,9 +254,6 @@ class ReservationApiTest {
         Reply unknownPath = perform(get("/reservations/" + UUID.randomUUID()));
         assertThat(unknownPath.status()).isEqualTo(404);
         assertThat(unknownPath.code()).isEqualTo("NOT_FOUND");
-        Reply expiry = perform(post("/api/v1/internal/reservations/expire-timed-out"));
-        assertThat(expiry.status()).isEqualTo(501);
-        assertThat(expiry.response().getContentType()).isEqualTo("application/problem+json");
     }
 
     @Test

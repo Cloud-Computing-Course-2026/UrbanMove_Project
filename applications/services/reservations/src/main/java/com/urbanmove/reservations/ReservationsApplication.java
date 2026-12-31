@@ -3,6 +3,7 @@ package com.urbanmove.reservations;
 import com.urbanmove.reservations.application.CancelReservation;
 import com.urbanmove.reservations.application.ConfirmReservation;
 import com.urbanmove.reservations.application.CreateReservation;
+import com.urbanmove.reservations.application.ExpireReservations;
 import com.urbanmove.reservations.application.FindReservation;
 import com.urbanmove.reservations.application.FleetAssignments;
 import com.urbanmove.reservations.application.ReconcileAssignments;
@@ -51,6 +52,11 @@ public class ReservationsApplication {
     @Bean
     CancelReservation cancelReservation(ReservationUseCases useCases) {
         return useCases.cancel();
+    }
+
+    @Bean
+    ExpireReservations expireReservations(ReservationUseCases useCases) {
+        return useCases.expire();
     }
 
     @Bean

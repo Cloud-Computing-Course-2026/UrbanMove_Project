@@ -8,7 +8,7 @@ Los contratos actuales se mantienen junto al servicio propietario.
 | Flota | [Fleet v3](../../../applications/services/fleet/src/main/resources/static/openapi.yaml) and [handoff protocol](../../../applications/services/fleet/docs/f11/README.md). All 17 operations require authentication. |
 | Viajes | [OpenAPI](../../../applications/services/rentals/src/main/resources/static/openapi.yaml) |
 | Historial | [OpenAPI](../../../applications/services/history/src/main/resources/static/openapi.yaml) |
-| Reservas | [OpenAPI](../../../applications/services/reservations/src/main/resources/static/openapi.yaml). Implementado, salvo la operación interna de caducidad, que responde 501 |
+| Reservas | [OpenAPI](../../../applications/services/reservations/src/main/resources/static/openapi.yaml). Implementado |
 
 El [contrato del token](../../../applications/services/users/docs/contrato-token.md) define los claims y permisos que emite Identidad y cómo los valida cada servicio.
 

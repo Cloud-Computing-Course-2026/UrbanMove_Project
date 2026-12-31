@@ -9,6 +9,8 @@ on:
       # Las pruebas comparan las llamadas con sus contratos y el recorrido usa los servicios reales.
       - 'applications/services/fleet/src/main/**'
       - 'applications/services/users/src/main/**'
+      # Se ejecuta tal cual contra Reservas.
+      - 'applications/lambdas/reservation_expiry/**'
       - 'applications/infrastructure/**'
       - 'docker-compose.yml'
       - '.env.example'
@@ -84,7 +86,7 @@ jobs:
           test "$versions" = 1,2,3
           status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
           test "$(status http://localhost:8106/api/v1/reservations/active)" = 401
-          test "$(status -X POST http://localhost:8106/api/v1/internal/reservations/expire-timed-out)" = 501
+          test "$(status -X POST http://localhost:8106/api/v1/internal/reservations/expire-timed-out)" = 401
           test "$(status http://localhost:8106/actuator/health)" = 404
           docker compose exec -T reservations-service wget -q -O- http://localhost:8182/actuator/prometheus \
             | grep -q '^reservations_assignments{'
@@ -95,12 +97,20 @@ jobs:
             curl -s -o /dev/null --retry 60 --retry-delay 2 --retry-all-errors "http://localhost:$port/"
           done
           python3 -u applications/services/reservations/e2e/recorrido.py --profile domains
+      # Reservas se vuelve a crear con un plazo de 15 segundos, solo para este paso.
+      - name: La función reservation_expiry caduca reservas
+        run: |
+          short="-f docker-compose.yml -f applications/services/reservations/e2e/compose.plazo-corto.yaml --profile domains"
+          docker compose logs --no-log-prefix reservations-service > reservations.log
+          docker compose $short up -d --no-deps --wait --wait-timeout 180 reservations-service
+          python3 -u applications/services/reservations/e2e/caducidad.py $short
       - name: Los registros no contienen tokens, secretos ni correos
         run: |
-          docker compose logs --no-log-prefix reservations-service > reservations.log
+          docker compose logs --no-log-prefix reservations-service >> reservations.log
           grep -q http_request reservations.log
           secret=$(grep '^JWT_SECRET=' .env | cut -d= -f2)
-          if grep -cE "eyJ|$secret|@example" reservations.log; then exit 1; fi
+          internal=$(grep '^URBANMOVE_INTERNAL_AUTH_TOKEN=' .env | cut -d= -f2)
+          if grep -cE "eyJ|$secret|$internal|@example" reservations.log; then exit 1; fi
       - name: Registros si algo falla
         if: failure()
         run: docker compose --profile domains logs --tail 100 postgres reservations-service identity-service fleet-service

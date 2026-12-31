@@ -34,6 +34,11 @@ class ApiErrors extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler
+    ResponseEntity<ProblemDetail> internalTokenRejected(InternalTokenVerifier.RejectedException failure) {
+        return problem(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Falta X-Internal-Token o no es correcto");
+    }
+
+    @ExceptionHandler
     ResponseEntity<ProblemDetail> invalidRequest(InvalidRequestException failure) {
         return problem(HttpStatus.BAD_REQUEST, "BAD_REQUEST", failure.getMessage());
     }
