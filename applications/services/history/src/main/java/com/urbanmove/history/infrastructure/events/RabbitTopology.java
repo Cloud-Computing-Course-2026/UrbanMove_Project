@@ -4,6 +4,7 @@ import java.util.Map;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
@@ -25,6 +26,9 @@ import org.springframework.retry.policy.SimpleRetryPolicy;
  *
  * urbanmove.events (topic) --UserRegistered--> urbanmove.history.user-registered
  *     --(rechazado tras los reintentos)--> urbanmove.history.dlx --> urbanmove.history.user-registered.dlq
+ *
+ * Los tres eventos de Reservas llegan por el mismo exchange a su propia cola, urbanmove.history.reservations, con la
+ * misma política de reintentos y su DLQ. Así un problema con unos no retrasa a los otros.
  */
 @Configuration
 @ConditionalOnProperty(name = "history.events.enabled", havingValue = "true")
@@ -33,6 +37,8 @@ public class RabbitTopology {
     public static final String QUEUE = "urbanmove.history.user-registered";
     public static final String DEAD_LETTER_EXCHANGE = "urbanmove.history.dlx";
     public static final String DEAD_LETTER_QUEUE = "urbanmove.history.user-registered.dlq";
+    public static final String RESERVATIONS_QUEUE = "urbanmove.history.reservations";
+    public static final String RESERVATIONS_DEAD_LETTER_QUEUE = "urbanmove.history.reservations.dlq";
     /** 1 intento + 3 reintentos con espera exponencial 1 s, 2 s, 4 s. */
     static final int MAX_ATTEMPTS = 4;
 
@@ -49,7 +55,7 @@ public class RabbitTopology {
                 .build();
     }
 
-    // Se llama a los métodos @Bean en vez de recibir parámetros: hay dos Queue y el padre del reactor no compila
+    // Se llama a los métodos @Bean en vez de recibir parámetros: hay varias Queue y el padre del reactor no compila
     // con -parameters, así que Spring no podría elegir por nombre. Dentro de @Configuration devuelven el mismo bean.
     @Bean
     Binding userRegisteredBinding() {
@@ -69,6 +75,32 @@ public class RabbitTopology {
     @Bean
     Binding deadLetterBinding() {
         return BindingBuilder.bind(deadLetterQueue()).to(deadLetterExchange()).with(DEAD_LETTER_QUEUE);
+    }
+
+    @Bean
+    Queue reservationsQueue() {
+        return QueueBuilder.durable(RESERVATIONS_QUEUE)
+                .deadLetterExchange(DEAD_LETTER_EXCHANGE)
+                .deadLetterRoutingKey(RESERVATIONS_DEAD_LETTER_QUEUE)
+                .build();
+    }
+
+    /** Un enlace por tipo exacto, sin comodines: un evento nuevo de Reservas no llega hasta que se sepa leer. */
+    @Bean
+    Declarables reservationsBindings() {
+        return new Declarables(ReservationEventReader.ACTIVITIES.keySet().stream()
+                .map(type -> BindingBuilder.bind(reservationsQueue()).to(eventsExchange()).with(type)).toList());
+    }
+
+    @Bean
+    Queue reservationsDeadLetterQueue() {
+        return QueueBuilder.durable(RESERVATIONS_DEAD_LETTER_QUEUE).build();
+    }
+
+    @Bean
+    Binding reservationsDeadLetterBinding() {
+        return BindingBuilder.bind(reservationsDeadLetterQueue()).to(deadLetterExchange())
+                .with(RESERVATIONS_DEAD_LETTER_QUEUE);
     }
 
     /**
