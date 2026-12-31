@@ -88,6 +88,26 @@ class JdbcReservationRepository implements ReservationRepository {
     }
 
     @Override
+    public List<UUID> findDueIds(Instant now, int limit) {
+        return jdbc.sql("""
+                SELECT public_id FROM reservations
+                WHERE status IN ('PENDING', 'CONFIRMED') AND expires_at <= :now
+                ORDER BY expires_at, id LIMIT :limit""")
+                .param("now", utc(now)).param("limit", limit)
+                .query(UUID.class).list();
+    }
+
+    @Override
+    public Optional<Reservation> lockDue(UUID id, Instant now) {
+        return jdbc.sql("""
+                SELECT * FROM reservations
+                WHERE public_id = :id AND status IN ('PENDING', 'CONFIRMED') AND expires_at <= :now
+                FOR UPDATE SKIP LOCKED""")
+                .param("id", id).param("now", utc(now))
+                .query(JdbcReservationRepository::toReservation).optional();
+    }
+
+    @Override
     public Optional<Reservation> findByIdempotencyKey(UUID userId, UUID idempotencyKey) {
         return jdbc.sql("SELECT * FROM reservations WHERE user_id = :userId AND idempotency_key = :key")
                 .param("userId", userId).param("key", idempotencyKey)

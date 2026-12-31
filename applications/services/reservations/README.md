@@ -4,7 +4,7 @@ Crea, confirma, cancela y caduca reservas según el [ADR-14](../../../docs/adr/A
 
 ## Estado actual
 
-La API permite crear, consultar, confirmar y cancelar reservas con Identidad y Flota. Faltan la operación interna de caducidad, que responde 501, y publicar los eventos, que ya se guardan. El trabajo se sigue en la [#1](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/1).
+La API permite crear, consultar, confirmar y cancelar reservas con Identidad y Flota. La función `reservation_expiry` puede caducar las vencidas, pero todavía nadie la programa. Falta publicar los eventos, que ya se guardan. El trabajo se sigue en la [#1](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/1).
 
 | Contrato | Fuente |
 | --- | --- |
@@ -45,14 +45,23 @@ Diferencias con la propuesta 1.0.0, que no llegó a publicarse:
 
 ## Caducidad
 
-La función [`reservation_expiry`](../../lambdas/reservation_expiry/README.md) llama a `POST /api/v1/internal/reservations/expire-timed-out` con `X-Internal-Token`. Espera una respuesta JSON en menos de 10 segundos, por lo que el contrato no usa 204 y la liberación en Flota se hace después de responder.
+La función [`reservation_expiry`](../../lambdas/reservation_expiry/README.md) llama a `POST /api/v1/internal/reservations/expire-timed-out` con `X-Internal-Token`. La función espera una respuesta JSON en menos de 10 segundos.
+
+- **Respuesta:** 200 con `expired` y `hasMore`, también si no había ninguna vencida. Sin el token correcto, 401.
+- **Lote:** como máximo 100 por llamada, de la más antigua a la más reciente. A los 3 segundos no empieza ninguna más. `hasMore` indica que quedan vencidas.
+- **Una transacción por reserva:** si una falla, se anota en el registro y se sigue con las demás. La que falló queda pendiente y `hasMore` es `true`.
+- **Ejecuciones simultáneas:** cada reserva se bloquea con `FOR UPDATE SKIP LOCKED`, así que otra ejecución la salta en lugar de esperar. Repetir la llamada no cambia nada.
+- **Flota:** no se la llama desde aquí. La liberación queda anotada y la hace el reconciliador.
+- **Token:** se compara en tiempo constante, para que lo que tarda la respuesta no dé pistas sobre él.
+
+Si la función no se ejecuta, una reserva vencida tampoco se puede confirmar ni cancelar, y no impide crear otra. Lo que se retrasa es guardar su caducidad, liberar el vehículo en Flota y el evento.
 
 ## Código y datos
 
 Arquitectura hexagonal ([ADR-16](../../../docs/adr/ADR-16-arquitectura-hexagonal.md)), comprobada con ArchUnit:
 
 - `domain`: `Reservation` y `VehicleAssignment`, con sus transiciones. Reciben el instante como dato, sin leer el reloj.
-- `application`: crear, confirmar, cancelar y reconciliar, y los puertos que necesitan.
+- `application`: crear, confirmar, cancelar, caducar y reconciliar, y los puertos que necesitan.
 - `infrastructure`: adaptadores web, de PostgreSQL, de la outbox y de Flota. Las rutas, cabeceras y códigos de Flota solo están en `FleetV3Assignments`.
 
 | Migración | Contenido |
@@ -91,6 +100,7 @@ La reserva y el UUID de operación se guardan antes de llamar, y la respuesta, e
 | `RESERVATIONS_CLIENT_ID`, `RESERVATIONS_CLIENT_SECRET` | Credenciales para pedir el token de servicio |
 | `URBANMOVE_RESERVATION_TTL_MINUTES` | Plazo de la reserva, 15 por defecto |
 | `JWT_SECRET`, `JWT_ISSUER` | Los mismos que Identidad, para verificar los tokens. Sin ellos el servicio no arranca |
+| `URBANMOVE_INTERNAL_AUTH_TOKEN` | El que envía `reservation_expiry` en `X-Internal-Token`. Sin él el servicio no arranca |
 | `MANAGEMENT_PORT` | Puerto interno de Actuator, 8182 por defecto |
 
 Sin las URL o el secreto el servicio arranca con un aviso, pero ninguna reserva obtiene vehículo.
@@ -137,6 +147,19 @@ C="--env-file .env -f docker-compose.yml -f applications/services/reservations/e
 docker compose $C up -d --build --wait postgres
 docker compose $C up -d --build --no-deps identity-service fleet-service reservations-service
 python applications/services/reservations/e2e/recorrido.py $C
+~~~
+
+`e2e/caducidad.py` ejecuta el `handler.py` de `reservation_expiry` sin modificarlo. Comprueba que solo caduca la reserva vencida y que otra persona puede reservar después el vehículo. Para no esperar 15 minutos, `compose.plazo-corto.yaml` baja el plazo a 15 segundos:
+
+~~~sh
+SHORT="${C/ --profile/ -f applications/services/reservations/e2e/compose.plazo-corto.yaml --profile}"
+docker compose $SHORT up -d --no-deps --wait reservations-service
+python applications/services/reservations/e2e/caducidad.py $SHORT
+~~~
+
+Al terminar:
+
+~~~sh
 docker compose $C down -v
 ~~~
 

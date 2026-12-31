@@ -28,7 +28,7 @@ El catálogo siguiente orienta la integración futura. Las fases de reserva y vi
 
 ## Reservas y viajes
 
-Reservas implementa en su dominio y en su base la [máquina de Reservas](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md#reservas), con una reserva activa por usuario y por vehículo durante PENDING, CONFIRMED y STARTING. Conserva la clave interna numérica junto al UUID público. STARTING y CONSUMED no se usarán hasta integrar Viajes. La API pública ya los aplica. La operación interna de caducidad devuelve 501.
+Reservas implementa en su dominio y en su base la [máquina de Reservas](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md#reservas), con una reserva activa por usuario y por vehículo durante PENDING, CONFIRMED y STARTING. Conserva la clave interna numérica junto al UUID público. STARTING y CONSUMED no se usarán hasta integrar Viajes. La API pública ya los aplica. La operación interna de caducidad pasa las vencidas a EXPIRED y nunca toca una reserva en STARTING.
 
 La demo de Viajes expone IN_PROGRESS y FINISHED. Introducir STARTING, FINISHING y FAILED en la integración remota según la [máquina de Viajes](adr/ADR-14-ciclo-de-vida-de-reservas-y-alquileres.md#viajes). Validar la transición de los consumidores conforme a [ADR-13](adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) antes de ampliar el conjunto de estados expuestos.
 

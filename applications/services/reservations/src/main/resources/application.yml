@@ -47,6 +47,8 @@ urbanmove:
   jwt:
     secret: ${JWT_SECRET:}
     issuer: ${JWT_ISSUER:}
+  # Compartido con la función reservation_expiry. También es obligatorio.
+  internal-auth-token: ${URBANMOVE_INTERNAL_AUTH_TOKEN:}
 
 # Sin las URL o las credenciales el servicio arranca, pero no puede pedir vehículos a Flota.
 reservations:

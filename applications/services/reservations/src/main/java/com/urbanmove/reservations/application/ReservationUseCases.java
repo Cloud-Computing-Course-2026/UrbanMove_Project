@@ -9,6 +9,7 @@ public final class ReservationUseCases {
     private final CreateReservation create;
     private final ConfirmReservation confirm;
     private final CancelReservation cancel;
+    private final ExpireReservations expire;
     private final ReconcileAssignments reconcile;
 
     public ReservationUseCases(ReservationRepository reservations, VehicleAssignmentRepository assignments,
@@ -21,6 +22,7 @@ public final class ReservationUseCases {
         create = new CreateReservation(reservations, assignments, changes, steps, clock, timeToLive);
         confirm = new ConfirmReservation(change, changes);
         cancel = new CancelReservation(change, changes, steps);
+        expire = new ExpireReservations(reservations, changes, clock);
         reconcile = new ReconcileAssignments(assignments, steps, unitOfWork, clock);
     }
 
@@ -38,6 +40,10 @@ public final class ReservationUseCases {
 
     public CancelReservation cancel() {
         return cancel;
+    }
+
+    public ExpireReservations expire() {
+        return expire;
     }
 
     public ReconcileAssignments reconcile() {

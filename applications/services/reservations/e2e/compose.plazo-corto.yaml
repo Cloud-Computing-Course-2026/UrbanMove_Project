@@ -1,0 +1,6 @@
+# Solo para e2e/caducidad.py: las reservas vencen a los 15 segundos en lugar de a los 15 minutos.
+# Sustituye a reservations.time-to-live, que normalmente sale de URBANMOVE_RESERVATION_TTL_MINUTES.
+services:
+  reservations-service:
+    environment:
+      RESERVATIONS_TIMETOLIVE: 15s

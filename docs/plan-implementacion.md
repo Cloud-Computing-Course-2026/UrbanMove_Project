@@ -21,7 +21,7 @@ Infraestructura/DevOps es una responsabilidad transversal: módulos Terraform, r
 - El reactor agrega los trece dominios; existen aislamiento de datos, persistencia políglota y tres marts conforme a ADR-01/02/17. Las instalaciones anteriores mantienen la [migración de datos](migracion-dominios.md) como tarea propia.
 - La [PR #21](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/pull/21) integró la primera versión de [Flota](../applications/services/fleet/README.md) en develop mediante `4213b6d`. La [evidencia de referencia](pruebas-y-demostracion.md#verificación-de-la-primera-entrega-de-flota) cubre el alta, consulta, asignación exclusiva y liberación idempotente.
 - La cobertura de los servicios Java [se mide con JaCoCo](pruebas-y-demostracion.md#cobertura-de-las-pruebas) según ADR-24. Falta acordar los umbrales y activarlos.
-- Reservas crea, confirma y cancela con Identidad y Flota; le faltan la caducidad programada y publicar eventos. Viajes conserva su gateway demo. La integración remota de movilidad requiere contratos, transiciones y recuperación persistente.
+- Reservas crea, confirma y cancela con Identidad y Flota; también caduca las vencidas cuando la llama `reservation_expiry`. Faltan programar esa función y publicar eventos. Viajes conserva su gateway demo. La integración remota de movilidad requiere contratos, transiciones y recuperación persistente.
 - Compose y sus scripts son el entorno implementado. Los módulos Terraform, el balanceador común y el despliegue AWS del ADR-06 están pendientes. Notificaciones dispone de arranque y esquema, sin entregas funcionales.
 - La aceptación de ADR-06 cierra el diseño de infraestructura, no su implementación ni la aceptación de los otros ADR propuestos.
 

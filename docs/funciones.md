@@ -4,7 +4,7 @@ Las funciones Python actuales usan handlers compatibles con Lambda. ADR-19 exige
 
 | Función | Estado observado | Trabajo para el objetivo |
 | --- | --- | --- |
-| reservation_expiry | Invoca un endpoint HTTP interno | Implementar ruta en Reservas, configurar URL/credencial y transición idempotente |
+| reservation_expiry | Invoca la [operación de caducidad](../applications/services/reservations/README.md#caducidad) de Reservas, implementada e idempotente. El CI de Reservas ejecuta el handler contra el servicio | Programar su ejecución, configurar URL/credencial en el despliegue y propagar los fallos |
 | lake_ingestion | Consumidor RabbitMQ operativo; handler compatible con Lambda/SQS que valida Records/body y devuelve fallos parciales | Verificar el consumidor con Amazon MQ; ReportBatchItemFailures solo al seleccionar y desplegar el adaptador SQS alternativo |
 | data_marts | Reconstruye y activa tres snapshots deduplicados en PostgreSQL | Completar indicadores avanzados |
 | maintenance_detection | Devuelve una respuesta de evaluación | Interpretar telemetría y generar una orden idempotente |

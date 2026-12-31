@@ -1,6 +1,6 @@
 # Contenedores del dominio de Reservas
 
-La vista aplica ADR-14, ADR-17 y ADR-19. ADR-03 y ADR-08 siguen propuestos en el [registro](../adr/README.md). La API, la persistencia y la coordinación con Flota están implementadas. Siguen pendientes la caducidad programada y la publicación de eventos.
+La vista aplica ADR-14, ADR-17 y ADR-19. ADR-03 y ADR-08 siguen propuestos en el [registro](../adr/README.md). La API, la persistencia, la coordinación con Flota y la operación de caducidad están implementadas. Siguen pendientes el planificador que la active y la publicación de eventos.
 
 ~~~mermaid
 C4Container

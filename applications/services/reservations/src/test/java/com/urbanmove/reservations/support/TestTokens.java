@@ -14,6 +14,8 @@ import javax.crypto.SecretKey;
 /** Tokens como los de Identidad, firmados con un secreto que solo existe en las pruebas. */
 public final class TestTokens {
     public static final String SECRET = "test-only-jwt-secret-not-for-real-use-0123456789";
+    /** El que comparte Reservas con reservation_expiry. */
+    public static final String INTERNAL = "test-only-internal-token";
     public static final String ISSUER = "urbanmove-test";
     private static final SecretKey KEY = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
 
