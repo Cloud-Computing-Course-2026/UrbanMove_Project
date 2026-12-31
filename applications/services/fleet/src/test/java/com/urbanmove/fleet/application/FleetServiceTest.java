@@ -26,6 +26,14 @@ class FleetServiceTest {
     }
 
     @Test
+    void invalidHistoryRangesAreRejectedBeforeAccessingStorage() {
+        assertFailure("BAD_REQUEST", () -> fleet.history(id, -1, 0));
+        assertFailure("BAD_REQUEST", () -> fleet.history(id, -1, 101));
+        assertFailure("BAD_REQUEST", () -> fleet.history(id, -2, 10));
+        verifyNoInteractions(store);
+    }
+
+    @Test
     void registrationReturnsTheStoredSnapshotAndRejectsChangedType() {
         when(store.insertIfAbsent(available)).thenReturn(true, false);
         when(store.findVehicle(id)).thenReturn(Optional.of(available), Optional.of(available.assign()));

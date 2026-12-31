@@ -95,6 +95,50 @@ class FleetHandoffPersistenceTest {
     }
 
     @Test
+    void freshReleaseKeyAfterReassignmentDoesNotRepeatEffects() {
+        prepare();
+        resolve(Outcome.OPENED);
+        var released = handoffs.release(op, RENTALS, new Expected(op, 2), randomUUID());
+        UUID later = randomUUID();
+        fleet.claim(later, vehicle, RESERVATIONS);
+        var current = fleet.vehicle(vehicle);
+        var history = fleet.history(vehicle, -1, 100);
+        String countEvents = "SELECT count(*) FROM fleet_outbox";
+        var events = db.queryForObject(countEvents, Long.class);
+
+        rejected("STALE_VERSION", () -> handoffs.release(op, RENTALS, new Expected(op, 2), randomUUID()));
+        var repeated = handoffs.release(op, RENTALS, released.expected(), randomUUID());
+
+        assertThat(repeated.assignment()).isEqualTo(released.assignment());
+        assertThat(repeated.expected()).isEqualTo(released.expected());
+        assertThat(fleet.assignment(later, RESERVATIONS).released()).isFalse();
+        assertThat(fleet.vehicle(vehicle)).isEqualTo(current);
+        assertThat(fleet.history(vehicle, -1, 100)).isEqualTo(history);
+        assertThat(db.queryForObject(countEvents, Long.class)).isEqualTo(events);
+    }
+
+    @Test
+    void releaseKeyCannotBeReusedForAnotherAssignmentWithTheOriginalVersion() {
+        UUID key = randomUUID();
+        handoffs.release(op, RESERVATIONS, initial, key);
+        UUID later = randomUUID();
+        fleet.claim(later, vehicle, RESERVATIONS);
+
+        rejected("CONFLICT", () -> handoffs.release(later, RESERVATIONS, initial, key));
+        assertThat(fleet.assignment(later, RESERVATIONS).released()).isFalse();
+    }
+
+    @Test
+    void invalidRequestsLeaveTheClaimUntouched() {
+        rejected("FORBIDDEN", () -> handoffs.claim(randomUUID(), vehicle, RENTALS));
+        rejected("FORBIDDEN", () -> handoffs.prepare(op, RENTALS, initial, binding));
+        rejected("BAD_REQUEST", () -> handoffs.release(op, RESERVATIONS, initial, null));
+        rejected("BAD_REQUEST", () -> handoffs.release(op, RESERVATIONS, null, randomUUID()));
+        assertThat(handoffs.read(op, RESERVATIONS).expected()).isEqualTo(initial);
+        verifyTransitions(0);
+    }
+
+    @Test
     void abortRequiresFreshReleaseIntentAndCannotBecomeTransfer() {
         prepare();
         var aborted = resolve(Outcome.NOT_OPENED_FINAL);
