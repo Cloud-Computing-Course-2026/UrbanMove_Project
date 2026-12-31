@@ -1,0 +1,23 @@
+# Entorno desechable para probar Historial con Identidad, PostgreSQL y RabbitMQ reales. Se añade a docker-compose.yml:
+# cambia el nombre de todos los volúmenes para no tocar los de desarrollo, y limita la memoria.
+name: urbanmove-historial-prueba
+services:
+  identity-service:
+    environment:
+      PROFILES_EVENTS_ENABLED: 'false'
+      JAVA_TOOL_OPTIONS: &java -Xmx192m -XX:+UseSerialGC
+  history-service:
+    environment:
+      JAVA_TOOL_OPTIONS: *java
+volumes:
+  postgres_data:
+    name: urbanmove_historial_prueba_postgres
+  rabbitmq_data:
+    name: urbanmove_historial_prueba_rabbitmq
+  localstack_data:
+    name: urbanmove_historial_prueba_localstack
+  mongo_data:
+    name: urbanmove_historial_prueba_mongo
+networks:
+  default:
+    name: urbanmove-historial-prueba

@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: UrbanMove History
-  version: 1.0.1
+  version: 1.1.0
   description: |
     Historial de actividad (ADR-22). API de solo lectura: el historial se construye con eventos.
     Los errores son application/problem+json.
+    La 1.1.0 añade las actividades de reservas. Es compatible con la 1.0.
 servers:
 - url: http://localhost:8111
 security:
@@ -85,11 +86,17 @@ components:
           format: uuid
         activityType:
           type: string
-          description: Se añadirán tipos nuevos sin cambiar de versión; los clientes deben tolerar valores desconocidos.
-          examples: [ACCOUNT_CREATED]
+          description: |
+            - ACCOUNT_CREATED: alta de la cuenta.
+            - VEHICLE_RESERVED: reserva con el vehículo ya asignado.
+            - RESERVATION_CANCELLED: el usuario canceló la reserva.
+            - RESERVATION_EXPIRED: la reserva venció.
+
+            Se añadirán más en versiones compatibles; los clientes deben tolerar valores desconocidos.
+          examples: [ACCOUNT_CREATED, VEHICLE_RESERVED, RESERVATION_CANCELLED, RESERVATION_EXPIRED]
         referenceId:
           type: [string, 'null']
-          description: Operación relacionada (reserva, viaje...), si la hay.
+          description: Operación relacionada, si la hay. En las actividades de reservas, el UUID público de la reserva.
         occurredAt:
           type: string
           format: date-time

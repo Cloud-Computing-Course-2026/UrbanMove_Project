@@ -16,17 +16,17 @@ import org.springframework.stereotype.Component;
  * Cualquier problema de formato es definitivo: lanza InvalidEventException y el mensaje acaba en la DLQ.
  */
 @Component
-public class UserRegisteredReader {
-    public static final String TYPE = "UserRegistered";
+class UserRegisteredReader {
+    static final String TYPE = "UserRegistered";
     static final int SUPPORTED_SCHEMA_VERSION = 1;
 
     private final ObjectMapper json;
 
-    public UserRegisteredReader(ObjectMapper json) {
+    UserRegisteredReader(ObjectMapper json) {
         this.json = json;
     }
 
-    public ReadEvent read(byte[] body) {
+    ReadEvent read(byte[] body) {
         JsonNode envelope = parse(body);
         if (!TYPE.equals(envelope.path("type").asText())) {
             throw new InvalidEventException("Se esperaba type=" + TYPE);
@@ -42,7 +42,7 @@ public class UserRegisteredReader {
                     ActivityType.ACCOUNT_CREATED,
                     null,
                     Instant.parse(data.path("registeredAt").asText()));
-            return new ReadEvent(entry, envelope.path("correlationId").asText(null));
+            return new ReadEvent(TYPE, entry, envelope.path("correlationId").asText(null));
         } catch (RuntimeException e) {
             throw new InvalidEventException("Campos de UserRegistered inválidos: " + e.getClass().getSimpleName());
         }
@@ -54,9 +54,5 @@ public class UserRegisteredReader {
         } catch (IOException e) {
             throw new InvalidEventException("El mensaje no es JSON válido");
         }
-    }
-
-    /** La entrada que se guardará y el correlationId, que solo sirve para los logs. */
-    public record ReadEvent(UserHistoryEntry entry, String correlationId) {
     }
 }

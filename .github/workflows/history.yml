@@ -7,6 +7,8 @@ on:
       - 'applications/.mvn/wrapper/**'
       - 'applications/services/history/**'
       - 'applications/services/users/src/main/**'
+      # Historial lee los eventos de Reservas: las pruebas usan su contrato.
+      - 'applications/services/reservations/src/main/resources/static/**'
       - 'applications/infrastructure/**'
       - 'docker-compose.yml'
       - '.env.example'
@@ -77,7 +79,7 @@ jobs:
           name: history-coverage
           path: applications/services/history/target/site/jacoco
 
-  # Imagen Docker, bootstrap de la base y recorrido real: registro en Identidad -> evento -> GET /history/me.
+  # Imagen Docker, bootstrap de la base y recorrido real: evento de Identidad o de Reservas -> GET /history/me.
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -110,7 +112,9 @@ jobs:
             curl -fsS -o /dev/null --retry 60 --retry-delay 2 --retry-all-errors "http://localhost:$port/openapi.yaml"
           done
           # La cola debe existir antes del registro: un evento anterior a ella no llegaría a Historial.
-          timeout 60 sh -c 'until docker compose exec -T rabbitmq rabbitmqctl -q list_queues name | grep -qx urbanmove.history.user-registered; do sleep 1; done'
+          for queue in user-registered reservations; do
+            timeout 60 sh -c "until docker compose exec -T rabbitmq rabbitmqctl -q list_queues name | grep -qx urbanmove.history.$queue; do sleep 1; done"
+          done
       - name: Registro, login e historial propio
         run: |
           credentials=$(jq -n --arg password "$(openssl rand -hex 16)" '{email: "history-ci@example.com", password: $password}')
@@ -126,6 +130,9 @@ jobs:
           done
           jq -e '.totalItems == 1 and .items[0].activityType == "ACCOUNT_CREATED"' <<< "$history"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8111/history/me)" = 401
+      # Reservas todavía no publica: se envían a RabbitMQ los ejemplos de su contrato.
+      - name: Eventos de Reservas hasta el historial propio
+        run: python3 -u applications/services/history/e2e/reservas.py --profile domains
       - name: El token de Reservas no vale como token de una persona
         run: |
           secret=$(grep '^RESERVATIONS_CLIENT_SECRET=' .env | cut -d= -f2)

@@ -12,7 +12,7 @@ import java.util.UUID;
 import javax.crypto.SecretKey;
 
 /** Tokens como los de Identidad, firmados con el secreto de application-test.properties. */
-final class TestTokens {
+public final class TestTokens {
     static final String SECRET = "test-only-jwt-secret-not-for-real-use-0123456789";
     static final String ISSUER = "urbanmove-test";
     private static final SecretKey KEY = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
@@ -20,7 +20,7 @@ final class TestTokens {
     private TestTokens() {
     }
 
-    static String validFor(UUID userId) {
+    public static String validFor(UUID userId) {
         return signed(userId.toString(), Instant.now().plusSeconds(600), KEY);
     }
 
