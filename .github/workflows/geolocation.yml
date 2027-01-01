@@ -1,0 +1,42 @@
+name: Geolocation CI
+on:
+  pull_request:
+    paths: ['applications/services/geolocation/**', 'applications/pom.xml', '.github/workflows/geolocation.yml']
+  push:
+    branches: [develop, main]
+    paths: ['applications/services/geolocation/**', 'applications/pom.xml', '.github/workflows/geolocation.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: geo_test
+          POSTGRES_USER: geo_test
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U geo_test -d geo_test"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+      - run: ./mvnw -B -ntp -pl services/geolocation -am verify
+        working-directory: applications
+        env:
+          GEOLOCATION_TEST_DB_URL: jdbc:postgresql://localhost:5432/geo_test
+          DB_USER: geo_test
+          DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r automations/integration/requirements.txt
+      - run: openapi-spec-validator applications/services/geolocation/docs/zone-membership.yaml

@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
-  title: Geolocation vehicle membership proposal
-  version: 1.0.0-draft.2
-x-status: proposed
+  title: Geolocation vehicle membership
+  version: 1.0.0
+x-status: implemented
 servers:
   - url: http://localhost:8102
 security:

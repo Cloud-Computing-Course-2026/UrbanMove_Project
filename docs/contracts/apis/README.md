@@ -12,6 +12,6 @@ Los contratos actuales se mantienen junto al servicio propietario.
 
 El [contrato del token](../../../applications/services/users/docs/contrato-token.md) define los claims y permisos que emite Identidad y cómo los valida cada servicio.
 
-**Pending review (US-05 / US-03)** — [Fleet zone search](../../../applications/services/fleet/docs/zone-search/README.md) and [Geolocation membership](../../../applications/services/geolocation/docs/zone-membership.yaml) are proposals only. Neither operation is available at runtime.
+**F12 (US-05 / US-03)** — [Geolocation membership](../../../applications/services/geolocation/docs/zone-membership.yaml) is implemented. [Fleet zone search](../../../applications/services/fleet/docs/zone-search/README.md) remains pending.
 
 [ADR-13](../../adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) exige definir el contrato antes de implementar y comprobar su compatibilidad en CI. Este índice enlaza las fuentes vigentes. Los controles automáticos completos siguen pendientes.
