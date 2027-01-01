@@ -95,6 +95,40 @@ Casos que se deben rechazar, vistos desde un Flota local:
 
 Un servicio puede probar su validación sin arrancar Identidad firmando tokens en sus tests con una clave exclusiva de pruebas.
 
+## F12 service grant
+
+**Proposed token contract 1.2.0-draft.1 for #88.** The current 1.1.0 grants
+and published [Identity API](../src/main/resources/static/openapi.yaml) remain
+unchanged until implementation. The following extension applies only to
+[Fleet zone search](../../fleet/docs/zone-search/README.md).
+
+Register `fleet` as a confidential service client. Use HTTP Basic with
+`POST /auth/token` and form data `grant_type=client_credentials`.
+Identity derives the audience and scope from the client registration.
+Issue the following claims in addition to the existing issuer and time claims
+(900 seconds, no refresh token, no personal claims).
+
+```json
+{
+  "sub": "fleet",
+  "subject_type": "service",
+  "aud": ["geolocation"],
+  "scope": "geolocation.membership.read"
+}
+```
+
+Only Fleet receives this grant. Existing user, Reservations and Rentals tokens
+retain their audiences and permissions. Fleet checks the user's `fleet.read`
+locally and never forwards that token. The grant permits only the
+[membership query](../../geolocation/docs/zone-membership.yaml). It grants
+no coordinate access, zone administration or position updates.
+
+Geolocation applies the existing token checks with its own audience (401 for
+invalid credentials). For a valid token require `subject_type=service`,
+`sub=fleet` and the exact scope entry above (403 on authorization failure).
+Fleet maps internal authentication and authorization failures to 503.
+Update the published token operation when implementing this grant.
+
 ## Cómo obtiene su token un servicio
 
 Reservas y Viajes usan el flujo *client credentials* de OAuth 2.0, cada uno con su propio id y secreto, que llegan por variable de entorno:

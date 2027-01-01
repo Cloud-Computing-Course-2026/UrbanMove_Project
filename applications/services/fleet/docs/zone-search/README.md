@@ -3,7 +3,8 @@
 **Proposed for US-05 (#7) and US-03 (#8). No endpoints deployed.**
 The [Fleet addition](openapi.yaml) targets 3.1.0 on the existing v3 API.
 The [Geolocation operation](../../../geolocation/docs/zone-membership.yaml)
-is a proposed first internal interface. Both need owner approval.
+is a proposed first internal interface. Draft 2 records the F12 decisions for
+review under #88. Implementation and cross-service verification are pending.
 
 ## Ownership and compatibility
 
@@ -56,10 +57,15 @@ scope yields 403. All errors use application/problem+json.
 3. Geolocation checks the latest observation per vehicle against the requested
    active geofence, including its boundary. Overlapping zones can both match.
    At evaluation time T in UTC accept observations in [T − maxAge, T].
-   Missing positions do not match. Geolocation owns maxAge. Agree its value
-   against telemetry cadence before implementation. Missing policy or unusable
-   geofence yields 503. Zone activation needs a lifecycle definition in #8,
-   since the initial zones table only contains id, name and geofence.
+   Geolocation owns `GEOLOCATION_POSITION_MAX_AGE_SECONDS` (positive integer,
+   default 120). Use observation time, even for delayed deliveries. Missing,
+   stale or future positions exclude only that vehicle from this search.
+   Fleet never changes availability because of position age. The default is
+   an initial policy to verify against telemetry cadence before rollout.
+   Geolocation owns the administrative boolean `active`. Unknown zones and
+   `active=false` yield 404. An active zone with an unusable geofence or an
+   invalid freshness policy yields 503. The initial zone schema still lacks
+   the flag. Fleet cannot override either decision.
 4. Continue after the last scanned candidate even when a batch has no matches.
    Stop at limit + 1 matches or exhaustion. Return at most limit items.
    Only if another match exists, issue an opaque cursor bound to this operation,
@@ -78,7 +84,8 @@ scope yields 403. All errors use application/problem+json.
 
 Identity must provision Fleet as a service client for audience geolocation,
 subject fleet and scope geolocation.membership.read under the
-[token contract](../../../users/docs/contrato-token.md). This grant is proposed.
+[F12 token extension](../../../users/docs/contrato-token.md#f12-service-grant).
+Use client credentials and a service token exclusively for Geolocation.
 Never forward the user's token. Deploy Identity support and Geolocation first,
 then Fleet and finally opt-in search clients. Roll back by disabling the new
 client flow first. Never substitute unfiltered results for a zone search.

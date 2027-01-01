@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Fleet zone search (proposed addition to Fleet 3.0.0)
-  version: 3.1.0-draft.1
+  version: 3.1.0-draft.2
 x-status: proposed
 servers:
   - url: http://localhost:8103
@@ -16,7 +16,12 @@ paths:
         Read only. Apply all filters together. Reject unknown, repeated or malformed
         parameters. Order by ascending PostgreSQL vehicle UUID. Resume exclusively
         after the last result using the same zone and filters. Limit may change.
-        No snapshot across requests or guarantee of assignment. See README.md.
+        No snapshot across requests or guarantee of assignment. Geolocation
+        checks active=true and position age (default 120 seconds inclusive)
+        using Fleet's geolocation.membership.read service grant. Unknown or
+        inactive zones yield 404. An unusable active geofence, invalid policy
+        or internal authorization failure yields 503 without partial results.
+        See README.md.
       x-scopes: [fleet.read]
       parameters:
         - name: zoneId

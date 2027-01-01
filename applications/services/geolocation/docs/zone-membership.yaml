@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Geolocation vehicle membership proposal
-  version: 1.0.0-draft.1
+  version: 1.0.0-draft.2
 x-status: proposed
 servers:
   - url: http://localhost:8102
@@ -16,7 +16,15 @@ paths:
         Read-only, safe to retry. Check the zone even for an empty batch.
         Return the subset in input order with a valid current position inside
         the geofence, boundary included. Exclude missing, stale and future
-        observations. Return no coordinates. See Fleet zone search proposal.
+        observations. Return no coordinates. Require a service token for
+        audience geolocation with subject fleet and scope geolocation.membership.read.
+        Geolocation owns the administrative boolean active. Check existence
+        and active=true before evaluating the geofence or filtering candidates.
+        Evaluate the latest observed_at per vehicle against one UTC instant T
+        per batch. Accept T - maxAge <= observed_at <= T. Configure maxAge
+        with GEOLOCATION_POSITION_MAX_AGE_SECONDS, a positive integer defaulting
+        to 120 when unset. Callers cannot override it. Position age has no
+        effect on Fleet assignment state.
       x-scopes: [geolocation.membership.read]
       x-service-subjects: [fleet]
       parameters:
@@ -48,16 +56,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '401':
-          description: Missing or invalid token
+          description: Missing or invalid token, including invalid audience or missing or unknown subject_type
           content: *problem
         '403':
-          description: Wrong caller or scope
+          description: Valid token without the required service identity or permission
           content: *problem
         '404':
           description: Unknown or inactive zone
           content: *problem
         '503':
-          description: Cannot reliably evaluate membership
+          description: Invalid freshness configuration, unusable active geofence or unavailable dependency
           content: *problem
 components:
   securitySchemes:
