@@ -35,6 +35,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class ServiceTokenTest {
     // Los mismos valores que application-test.properties: no son secretos reales.
     private static final String RESERVATIONS_SECRET = "test-only-reservations-client-secret-0123456789";
+    private static final String FLEET_SECRET = "test-only-fleet-client-secret-0123456789";
     private static final String RENTALS_SECRET = "test-only-rentals-client-secret-0123456789";
 
     @Autowired
@@ -44,9 +45,10 @@ class ServiceTokenTest {
 
     @ParameterizedTest
     @CsvSource({
-            "reservations, " + RESERVATIONS_SECRET + ", fleet.assign fleet.release fleet.handoff",
-            "rentals, " + RENTALS_SECRET + ", fleet.release fleet.start"})
-    void eachServiceGetsItsOwnTokenWithoutPersonalData(String id, String secret, String scope) throws Exception {
+            "reservations, " + RESERVATIONS_SECRET + ", fleet, fleet.assign fleet.release fleet.handoff",
+            "rentals, " + RENTALS_SECRET + ", fleet, fleet.release fleet.start",
+            "fleet, " + FLEET_SECRET + ", geolocation, geolocation.membership.read"})
+    void eachServiceGetsItsOwnTokenWithoutPersonalData(String id, String secret, String audience, String scope) throws Exception {
         JsonNode response = json.readTree(requestToken(basic(id, secret))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
@@ -62,9 +64,9 @@ class ServiceTokenTest {
                 Base64.getUrlDecoder().decode(response.get("access_token").asText().split("\\.")[1]));
         long issuedAt = claims.get("iat").asLong();
         assertThat(claims).isEqualTo(json.readTree("""
-                {"iss": "urbanmove-test", "aud": ["fleet"], "sub": "%s", "subject_type": "service", "scope": "%s",
+                {"iss": "urbanmove-test", "aud": ["%s"], "sub": "%s", "subject_type": "service", "scope": "%s",
                  "iat": %d, "exp": %d}
-                """.formatted(id, scope, issuedAt, issuedAt + 900)));
+                """.formatted(audience, id, scope, issuedAt, issuedAt + 900)));
     }
 
     @ParameterizedTest
@@ -82,12 +84,31 @@ class ServiceTokenTest {
     }
 
     @Test
+    void fleetCannotChooseAnotherAudienceOrScope() throws Exception {
+        var result = mvc.perform(post("/auth/token").header("Authorization", basic("fleet", FLEET_SECRET))
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("grant_type", "client_credentials")
+                        .param("audience", "fleet").param("scope", "fleet.assign"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope").value("geolocation.membership.read"))
+                .andReturn().getResponse();
+        String token = json.readTree(result.getContentAsString()).get("access_token").asText();
+        JsonNode claims = json.readTree(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
+        assertThat(claims.get("aud")).isEqualTo(json.readTree("[\"geolocation\"]"));
+        assertThat(claims.get("scope").asText()).isEqualTo("geolocation.membership.read");
+        mvc.perform(get("/auth/verify").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void anyWrongCredentialGetsTheSame401() throws Exception {
         for (String authorization : new String[] {
                 null,
                 basic("reservations", "secreto-incorrecto"),
                 basic("reservations", RENTALS_SECRET), // el secreto de otro servicio
                 basic("desconocido", RESERVATIONS_SECRET),
+                basic("fleet", RESERVATIONS_SECRET),
+                basic("rentals", FLEET_SECRET),
                 basic("reservations", ""),
                 "Basic " + encode("sin-separador"),
                 "Basic no es base64",

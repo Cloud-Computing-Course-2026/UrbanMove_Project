@@ -4,13 +4,20 @@ import java.util.List;
 
 /** Servicios que piden su propio token. Sus permisos están en el código: la configuración solo aporta id y secreto. */
 public enum ServiceAccount {
-    RESERVATIONS(Scope.FLEET_ASSIGN, Scope.FLEET_RELEASE, Scope.FLEET_HANDOFF),
-    RENTALS(Scope.FLEET_RELEASE, Scope.FLEET_START);
+    RESERVATIONS(TokenAudience.FOR_FLEET, Scope.FLEET_ASSIGN, Scope.FLEET_RELEASE, Scope.FLEET_HANDOFF),
+    RENTALS(TokenAudience.FOR_FLEET, Scope.FLEET_RELEASE, Scope.FLEET_START),
+    FLEET(TokenAudience.FOR_GEOLOCATION, Scope.GEOLOCATION_MEMBERSHIP_READ);
 
+    private final List<String> audience;
     private final List<Scope> scopes;
 
-    ServiceAccount(Scope... scopes) {
+    ServiceAccount(List<String> audience, Scope... scopes) {
+        this.audience = audience;
         this.scopes = List.of(scopes);
+    }
+
+    public List<String> audience() {
+        return audience;
     }
 
     public List<Scope> scopes() {

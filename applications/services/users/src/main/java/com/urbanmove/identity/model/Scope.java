@@ -13,7 +13,8 @@ public enum Scope {
     FLEET_RELEASE("fleet.release"),
     FLEET_MAINTENANCE("fleet.maintenance"),
     FLEET_AUDIT("fleet.audit"),
-    FLEET_PURCHASE("fleet.purchase");
+    FLEET_PURCHASE("fleet.purchase"),
+    GEOLOCATION_MEMBERSHIP_READ("geolocation.membership.read");
 
     private final String value;
 

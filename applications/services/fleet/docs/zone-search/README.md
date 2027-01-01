@@ -82,10 +82,10 @@ scope yields 403. All errors use application/problem+json.
 
 ## Dependencies and acceptance
 
-Identity must provision Fleet as a service client for audience geolocation,
+Identity supports Fleet via `FLEET_CLIENT_SECRET` for audience geolocation,
 subject fleet and scope geolocation.membership.read under the
 [F12 token extension](../../../users/docs/contrato-token.md#f12-service-grant).
-Use client credentials and a service token exclusively for Geolocation.
+Fleet consumption and Geolocation validation are pending. Use client credentials and a service token exclusively for Geolocation.
 Never forward the user's token. Deploy Identity support and Geolocation first,
 then Fleet and finally opt-in search clients. Roll back by disabling the new
 client flow first. Never substitute unfiltered results for a zone search.

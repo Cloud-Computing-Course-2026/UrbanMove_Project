@@ -1,6 +1,6 @@
 # Contrato del token de Identidad
 
-**Versión 1.1.0 · 30 de diciembre de 2026.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad emite estos tokens, y Usuarios e Historial los validan. La validación en Flota es F07 ([#29](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/29)). El trabajo se siguió en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
+**Version 1.2.0.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad emite estos tokens, y Usuarios e Historial los validan. La validación en Flota es F07 ([#29](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/29)). El trabajo se siguió en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
 
 Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son JWT firmados con HS256 y la clave `JWT_SECRET`.
 
@@ -9,8 +9,8 @@ Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son 
 | Claim | Token de persona | Token de servicio |
 | --- | --- | --- |
 | `iss` | Emisor del entorno, configurado con `JWT_ISSUER`: `urbanmove-local` o `urbanmove-aws` | Igual |
-| `aud` | `["users", "history", "fleet", "reservations"]` | `["fleet"]` |
-| `sub` | UUID del usuario | Id del cliente: `reservations` o `rentals` |
+| `aud` | `["users", "history", "fleet", "reservations"]` | `["fleet"]` for Reservations and Rentals, `["geolocation"]` for Fleet |
+| `sub` | UUID del usuario | Client ID: `reservations`, `rentals` or `fleet` |
 | `subject_type` | `user` | `service` |
 | `scope` | Permisos según el rol, separados por espacios | Permisos del servicio, separados por espacios |
 | `email`, `role` | Presentes. `role` es `USER`, `MAINTENANCE` o `ADMIN` | Ausentes |
@@ -32,6 +32,7 @@ Los nombres son los de la [especificación de Flota](../../fleet/docs/especifica
 | ADMIN | `fleet.read fleet.inventory fleet.audit fleet.purchase` |
 | Reservas (`reservations`) | `fleet.assign fleet.release fleet.handoff` |
 | Viajes (`rentals`) | `fleet.release fleet.start` |
+| Fleet (`fleet`) | `geolocation.membership.read` |
 
 `fleet.assign` y `fleet.release` nunca se conceden a personas. Solo ADMIN recibe `fleet.purchase` para registrar y consultar compras. `fleet.relocate` sigue reservado para F10.
 
@@ -97,12 +98,12 @@ Un servicio puede probar su validación sin arrancar Identidad firmando tokens e
 
 ## F12 service grant
 
-**Proposed token contract 1.2.0-draft.1 for #88.** The current 1.1.0 grants
-and published [Identity API](../src/main/resources/static/openapi.yaml) remain
-unchanged until implementation. The following extension applies only to
+**Identity 1.2.0 for #88.** The [token endpoint](../src/main/resources/static/openapi.yaml)
+supports the Fleet grant. Geolocation enforcement and Fleet consumption remain
+pending. The grant applies only to
 [Fleet zone search](../../fleet/docs/zone-search/README.md).
 
-Register `fleet` as a confidential service client. Use HTTP Basic with
+Set `FLEET_CLIENT_SECRET` to enable the reserved client ID `fleet`. Use HTTP Basic with
 `POST /auth/token` and form data `grant_type=client_credentials`.
 Identity derives the audience and scope from the client registration.
 Issue the following claims in addition to the existing issuer and time claims
@@ -127,11 +128,11 @@ Geolocation applies the existing token checks with its own audience (401 for
 invalid credentials). For a valid token require `subject_type=service`,
 `sub=fleet` and the exact scope entry above (403 on authorization failure).
 Fleet maps internal authentication and authorization failures to 503.
-Update the published token operation when implementing this grant.
+
 
 ## Cómo obtiene su token un servicio
 
-Reservas y Viajes usan el flujo *client credentials* de OAuth 2.0, cada uno con su propio id y secreto, que llegan por variable de entorno:
+Reservations, Rentals and Fleet use OAuth 2.0 client credentials with separate secrets. Fleet has a fixed client ID.
 
 ```http
 POST /auth/token

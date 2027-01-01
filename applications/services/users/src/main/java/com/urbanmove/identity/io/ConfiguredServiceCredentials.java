@@ -28,12 +28,17 @@ public class ConfiguredServiceCredentials implements ServiceCredentials {
             @Value("${identity.clients.reservations.id:}") String reservationsId,
             @Value("${identity.clients.reservations.secret:}") String reservationsSecret,
             @Value("${identity.clients.rentals.id:}") String rentalsId,
-            @Value("${identity.clients.rentals.secret:}") String rentalsSecret) {
+            @Value("${identity.clients.rentals.secret:}") String rentalsSecret,
+            @Value("${identity.clients.fleet.secret:}") String fleetSecret) {
         if (reservationsId.equals(rentalsId)) {
             throw new IllegalStateException("RESERVATIONS_CLIENT_ID y RENTALS_CLIENT_ID deben ser distintos");
         }
+        if ("fleet".equals(reservationsId) || "fleet".equals(rentalsId)) {
+            throw new IllegalStateException("Client ID fleet is reserved for Fleet");
+        }
         register(ServiceAccount.RESERVATIONS, reservationsId, reservationsSecret);
         register(ServiceAccount.RENTALS, rentalsId, rentalsSecret);
+        register(ServiceAccount.FLEET, "fleet", fleetSecret);
     }
 
     @Override

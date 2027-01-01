@@ -10,7 +10,8 @@ public final class TokenAudience {
     /** Nombre de este servicio, Usuarios: Identidad y Perfiles. */
     public static final String USERS = "users";
     public static final List<String> FOR_PEOPLE = List.of(USERS, "history", "fleet", "reservations");
-    public static final List<String> FOR_SERVICES = List.of("fleet");
+    public static final List<String> FOR_FLEET = List.of("fleet");
+    public static final List<String> FOR_GEOLOCATION = List.of("geolocation");
 
     private TokenAudience() {
     }
