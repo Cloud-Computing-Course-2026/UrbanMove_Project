@@ -13,6 +13,9 @@ public final class TokenAudience {
     public static final List<String> FOR_FLEET = List.of("fleet");
     public static final List<String> FOR_GEOLOCATION = List.of("geolocation");
 
+    public static final List<String> FOR_ANALYTICS = List.of("analytics");
+    public static final List<String> FOR_STATIONS = List.of("stations");
+
     private TokenAudience() {
     }
 }

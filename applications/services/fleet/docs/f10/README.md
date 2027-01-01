@@ -9,7 +9,7 @@
 
 Fleet owns proposals, decisions, orders and vehicle exclusion (ADR-01, ADR-14,
 ADR-17). All integrations use ports and public service contracts (ADR-16).
-No component reads another database. These are proposed grants for Identity.
+No component reads another database. Identity 1.3.0 issues the grants below.
 Require a valid Fleet audience, issuer, signature, lifetime, subject and scope
 on every call, including retries. Reject invalid credentials with 401 and
 insufficient grants or an actor mismatch with 403 before exposing resource data.
@@ -120,7 +120,7 @@ Review the [Stations protocol](../../../stations/docs/f10/README.md),
 [Analytics window](../../../analytics/docs/f10/README.md),
 [scheduler mapping](../../../../lambdas/relocation_proposal/README.md) and
 [Identity grants](../../../users/docs/f10/README.md) together.
-These dependencies and consumer bindings are proposals.
+Stations, Analytics, scheduler integration and consumer bindings are proposals.
 No live endpoint, migration, permission or broker change ships here.
 Integrate additively into Fleet v3.2.0 after agreement, preserving v3.1.0
 operations and vehicle events (ADR-13). Run from the repository root with

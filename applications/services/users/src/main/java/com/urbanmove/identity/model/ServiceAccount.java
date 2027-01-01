@@ -6,7 +6,10 @@ import java.util.List;
 public enum ServiceAccount {
     RESERVATIONS(TokenAudience.FOR_FLEET, Scope.FLEET_ASSIGN, Scope.FLEET_RELEASE, Scope.FLEET_HANDOFF),
     RENTALS(TokenAudience.FOR_FLEET, Scope.FLEET_RELEASE, Scope.FLEET_START),
-    FLEET(TokenAudience.FOR_GEOLOCATION, Scope.GEOLOCATION_MEMBERSHIP_READ);
+    FLEET(TokenAudience.FOR_GEOLOCATION, Scope.GEOLOCATION_MEMBERSHIP_READ),
+    RELOCATION_DEMAND(TokenAudience.FOR_ANALYTICS, Scope.ANALYTICS_RELOCATION_READ),
+    RELOCATION_PROPOSAL(TokenAudience.FOR_FLEET, Scope.FLEET_RELOCATION_PROPOSE),
+    FLEET_RELOCATION(TokenAudience.FOR_STATIONS, Scope.STATIONS_RELOCATION_MANAGE);
 
     private final List<String> audience;
     private final List<Scope> scopes;

@@ -1,7 +1,9 @@
 openapi: 3.1.0
 info:
   title: UrbanMove Identity
-  version: 1.2.0
+  version: 1.3.0
+  x-additional-user-scopes:
+    ADMIN: [fleet.relocate]
   description: 'Autenticación, tokens JWT y roles (USER, MAINTENANCE, ADMIN).
 
     Todas las respuestas devuelven la cabecera X-Correlation-ID; los errores son application/problem+json.
@@ -120,14 +122,22 @@ paths:
     post:
       summary: Token para un servicio (client credentials de OAuth 2.0)
       description: >-
-        Service credentials determine the audience and permissions. Reservations
-        and Rentals receive tokens for Fleet. Fleet (client ID fleet) receives
-        only geolocation.membership.read for audience geolocation. Service tokens
-        have no refresh token and cannot be used as personal credentials.
+        Credentials select a fixed grant. Reservations and Rentals target Fleet.
+        The fleet client targets Geolocation only. F10 adds three isolated
+        clients listed in x-service-grants. No service refresh token or user role.
       x-service-grants:
         fleet:
           aud: [geolocation]
           scope: geolocation.membership.read
+        relocation_demand:
+          aud: [analytics]
+          scope: analytics.relocation.read
+        relocation_proposal:
+          aud: [fleet]
+          scope: fleet.relocation.propose
+        fleet_relocation:
+          aud: [stations]
+          scope: stations.relocation.manage
       security:
       - clientBasic: []
       parameters:
@@ -473,9 +483,9 @@ components:
       properties:
         access_token:
           type: string
-          description: HS256 JWT with iss, sub, subject_type=service, scope and
-            a single audience (fleet for Reservations and Rentals, geolocation
-            for Fleet). No email or role.
+          description: >-
+            HS256 JWT with iss, sub equal to client ID, subject_type=service,
+            scope, iat, exp and one audience in aud. No email or role.
         token_type:
           type: string
           enum:
