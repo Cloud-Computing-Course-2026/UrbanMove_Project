@@ -29,16 +29,23 @@ public class ConfiguredServiceCredentials implements ServiceCredentials {
             @Value("${identity.clients.reservations.secret:}") String reservationsSecret,
             @Value("${identity.clients.rentals.id:}") String rentalsId,
             @Value("${identity.clients.rentals.secret:}") String rentalsSecret,
-            @Value("${identity.clients.fleet.secret:}") String fleetSecret) {
+            @Value("${identity.clients.fleet.secret:}") String fleetSecret,
+            @Value("${identity.clients.relocation-demand.secret:}") String demandSecret,
+            @Value("${identity.clients.relocation-proposal.secret:}") String proposalSecret,
+            @Value("${identity.clients.fleet-relocation.secret:}") String stationSecret) {
         if (reservationsId.equals(rentalsId)) {
             throw new IllegalStateException("RESERVATIONS_CLIENT_ID y RENTALS_CLIENT_ID deben ser distintos");
         }
-        if ("fleet".equals(reservationsId) || "fleet".equals(rentalsId)) {
-            throw new IllegalStateException("Client ID fleet is reserved for Fleet");
+        var reserved = List.of("fleet", "relocation_demand", "relocation_proposal", "fleet_relocation");
+        if (reserved.contains(reservationsId) || reserved.contains(rentalsId)) {
+            throw new IllegalStateException("Client ID reserved for a fixed service account");
         }
         register(ServiceAccount.RESERVATIONS, reservationsId, reservationsSecret);
         register(ServiceAccount.RENTALS, rentalsId, rentalsSecret);
         register(ServiceAccount.FLEET, "fleet", fleetSecret);
+        register(ServiceAccount.RELOCATION_DEMAND, "relocation_demand", demandSecret);
+        register(ServiceAccount.RELOCATION_PROPOSAL, "relocation_proposal", proposalSecret);
+        register(ServiceAccount.FLEET_RELOCATION, "fleet_relocation", stationSecret);
     }
 
     @Override
@@ -65,6 +72,11 @@ public class ConfiguredServiceCredentials implements ServiceCredentials {
         if (secret.length < MIN_SECRET_BYTES) {
             throw new IllegalStateException(
                     account + "_CLIENT_SECRET demasiado corto: se necesitan al menos " + MIN_SECRET_BYTES + " bytes");
+        }
+        if (account != ServiceAccount.RESERVATIONS && account != ServiceAccount.RENTALS
+                && account != ServiceAccount.FLEET
+                && entries.stream().anyMatch(entry -> MessageDigest.isEqual(entry.secret(), secret))) {
+            throw new IllegalStateException(account + " must have a distinct client secret");
         }
         entries.add(new Entry(new ServiceClient(clientId, account), secret));
     }

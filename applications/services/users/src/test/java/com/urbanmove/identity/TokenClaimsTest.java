@@ -42,7 +42,7 @@ class TokenClaimsTest {
     @CsvSource({
             "USER, fleet.read",
             "MAINTENANCE, fleet.read fleet.maintenance",
-            "ADMIN, fleet.read fleet.inventory fleet.audit fleet.purchase"})
+            "ADMIN, fleet.read fleet.inventory fleet.audit fleet.purchase fleet.relocate"})
     void eachRoleGetsExactlyItsScopes(Role role, String expectedScope) throws Exception {
         assertThat(scopeOf(role)).isEqualTo(expectedScope);
     }

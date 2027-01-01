@@ -1,8 +1,8 @@
-# Identity 1.3.0 draft · F10 grants
+# Identity 1.3.0 · F10 grants
 
-Proposal only. Apply the [OpenAPI overlay](grants.overlay.yaml) to
-[Identity 1.2.0](../../src/main/resources/static/openapi.yaml) for review.
-It extends the grant map and documents a role addition. The published paths,
+Identity implements issuance. The [published OpenAPI](../../src/main/resources/static/openapi.yaml)
+incorporates the grant overlay from PR #97. Enforcement by F10 consumers
+is pending. The published paths,
 token format and existing accounts in the [token contract](../contrato-token.md)
 remain unchanged. Identity owns issuance. Resource services authorize every
 request, including retries, before reading business state.
@@ -13,7 +13,11 @@ request, including retries, before reading business state.
 | Same function submitting a proposal | relocation_proposal | fleet | fleet.relocation.propose |
 | Fleet coordinating occupancy | fleet_relocation | stations | stations.relocation.manage |
 
-Use separate secrets and token caches keyed by client ID and audience.
+Set `RELOCATION_DEMAND_CLIENT_SECRET`, `RELOCATION_PROPOSAL_CLIENT_SECRET`
+and `FLEET_RELOCATION_CLIENT_SECRET` independently. A blank value disables
+only that client. Use distinct random secrets of at least 32 bytes. Identity
+rejects short or reused F10 secrets and reserved client ID collisions at startup.
+Use separate token caches keyed by client ID and audience.
 Keep the existing `fleet` client exclusively for Geolocation. Never forward a
 person's token or let request parameters select grants. The function can
 neither decide nor command orders. Fleet cannot submit proposals using its

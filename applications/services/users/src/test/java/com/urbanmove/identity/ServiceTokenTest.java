@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -37,6 +38,9 @@ class ServiceTokenTest {
     private static final String RESERVATIONS_SECRET = "test-only-reservations-client-secret-0123456789";
     private static final String FLEET_SECRET = "test-only-fleet-client-secret-0123456789";
     private static final String RENTALS_SECRET = "test-only-rentals-client-secret-0123456789";
+    private static final String DEMAND_SECRET = "test-only-relocation_demand-client-secret-0123456789";
+    private static final String PROPOSAL_SECRET = "test-only-relocation_proposal-client-secret-0123456789";
+    private static final String RELOCATION_SECRET = "test-only-fleet_relocation-client-secret-0123456789";
 
     @Autowired
     private MockMvc mvc;
@@ -47,7 +51,10 @@ class ServiceTokenTest {
     @CsvSource({
             "reservations, " + RESERVATIONS_SECRET + ", fleet, fleet.assign fleet.release fleet.handoff",
             "rentals, " + RENTALS_SECRET + ", fleet, fleet.release fleet.start",
-            "fleet, " + FLEET_SECRET + ", geolocation, geolocation.membership.read"})
+            "fleet, " + FLEET_SECRET + ", geolocation, geolocation.membership.read",
+            "relocation_demand, " + DEMAND_SECRET + ", analytics, analytics.relocation.read",
+            "relocation_proposal, " + PROPOSAL_SECRET + ", fleet, fleet.relocation.propose",
+            "fleet_relocation, " + RELOCATION_SECRET + ", stations, stations.relocation.manage"})
     void eachServiceGetsItsOwnTokenWithoutPersonalData(String id, String secret, String audience, String scope) throws Exception {
         JsonNode response = json.readTree(requestToken(basic(id, secret))
                 .andExpect(status().isOk())
@@ -83,21 +90,45 @@ class ServiceTokenTest {
                 .andExpect(status().isUnauthorized());
     }
 
-    @Test
-    void fleetCannotChooseAnotherAudienceOrScope() throws Exception {
-        var result = mvc.perform(post("/auth/token").header("Authorization", basic("fleet", FLEET_SECRET))
+    @ParameterizedTest
+    @CsvSource({
+            "fleet, " + FLEET_SECRET + ", geolocation, geolocation.membership.read",
+            "relocation_demand, " + DEMAND_SECRET + ", analytics, analytics.relocation.read",
+            "relocation_proposal, " + PROPOSAL_SECRET + ", fleet, fleet.relocation.propose",
+            "fleet_relocation, " + RELOCATION_SECRET + ", stations, stations.relocation.manage"})
+    void clientCannotChooseAnotherAudienceOrScope(String id, String secret, String audience, String scope) throws Exception {
+        var result = mvc.perform(post("/auth/token").header("Authorization", basic(id, secret))
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("grant_type", "client_credentials")
-                        .param("audience", "fleet").param("scope", "fleet.assign"))
+                        .param("audience", "users").param("scope", "fleet.assign fleet.relocate"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.scope").value("geolocation.membership.read"))
+                .andExpect(jsonPath("$.scope").value(scope))
                 .andReturn().getResponse();
         String token = json.readTree(result.getContentAsString()).get("access_token").asText();
         JsonNode claims = json.readTree(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
-        assertThat(claims.get("aud")).isEqualTo(json.readTree("[\"geolocation\"]"));
-        assertThat(claims.get("scope").asText()).isEqualTo("geolocation.membership.read");
+        assertThat(claims.get("aud")).isEqualTo(json.createArrayNode().add(audience));
+        assertThat(claims.get("scope").asText()).isEqualTo(scope);
         mvc.perform(get("/auth/verify").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminGetsRelocationPermissionOnLoginAndRefresh() throws Exception {
+        JsonNode login = json.readTree(mvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(Map.of("email", "admin@test.local", "password", "test-only-admin-password"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode refresh = json.readTree(mvc.perform(post("/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(Map.of("refreshToken", login.get("refreshToken").asText()))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        for (JsonNode session : new JsonNode[] {login, refresh}) {
+            String token = session.get("accessToken").asText();
+            JsonNode claims = json.readTree(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
+            assertThat(claims.get("role").asText()).isEqualTo("ADMIN");
+            assertThat(claims.get("subject_type").asText()).isEqualTo("user");
+            assertThat(claims.get("scope").asText().split(" ")).contains("fleet.relocate");
+        }
     }
 
     @Test
@@ -109,6 +140,10 @@ class ServiceTokenTest {
                 basic("desconocido", RESERVATIONS_SECRET),
                 basic("fleet", RESERVATIONS_SECRET),
                 basic("rentals", FLEET_SECRET),
+                basic("relocation_demand", PROPOSAL_SECRET),
+                basic("relocation_proposal", DEMAND_SECRET),
+                basic("fleet_relocation", FLEET_SECRET),
+                basic("fleet", RELOCATION_SECRET),
                 basic("reservations", ""),
                 "Basic " + encode("sin-separador"),
                 "Basic no es base64",
