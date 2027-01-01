@@ -99,8 +99,7 @@ Un servicio puede probar su validación sin arrancar Identidad firmando tokens e
 ## F12 service grant
 
 **Identity 1.2.0 for #88.** The [token endpoint](../src/main/resources/static/openapi.yaml)
-supports the Fleet grant. Geolocation enforcement and Fleet consumption remain
-pending. The grant applies only to
+supports the Fleet grant. Geolocation enforces the grant. Fleet consumption remains pending. The grant applies only to
 [Fleet zone search](../../fleet/docs/zone-search/README.md).
 
 Set `FLEET_CLIENT_SECRET` to enable the reserved client ID `fleet`. Use HTTP Basic with

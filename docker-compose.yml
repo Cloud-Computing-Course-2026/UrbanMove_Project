@@ -259,6 +259,9 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_geolocation
       DB_USER: geolocation
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_ISSUER: ${JWT_ISSUER:-urbanmove-local}
+      GEOLOCATION_POSITION_MAX_AGE_SECONDS: ${GEOLOCATION_POSITION_MAX_AGE_SECONDS-120}
       DB_PASSWORD: ${GEOLOCATION_DB_PASSWORD:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'

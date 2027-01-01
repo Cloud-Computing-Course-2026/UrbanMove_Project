@@ -1,10 +1,10 @@
 # F12 - Available vehicle search by zone
 
-**Proposed for US-05 (#7) and US-03 (#8). No endpoints deployed.**
+**F12 (#88) for US-05 (#7) and US-03 (#8).**
 The [Fleet addition](openapi.yaml) targets 3.1.0 on the existing v3 API.
 The [Geolocation operation](../../../geolocation/docs/zone-membership.yaml)
-is a proposed first internal interface. Draft 2 records the F12 decisions for
-review under #88. Implementation and cross-service verification are pending.
+is implemented in Geolocation 1.0.0. Fleet search and cross-service
+verification are pending.
 
 ## Ownership and compatibility
 
@@ -64,8 +64,7 @@ scope yields 403. All errors use application/problem+json.
    an initial policy to verify against telemetry cadence before rollout.
    Geolocation owns the administrative boolean `active`. Unknown zones and
    `active=false` yield 404. An active zone with an unusable geofence or an
-   invalid freshness policy yields 503. The initial zone schema still lacks
-   the flag. Fleet cannot override either decision.
+   invalid freshness policy yields 503. Migration V2 adds the flag, initially false. Fleet cannot override either decision.
 4. Continue after the last scanned candidate even when a batch has no matches.
    Stop at limit + 1 matches or exhaustion. Return at most limit items.
    Only if another match exists, issue an opaque cursor bound to this operation,
@@ -85,7 +84,7 @@ scope yields 403. All errors use application/problem+json.
 Identity supports Fleet via `FLEET_CLIENT_SECRET` for audience geolocation,
 subject fleet and scope geolocation.membership.read under the
 [F12 token extension](../../../users/docs/contrato-token.md#f12-service-grant).
-Fleet consumption and Geolocation validation are pending. Use client credentials and a service token exclusively for Geolocation.
+Fleet consumption is pending. Use client credentials and a service token exclusively for Geolocation.
 Never forward the user's token. Deploy Identity support and Geolocation first,
 then Fleet and finally opt-in search clients. Roll back by disabling the new
 client flow first. Never substitute unfiltered results for a zone search.
