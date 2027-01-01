@@ -73,7 +73,7 @@ public class JwtManager implements AccessTokens {
 
     @Override
     public String generateServiceToken(ServiceClient client) {
-        return token(client.clientId(), "service", TokenAudience.FOR_SERVICES, client.account().scopes()).compact();
+        return token(client.clientId(), "service", client.account().audience(), client.account().scopes()).compact();
     }
 
     /** Lo común a los dos tipos de token: emisor, audiencia, sujeto, permisos, caducidad y firma. */

@@ -14,8 +14,9 @@ class ServiceCredentialsTest {
 
     @Test
     void serviceWithoutSecretIsDisabledAndTheOtherStillWorks() {
-        var credentials = new ConfiguredServiceCredentials("reservations", "", "rentals", SECRET);
+        var credentials = new ConfiguredServiceCredentials("reservations", "", "rentals", SECRET, "");
 
+        assertThat(credentials.authenticate("fleet", SECRET)).isEmpty();
         assertThat(credentials.authenticate("reservations", "")).isEmpty();
         assertThat(credentials.authenticate("reservations", SECRET)).isEmpty();
         assertThat(credentials.authenticate("rentals", SECRET))
@@ -29,8 +30,17 @@ class ServiceCredentialsTest {
         assertRejected("rentals", SECRET, "deben ser distintos");
     }
 
+    @Test
+    void fleetRequiresAnExclusiveIdAndLongSecret() {
+        assertRejected("fleet", SECRET, "reserved");
+        assertThatThrownBy(() -> new ConfiguredServiceCredentials("reservations", "", "fleet", SECRET, ""))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("reserved");
+        assertThatThrownBy(() -> new ConfiguredServiceCredentials("reservations", "", "rentals", "", "short"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("FLEET_CLIENT_SECRET");
+    }
+
     private static void assertRejected(String reservationsId, String reservationsSecret, String message) {
-        assertThatThrownBy(() -> new ConfiguredServiceCredentials(reservationsId, reservationsSecret, "rentals", SECRET))
+        assertThatThrownBy(() -> new ConfiguredServiceCredentials(reservationsId, reservationsSecret, "rentals", SECRET, ""))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining(message);
     }
 }

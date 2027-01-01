@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: UrbanMove Identity
-  version: 1.1.0
+  version: 1.2.0
   description: 'Autenticación, tokens JWT y roles (USER, MAINTENANCE, ADMIN).
 
     Todas las respuestas devuelven la cabecera X-Correlation-ID; los errores son application/problem+json.
@@ -119,8 +119,15 @@ paths:
   /auth/token:
     post:
       summary: Token para un servicio (client credentials de OAuth 2.0)
-      description: Solo para Reservas y Viajes. El token vale para Flota y no sirve
-        como token de una persona. No hay refresh token; al caducar se pide otro.
+      description: >-
+        Service credentials determine the audience and permissions. Reservations
+        and Rentals receive tokens for Fleet. Fleet (client ID fleet) receives
+        only geolocation.membership.read for audience geolocation. Service tokens
+        have no refresh token and cannot be used as personal credentials.
+      x-service-grants:
+        fleet:
+          aud: [geolocation]
+          scope: geolocation.membership.read
       security:
       - clientBasic: []
       parameters:
@@ -466,8 +473,9 @@ components:
       properties:
         access_token:
           type: string
-          description: JWT HS256 con iss, aud=[fleet], sub=id del servicio, subject_type=service
-            y scope. Sin email ni role
+          description: HS256 JWT with iss, sub, subject_type=service, scope and
+            a single audience (fleet for Reservations and Rentals, geolocation
+            for Fleet). No email or role.
         token_type:
           type: string
           enum:
