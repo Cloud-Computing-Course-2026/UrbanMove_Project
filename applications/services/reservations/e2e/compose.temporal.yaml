@@ -1,4 +1,4 @@
-# Entorno desechable para probar Reservas con Identidad y Flota reales. Se añade a docker-compose.yml:
+# Entorno desechable para probar Reservas con Identidad, Flota, Historial y el lago reales. Se añade a docker-compose.yml:
 # cambia el nombre de todos los volúmenes para no tocar los de desarrollo, y limita la memoria.
 name: urbanmove-reservas-prueba
 services:
@@ -13,6 +13,12 @@ services:
       FLEET_EVENTS_PILOT_QUEUE: 'false'
       JAVA_TOOL_OPTIONS: *java
   reservations-service:
+    environment:
+      JAVA_TOOL_OPTIONS: *java
+  history-service:
+    environment:
+      JAVA_TOOL_OPTIONS: *java
+  analytics-service:
     environment:
       JAVA_TOOL_OPTIONS: *java
 volumes:

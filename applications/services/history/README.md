@@ -6,7 +6,7 @@ Servicio de solo lectura que construye el historial de actividad a partir de eve
 
 | Parte | Estado |
 | --- | --- |
-| Historial de usuario | Altas y reservas. Las de reservas aparecerán cuando ese servicio publique sus eventos (#1). Faltan los viajes, pendientes de que #2 publique los suyos |
+| Historial de usuario | Altas y reservas. Faltan los viajes, pendientes de que #2 publique los suyos |
 | Historial de vehículo | Pendiente, segundo incremento. La auditoría de cambios de cada vehículo pertenece a Flota |
 
 ## API

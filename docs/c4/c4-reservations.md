@@ -1,6 +1,6 @@
 # Contenedores del dominio de Reservas
 
-La vista aplica ADR-14, ADR-17 y ADR-19. ADR-03 y ADR-08 siguen propuestos en el [registro](../adr/README.md). La API, la persistencia, la coordinación con Flota y la operación de caducidad están implementadas. Siguen pendientes el planificador que la active y la publicación de eventos.
+La vista aplica ADR-14, ADR-17 y ADR-19. ADR-03 y ADR-08 siguen propuestos en el [registro](../adr/README.md). La API, la persistencia, la coordinación con Flota, la operación de caducidad y la publicación de eventos están implementadas. Sigue pendiente el planificador que active la caducidad.
 
 ~~~mermaid
 C4Container
@@ -10,15 +10,17 @@ C4Container
     Container_Boundary(system, "UrbanMove") {
         Container(api, "Reservas", "Java / REST", "Casos de uso y puertos")
         ContainerDb(db, "Datos de Reservas", "Persistencia propia", "Reservas y outbox")
-        ContainerQueue(bus, "Bus de eventos", "Adaptador de mensajería", "Entrega por contrato")
+        ContainerQueue(bus, "Bus de eventos", "RabbitMQ / exchange urbanmove.events", "Entrega por contrato")
+        Container(history, "Historial", "Java / consumidor", "Actividad de cada usuario")
         Container(ingest, "Ingesta", "Python / adaptador de objetos", "Valida y almacena eventos")
         ContainerDb(lake, "Data Lake", "Almacenamiento de objetos", "raw / trusted / curated")
     }
     Rel(user, api, "Solicita y consulta", "REST")
     Rel(scheduler, api, "Solicita expiración idempotente", "Contrato interno")
     Rel(api, db, "Transacción local", "Puerto de persistencia")
-    Rel(api, bus, "Publicación mediante outbox", "Puerto de eventos")
-    Rel(bus, ingest, "Suscripción propia", "Contrato asíncrono")
+    Rel(api, bus, "Publica desde la outbox y espera confirmación", "CloudEvents / AMQP")
+    Rel(bus, history, "Cola propia", "CloudEvents / AMQP")
+    Rel(bus, ingest, "Cola propia", "CloudEvents / AMQP")
     Rel(ingest, lake, "Escribe objetos", "Puerto de almacenamiento")
 ~~~
 

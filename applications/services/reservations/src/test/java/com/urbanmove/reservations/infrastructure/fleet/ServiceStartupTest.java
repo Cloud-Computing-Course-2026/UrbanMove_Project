@@ -17,9 +17,10 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Arranque como en producción: con el reconciliador en marcha, pero sin configurar Flota ni las credenciales. */
-@SpringBootTest(properties = {"reservations.fleet.url=", "reservations.identity.url=", "reservations.identity.client-secret="})
-@DirtiesContext // Para el reconciliador, que si no seguiría actuando durante las demás pruebas.
+/** Arranque como en producción: con las tareas en marcha, pero sin Flota, sin credenciales y sin RabbitMQ. */
+@SpringBootTest(properties = {"reservations.fleet.url=", "reservations.identity.url=", "reservations.identity.client-secret=",
+        "spring.rabbitmq.port=1"})
+@DirtiesContext // Para las tareas, que si no seguirían actuando durante las demás pruebas.
 @EnabledIfEnvironmentVariable(named = TestDatabase.URL_VARIABLE, matches = ".+")
 class ServiceStartupTest {
     @Autowired
@@ -31,11 +32,12 @@ class ServiceStartupTest {
     static void configure(DynamicPropertyRegistry registry) {
         TestDatabase.configure(registry);
         registry.add("reservations.reconciler.enabled", () -> true);
+        registry.add("reservations.events.enabled", () -> true);
     }
 
     @Test
-    void startsWithTheReconcilerRunningEverySecondAndWithoutFleet() {
-        assertThat(scheduler.getScheduledTasks()).singleElement().satisfies(scheduled ->
+    void startsWithBothTasksRunningEverySecondWithoutFleetOrRabbitMq() {
+        assertThat(scheduler.getScheduledTasks()).hasSize(2).allSatisfy(scheduled ->
                 assertThat(((FixedDelayTask) scheduled.getTask()).getIntervalDuration()).isEqualTo(Duration.ofSeconds(1)));
         assertThat(fleet.claim(UUID.randomUUID(), UUID.randomUUID()).kind()).isEqualTo(Kind.NO_ANSWER);
     }

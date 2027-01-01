@@ -85,8 +85,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      # No espera a que esté sano: sin RabbitMQ también reserva y los eventos quedan pendientes.
       rabbitmq:
-        condition: service_healthy
+        condition: service_started
     ports:
     - 8106:8106
     environment:
@@ -106,6 +107,7 @@ services:
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-urbanmove}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-}
+      RESERVATIONS_EVENTS_ENABLED: ${RESERVATIONS_EVENTS_ENABLED:-true}
       URBANMOVE_INTERNAL_AUTH_TOKEN: ${URBANMOVE_INTERNAL_AUTH_TOKEN:-}
       URBANMOVE_RESERVATION_TTL_MINUTES: ${URBANMOVE_RESERVATION_TTL_MINUTES:-15}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'

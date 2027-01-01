@@ -30,7 +30,8 @@ public final class TestDatabase {
         registry.add("urbanmove.jwt.issuer", () -> TestTokens.ISSUER);
         registry.add("urbanmove.internal-auth-token", () -> TestTokens.INTERNAL);
         registry.add("management.server.port", () -> 0); // Varios contextos de prueba no chocan.
-        // Cada prueba lo ejecuta cuando le conviene.
+        // Cada prueba los ejecuta cuando le conviene.
         registry.add("reservations.reconciler.enabled", () -> false);
+        registry.add("reservations.events.enabled", () -> false);
     }
 }

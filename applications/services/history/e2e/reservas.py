@@ -1,7 +1,7 @@
 """Recorrido de los eventos de Reservas hasta GET /history/me, con Identidad, RabbitMQ y PostgreSQL reales.
 
 Uso, desde la raíz: python applications/services/history/e2e/reservas.py [opciones de docker compose]
-Publica en RabbitMQ los ejemplos del AsyncAPI de Reservas, que todavía no publica los suyos. Necesita PyYAML.
+Publica en RabbitMQ los ejemplos del AsyncAPI de Reservas, sin arrancar ese servicio. Necesita PyYAML.
 Las credenciales salen de .env, o del fichero de --env-file.
 """
 

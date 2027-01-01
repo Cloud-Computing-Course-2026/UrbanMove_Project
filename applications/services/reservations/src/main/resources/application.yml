@@ -21,9 +21,30 @@ spring:
   transaction:
     default-timeout: 10s
 
+  # RabbitMQ. La dirección y las credenciales llegan en SPRING_RABBITMQ_*. Solo se conecta al publicar, así que sin
+  # broker el servicio arranca. Los plazos suman menos que los 30 s que dura la reclamación de un evento.
+  rabbitmq:
+    connection-timeout: 3s
+    channel-rpc-timeout: 5s
+    requested-heartbeat: 15s
+    publisher-confirm-type: correlated # el broker confirma cada mensaje
+    publisher-returns: true
+    template:
+      mandatory: true # si ninguna cola lo recibe, lo devuelve en lugar de descartarlo
+
+  # Un hilo para el reconciliador y otro para el publicador: RabbitMQ caído no retrasa la liberación de vehículos.
+  task:
+    scheduling:
+      pool:
+        size: 2
+
 # Actuator en un puerto interno, como Usuarios e Historial: ni la salud ni las métricas se publican junto a la API.
 # La salud no depende de Flota ni de Identidad: sin ellas se puede consultar, cancelar y dejar reservas pendientes.
 management:
+  # Sin RabbitMQ se sigue reservando: los eventos esperan en la outbox.
+  health:
+    rabbit:
+      enabled: false
   server:
     port: ${MANAGEMENT_PORT:8182}
   endpoints:
@@ -65,3 +86,7 @@ reservations:
   reconciler:
     enabled: true
     interval: PT1S # @Scheduled solo admite milisegundos o este formato
+  # Publicador de la outbox. Desactivado, los eventos se guardan y esperan.
+  events:
+    enabled: ${RESERVATIONS_EVENTS_ENABLED:false}
+    interval: PT1S

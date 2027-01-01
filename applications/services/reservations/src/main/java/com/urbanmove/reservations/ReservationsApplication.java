@@ -3,9 +3,12 @@ package com.urbanmove.reservations;
 import com.urbanmove.reservations.application.CancelReservation;
 import com.urbanmove.reservations.application.ConfirmReservation;
 import com.urbanmove.reservations.application.CreateReservation;
+import com.urbanmove.reservations.application.EventTransport;
 import com.urbanmove.reservations.application.ExpireReservations;
 import com.urbanmove.reservations.application.FindReservation;
 import com.urbanmove.reservations.application.FleetAssignments;
+import com.urbanmove.reservations.application.PendingEvents;
+import com.urbanmove.reservations.application.PublishReservationEvents;
 import com.urbanmove.reservations.application.ReconcileAssignments;
 import com.urbanmove.reservations.application.ReservationEvents;
 import com.urbanmove.reservations.application.ReservationRepository;
@@ -62,6 +65,11 @@ public class ReservationsApplication {
     @Bean
     ReconcileAssignments reconcileAssignments(ReservationUseCases useCases) {
         return useCases.reconcile();
+    }
+
+    @Bean
+    PublishReservationEvents publishReservationEvents(PendingEvents pending, EventTransport transport) {
+        return new PublishReservationEvents(pending, transport);
     }
 
     public static void main(String[] args) {
