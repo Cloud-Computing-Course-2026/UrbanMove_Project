@@ -1,5 +1,7 @@
 # Estaciones
 
+[Proposed F10 occupancy and evidence API](docs/f10/README.md) is pending implementation.
+
 ## Estado actual
 
 Módulo Maven Java 17 agregado al reactor de 13 dominios. Tiene aplicación Spring Boot, salud Actuator, conexión privada PostgreSQL y migración Flyway en src/main/resources/db/migration.

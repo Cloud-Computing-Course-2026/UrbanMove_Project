@@ -27,7 +27,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/F10Page'}
-              example: {items: [{proposalId: 00000000-0000-4000-8000-000000000001, state: PENDING, version: 1, request: {demandWindowId: 00000000-0000-4000-8000-000000000005, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}], nextAfter: null}
+              example: {items: [{proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: PENDING, version: 1, request: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}], nextAfter: null}
         '400': {$ref: '#/components/responses/F10400'}
         '401': {$ref: '#/components/responses/F10401'}
         '403': {$ref: '#/components/responses/F10403'}
@@ -45,20 +45,20 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/F10Demand'}
-            example: {demandWindowId: 00000000-0000-4000-8000-000000000005, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}
+            example: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}
       responses:
         '201':
           description: First committed receipt
           content:
             application/json:
               schema: {$ref: '#/components/schemas/F10Proposal'}
-              example: {proposalId: 00000000-0000-4000-8000-000000000001, state: PENDING, version: 1, request: {demandWindowId: 00000000-0000-4000-8000-000000000005, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}
+              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: PENDING, version: 1, request: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}
         '200':
           description: Original receipt on identical replay
           content:
             application/json:
               schema: {$ref: '#/components/schemas/F10Proposal'}
-              example: {proposalId: 00000000-0000-4000-8000-000000000001, state: PENDING, version: 1, request: {demandWindowId: 00000000-0000-4000-8000-000000000005, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}
+              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: PENDING, version: 1, request: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}
         '400': {$ref: '#/components/responses/F10400'}
         '401': {$ref: '#/components/responses/F10401'}
         '403': {$ref: '#/components/responses/F10403'}
@@ -78,7 +78,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/F10Proposal'}
-              example: {proposalId: 00000000-0000-4000-8000-000000000001, state: PENDING, version: 1, request: {demandWindowId: 00000000-0000-4000-8000-000000000005, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}
+              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: PENDING, version: 1, request: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}
         '400': {$ref: '#/components/responses/F10400'}
         '401': {$ref: '#/components/responses/F10401'}
         '403': {$ref: '#/components/responses/F10403'}
@@ -106,13 +106,13 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/F10DecisionReceipt'}
-              example: {proposalId: 00000000-0000-4000-8000-000000000001, state: ACCEPTED, version: 2, order: {orderId: 00000000-0000-4000-8000-000000000001, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: RESERVED, version: 1, vehicleVersion: 4}}
+              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: ACCEPTED, version: 2, order: {orderId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: RESERVED, version: 1, vehicleVersion: 4}}
         '200':
           description: Original receipt on identical replay
           content:
             application/json:
               schema: {$ref: '#/components/schemas/F10DecisionReceipt'}
-              example: {proposalId: 00000000-0000-4000-8000-000000000001, state: ACCEPTED, version: 2, order: {orderId: 00000000-0000-4000-8000-000000000001, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: RESERVED, version: 1, vehicleVersion: 4}}
+              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: ACCEPTED, version: 2, order: {orderId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: RESERVED, version: 1, vehicleVersion: 4}}
         '400': {$ref: '#/components/responses/F10400'}
         '401': {$ref: '#/components/responses/F10401'}
         '403': {$ref: '#/components/responses/F10403'}
@@ -138,7 +138,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/F10Order'}
-              example: {orderId: 00000000-0000-4000-8000-000000000001, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: RESERVED, version: 1, vehicleVersion: 4}
+              example: {orderId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: RESERVED, version: 1, vehicleVersion: 4}
         '400': {$ref: '#/components/responses/F10400'}
         '401': {$ref: '#/components/responses/F10401'}
         '403': {$ref: '#/components/responses/F10403'}
@@ -167,13 +167,13 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/F10Order'}
-              example: {orderId: 00000000-0000-4000-8000-000000000001, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: IN_TRANSIT, version: 2, vehicleVersion: 4}
+              example: {orderId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: IN_TRANSIT, version: 2, vehicleVersion: 4}
         '200':
           description: Original receipt on identical replay
           content:
             application/json:
               schema: {$ref: '#/components/schemas/F10Order'}
-              example: {orderId: 00000000-0000-4000-8000-000000000001, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: IN_TRANSIT, version: 2, vehicleVersion: 4}
+              example: {orderId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: IN_TRANSIT, version: 2, vehicleVersion: 4}
         '400': {$ref: '#/components/responses/F10400'}
         '401': {$ref: '#/components/responses/F10401'}
         '403': {$ref: '#/components/responses/F10403'}
@@ -192,7 +192,7 @@ components:
       in: header
       required: true
       description: Strong proposal or order ETag returned by GET. One exact value.
-      schema: {type: string, example: '"proposal-00000000-0000-4000-8000-000000000001-1"'}
+      schema: {type: string, example: '"proposal-c15b9e96-9751-5dd1-a4bd-880a5c53ffdc-1"'}
   headers:
     F10Tag:
       description: Strong ETag for the returned proposal or order version.

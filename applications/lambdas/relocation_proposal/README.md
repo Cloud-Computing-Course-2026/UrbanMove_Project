@@ -1,5 +1,22 @@
 # Lambda: Propuesta de Recolocación (`relocation_proposal`)
 
+## Proposed F10 integration
+
+Use the scheduled occurrence in UTC to request the preceding closed 15-minute
+[Analytics window](../../services/analytics/docs/f10/README.md). Persist the
+window key across retries and backfill missed intervals in order. Never switch
+to the latest window after a timeout. Use the same input for local and cloud
+schedulers (ADR-06, ADR-19). Authenticate with the two distinct
+[Identity grants](../../services/users/docs/f10/README.md).
+
+For a null candidate finish without submitting. Otherwise PUT the candidate
+proposalId in the [Fleet path](../../services/fleet/docs/f10/openapi.yaml)
+and send only demandWindowId, originStationId, destinationStationId and
+vehicleType in the body. Treat 201 and identical 200 as success. Retry
+timeouts and 503 with bounded backoff, retaining unresolved windows for
+redrive. Surface conflicts for investigation without minting new IDs.
+The function never accepts proposals or commands orders.
+
 Caso de uso Python previsto para:
 - Analizar el balance de oferta y demanda por zona desde las proyecciones de demanda del mart de Movilidad, uno de los [tres marts adoptados](../../../docs/analitica.md).
 - Si una zona tiene menos de 3 recursos disponibles y más de 10 señales de demanda, buscar zonas con exceso del mismo tipo (>5) y proponer una orden de recolocación al dominio Flota mediante sus contratos, sin escribir directamente en sus tablas.
