@@ -1,0 +1,128 @@
+openapi: 3.0.3
+info:
+  title: Mobility relocation demand
+  version: 1.0.0-draft.1
+  description: Proposed only. See README.md for rule, provenance and UUID derivation.
+x-status: proposed
+security:
+  - bearer: []
+paths:
+  /api/v1/analytics/relocation-demand/windows/{windowStart}:
+    get:
+      operationId: getRelocationDemandWindow
+      summary: Read one finalized 15-minute window, stable across retries
+      x-subject-type: service
+      x-service-subjects: [relocation_demand]
+      x-scopes: [analytics.relocation.read]
+      x-audience: analytics
+      parameters:
+        - in: path
+          name: windowStart
+          required: true
+          schema:
+            type: string
+            format: date-time
+            pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:(00|15|30|45):00Z$'
+          example: '2026-12-29T12:00:00Z'
+      responses:
+        '200':
+          description: Immutable snapshot. Null candidate means no eligible route.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Window'}
+              example:
+                windowStart: '2026-12-29T12:00:00Z'
+                windowEnd: '2026-12-29T12:15:00Z'
+                demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729
+                generation: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+                ruleVersion: zone-balance-v1
+                observations:
+                  - zoneId: 00000000-0000-4000-8000-000000000001
+                    stationId: 00000000-0000-4000-8000-000000000003
+                    vehicleType: BICYCLE
+                    zoneDemand: 2
+                    zoneAvailable: 6
+                    stationAvailable: 6
+                    freeSlots: 0
+                  - zoneId: 00000000-0000-4000-8000-000000000002
+                    stationId: 00000000-0000-4000-8000-000000000004
+                    vehicleType: BICYCLE
+                    zoneDemand: 11
+                    zoneAvailable: 2
+                    stationAvailable: 2
+                    freeSlots: 1
+                candidate:
+                  proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc
+                  request:
+                    demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729
+                    originStationId: 00000000-0000-4000-8000-000000000003
+                    destinationStationId: 00000000-0000-4000-8000-000000000004
+                    vehicleType: BICYCLE
+        '400':
+          description: Invalid UTC timestamp, misaligned or not yet closed
+          content: &problem
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Missing or invalid Analytics token, including wrong audience
+          content: *problem
+        '403':
+          description: Wrong client, subject type or scope
+          content: *problem
+        '503':
+          description: Closed window has no complete projection or store is unavailable
+          headers:
+            Retry-After:
+              description: Delay in seconds before retrying the same window
+              schema: {type: integer, minimum: 1}
+          content: *problem
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Window:
+      type: object
+      required: [windowStart, windowEnd, demandWindowId, generation, ruleVersion, observations, candidate]
+      properties:
+        windowStart: {type: string, format: date-time}
+        windowEnd: {type: string, format: date-time}
+        demandWindowId: &uuid {type: string, format: uuid}
+        generation: {type: string, pattern: '^[0-9a-f]{64}$'}
+        ruleVersion: {type: string, enum: [zone-balance-v1]}
+        observations:
+          type: array
+          items: {$ref: '#/components/schemas/Observation'}
+        candidate:
+          type: object
+          nullable: true
+          required: [proposalId, request]
+          properties:
+            proposalId: *uuid
+            request:
+              type: object
+              additionalProperties: false
+              required: [demandWindowId, originStationId, destinationStationId, vehicleType]
+              properties:
+                demandWindowId: *uuid
+                originStationId: *uuid
+                destinationStationId: *uuid
+                vehicleType: &vehicleType {type: string, enum: [BICYCLE, SCOOTER]}
+    Observation:
+      type: object
+      required: [zoneId, stationId, vehicleType, zoneDemand, zoneAvailable, stationAvailable, freeSlots]
+      properties:
+        zoneId: *uuid
+        stationId: *uuid
+        vehicleType: *vehicleType
+        zoneDemand: &count {type: integer, minimum: 0}
+        zoneAvailable: *count
+        stationAvailable: *count
+        freeSlots: *count
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: {type: string, format: uri}
+        title: {type: string}
+        status: {type: integer, enum: [400, 401, 403, 503]}
+        detail: {type: string}

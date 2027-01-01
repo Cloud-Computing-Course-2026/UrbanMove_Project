@@ -1,0 +1,178 @@
+openapi: 3.0.3
+info:
+  title: Stations relocation evidence
+  version: 1.0.0-draft.1
+  description: Proposed contract only. README.md defines movement preconditions and recovery.
+x-status: proposed
+servers:
+  - url: http://localhost:8101
+security:
+  - bearer: []
+paths:
+  /api/v1/stations/relocations/{orderId}/intents/{intentId}:
+    put:
+      operationId: applyStationRelocationIntent
+      summary: Apply a fenced station action once
+      x-scopes: [stations.relocation.manage]
+      x-service-subjects: [fleet_relocation]
+      parameters:
+        - $ref: '#/components/parameters/Order'
+        - name: intentId
+          in: path
+          required: true
+          description: Globally unique evidenceId allocated before the request
+          schema: &uuid {type: string, format: uuid}
+          example: 00000000-0000-4000-8000-000000000007
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Intent'}
+            example: {action: PREPARE, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004}
+      responses:
+        '201':
+          description: First committed action
+          content: &receipt
+            application/json:
+              schema: {$ref: '#/components/schemas/Receipt'}
+              example: {orderId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, evidenceId: 00000000-0000-4000-8000-000000000007, preparationId: 00000000-0000-4000-8000-000000000007, action: PREPARE, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, stationId: 00000000-0000-4000-8000-000000000003, stationVersion: 12, destinationVersion: 9, destinationHeld: true, observedAt: '2026-12-29T12:16:00Z', issuedAt: '2026-12-29T12:17:00Z'}
+        '200':
+          description: Original immutable result on identical replay
+          content: *receipt
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/v1/stations/relocations/{orderId}/evidence/{evidenceId}:
+    get:
+      operationId: getStationRelocationEvidence
+      summary: Check receipt validity against the current preparation
+      x-scopes: [stations.relocation.manage]
+      x-service-subjects: [fleet_relocation]
+      parameters:
+        - $ref: '#/components/parameters/Order'
+        - name: evidenceId
+          in: path
+          required: true
+          schema: *uuid
+          example: 00000000-0000-4000-8000-000000000007
+      responses:
+        '200':
+          description: Current verification result. Never cache or reuse across commands.
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [current, receipt]
+                additionalProperties: false
+                properties:
+                  current: {type: boolean}
+                  receipt: {$ref: '#/components/schemas/Receipt'}
+              example: {current: true, receipt: {orderId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, evidenceId: 00000000-0000-4000-8000-000000000007, preparationId: 00000000-0000-4000-8000-000000000007, action: PREPARE, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, stationId: 00000000-0000-4000-8000-000000000003, stationVersion: 12, destinationVersion: 9, destinationHeld: true, observedAt: '2026-12-29T12:16:00Z', issuedAt: '2026-12-29T12:17:00Z'}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '503': {$ref: '#/components/responses/Error503'}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Order:
+      name: orderId
+      in: path
+      required: true
+      description: Fleet proposal ID, also the future order ID
+      schema: *uuid
+      example: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc
+  responses:
+    Error400:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example: {status: 400, title: 'Malformed request'}
+    Error401:
+      description: Invalid or missing credentials
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example: {status: 401, title: 'Invalid or missing credentials'}
+    Error403:
+      description: Forbidden caller
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example: {status: 403, title: 'Forbidden caller'}
+    Error404:
+      description: Unknown resource
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example: {status: 404, title: 'Unknown resource'}
+    Error409:
+      description: Conflicting intent, fence, capacity or state
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example: {status: 409, title: 'Conflicting intent, fence, capacity or state'}
+    Error422:
+      description: Inconsistent route or evidence
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example: {status: 422, title: 'Inconsistent route or evidence'}
+    Error503:
+      description: Uncertain outcome or unavailable dependency
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example: {status: 503, title: 'Uncertain outcome or unavailable dependency'}
+  schemas:
+    Problem:
+      type: object
+      required: [status, title]
+      properties:
+        status: {type: integer, enum: [400, 401, 403, 404, 409, 422, 503]}
+        title: {type: string, minLength: 1}
+    Intent:
+      type: object
+      additionalProperties: false
+      required: [action, vehicleId, originStationId, destinationStationId]
+      properties:
+        action: &action
+          type: string
+          enum: [PREPARE, ABORT_PREPARATION, AUTHORIZE_DEPARTURE, STOP_DEPARTURE, SETTLE_ORIGIN, SETTLE_DESTINATION, SETTLE_OBSERVED]
+        preparationId: *uuid
+        vehicleId: *uuid
+        originStationId: *uuid
+        destinationStationId: *uuid
+      oneOf:
+        - properties: {action: {enum: [PREPARE]}}
+          not: {required: [preparationId]}
+        - required: [preparationId]
+          properties: {action: {not: {enum: [PREPARE]}}}
+    Receipt:
+      type: object
+      additionalProperties: false
+      required: [orderId, evidenceId, preparationId, action, vehicleId, originStationId, destinationStationId, stationId, stationVersion, destinationVersion, destinationHeld, observedAt, issuedAt]
+      properties:
+        orderId: *uuid
+        evidenceId: *uuid
+        preparationId: *uuid
+        action: *action
+        vehicleId: *uuid
+        originStationId: *uuid
+        destinationStationId: *uuid
+        stationId: *uuid
+        stationVersion: &version {type: integer, format: int64, minimum: 0}
+        destinationVersion: *version
+        destinationHeld: {type: boolean}
+        observedAt: {type: string, format: date-time}
+        issuedAt: {type: string, format: date-time}
