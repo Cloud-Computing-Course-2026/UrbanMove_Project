@@ -1,0 +1,108 @@
+asyncapi: '2.6.0'
+info:
+  title: UrbanMove Fleet relocation order proposal
+  version: 1.0.0-draft.1
+  description: >-
+    Proposed for F10. Fleet writes one order snapshot to its transactional
+    Outbox per effective order transition. Rejected proposals and idempotent
+    replays produce no order events. Publish persistent CloudEvents to the
+    fleet.events topic exchange. Routing key equals type. History and Analytics
+    bind durable queues for all three types before publication. Keep the vehicle
+    v1 channels unchanged. Project by vehicleId and count a completed order once.
+    Never authorize movement, assignment or release from a message.
+defaultContentType: application/cloudevents+json
+channels:
+  '{eventType}':
+    description: >-
+      Delivery is at least once with no global order. Commit deduplication
+      by (source, id) together with projection changes before acknowledging.
+      Order by data.version per orderId. vehicleVersion records the vehicle
+      snapshot version and may repeat. Ignore old versions. For gaps replay
+      missing facts from retained Outbox records through Fleet operations.
+      An authorized operator can check current state using
+      GET /api/v3/fleet/relocation-orders/{orderId}. A snapshot alone cannot
+      repair missing history. Consumers receive no additional API grants.
+      Retry transient failures with bounded backoff and preserve the original
+      envelope on every replay. Quarantine invalid messages and exhausted
+      consumer retries in a DLQ for investigation. No automatic expiry of
+      Outbox, history or deduplication records in this proposal.
+      Check subject and correlationid against data.orderId and reject equal
+      origin and destination station IDs. A Created event with state COMPLETED
+      is invalid. Redelivery of the completed example retains its ID and time.
+    parameters:
+      eventType:
+        description: CloudEvent type and AMQP routing key
+        schema:
+          type: string
+          enum:
+            - urbanmove.fleet.relocation.RelocationOrderCreated.v1
+            - urbanmove.fleet.relocation.RelocationOrderChanged.v1
+            - urbanmove.fleet.relocation.RelocationOrderCompleted.v1
+    subscribe:
+      operationId: publishRelocationOrder
+      summary: Fleet publishes committed relocation order snapshots
+      message:
+        name: RelocationOrderSnapshot
+        correlationId:
+          location: '$message.payload#/correlationid'
+        schemaFormat: 'application/schema+json;version=draft-07'
+        payload:
+          $ref: './relocation.v1.schema.json'
+        examples:
+          - name: reserved
+            payload:
+              specversion: '1.0'
+              source: /urbanmove/fleet
+              id: 70000000-0000-4000-8000-000000000001
+              type: urbanmove.fleet.relocation.RelocationOrderCreated.v1
+              time: '2026-12-29T12:00:00Z'
+              subject: 10000000-0000-4000-8000-000000000001
+              correlationid: 10000000-0000-4000-8000-000000000001
+              datacontenttype: application/json
+              dataschema: urn:urbanmove:fleet:relocation:1.0.0
+              data:
+                orderId: 10000000-0000-4000-8000-000000000001
+                vehicleId: 20000000-0000-4000-8000-000000000002
+                originStationId: 30000000-0000-4000-8000-000000000003
+                destinationStationId: 40000000-0000-4000-8000-000000000004
+                state: RESERVED
+                version: 1
+                vehicleVersion: 1
+          - name: in_transit
+            payload:
+              specversion: '1.0'
+              source: /urbanmove/fleet
+              id: 70000000-0000-4000-8000-000000000002
+              type: urbanmove.fleet.relocation.RelocationOrderChanged.v1
+              time: '2026-12-29T12:01:00Z'
+              subject: 10000000-0000-4000-8000-000000000001
+              correlationid: 10000000-0000-4000-8000-000000000001
+              datacontenttype: application/json
+              dataschema: urn:urbanmove:fleet:relocation:1.0.0
+              data:
+                orderId: 10000000-0000-4000-8000-000000000001
+                vehicleId: 20000000-0000-4000-8000-000000000002
+                originStationId: 30000000-0000-4000-8000-000000000003
+                destinationStationId: 40000000-0000-4000-8000-000000000004
+                state: IN_TRANSIT
+                version: 2
+                vehicleVersion: 1
+          - name: completed
+            payload:
+              specversion: '1.0'
+              source: /urbanmove/fleet
+              id: 70000000-0000-4000-8000-000000000003
+              type: urbanmove.fleet.relocation.RelocationOrderCompleted.v1
+              time: '2026-12-29T12:15:00Z'
+              subject: 10000000-0000-4000-8000-000000000001
+              correlationid: 10000000-0000-4000-8000-000000000001
+              datacontenttype: application/json
+              dataschema: urn:urbanmove:fleet:relocation:1.0.0
+              data:
+                orderId: 10000000-0000-4000-8000-000000000001
+                vehicleId: 20000000-0000-4000-8000-000000000002
+                originStationId: 30000000-0000-4000-8000-000000000003
+                destinationStationId: 40000000-0000-4000-8000-000000000004
+                state: COMPLETED
+                version: 3
+                vehicleVersion: 2

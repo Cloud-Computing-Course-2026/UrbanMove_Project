@@ -1,5 +1,7 @@
 # Contratos HTTP
 
+[Fleet F10 proposal](../../../applications/services/fleet/docs/f10/README.md) documents a pending v3 addition.
+
 Los contratos actuales se mantienen junto al servicio propietario.
 
 | Servicio | Fuente |
