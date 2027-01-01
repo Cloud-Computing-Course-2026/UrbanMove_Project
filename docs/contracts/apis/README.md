@@ -1,8 +1,8 @@
 # Contratos HTTP
 
 [Fleet F10 proposal](../../../applications/services/fleet/docs/f10/README.md) documents a pending v3 addition.
-Its proposed dependencies are the [Analytics demand API](../../../applications/services/analytics/docs/f10/openapi.yaml),
-[Stations evidence API](../../../applications/services/stations/docs/f10/openapi.yaml) and
+F10 depends on the proposed [Analytics demand API](../../../applications/services/analytics/docs/f10/openapi.yaml),
+the [Stations evidence API v1](../../../applications/services/stations/docs/f10/openapi.yaml) and
 [Identity grants](../../../applications/services/users/docs/f10/README.md). Identity implements issuance in 1.3.0.
 
 Los contratos actuales se mantienen junto al servicio propietario.

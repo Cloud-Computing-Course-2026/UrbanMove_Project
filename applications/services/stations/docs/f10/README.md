@@ -1,6 +1,6 @@
 # F10 · Station evidence and capacity
 
-**Proposed v1. Implementation pending.** [OpenAPI](openapi.yaml) ·
+**Stations API v1.0.0.** [OpenAPI](openapi.yaml) ·
 [Fleet contract](../../../fleet/docs/f10/README.md) · [Decisions](../../../../../docs/adr/README.md)
 
 Stations owns docking observations, occupancy and holds. Fleet owns orders
@@ -74,7 +74,24 @@ plus destination version and whether the destination slot is still held.
   observation sources give 503. Fleet treats internal credential failures as
   dependency failures and retains any active claim.
 
-## Planned contract checks (ADR-13)
+## Trusted observations
+
+The internal input port `Relocations.observe` accepts only station-side
+observations. Integration with a physical docking provider is pending.
+There is deliberately no Fleet endpoint to fabricate evidence. Until an
+occupied slot is bound to a vehicle, PREPARE for that vehicle returns 503.
+
+* Bind a verified occupied slot using BASELINE, version 1 and no preparation.
+  Migration V2 preserves V1 counts without inventing vehicle assignments.
+* Send DEPARTURE at the origin after authorization and commit it before
+  physical unlock. The gate must serialize this with STOP_DEPARTURE.
+  An authorization receipt alone cannot establish that departure occurred.
+* Send ARRIVAL at the confirmed endpoint. Each movement carries the current
+  preparation ID, a unique movement ID, UTC observation time and consecutive
+  vehicle version. Preserve all fields on retries. Reject reordered or
+  conflicting facts. Never infer a return from loss of connectivity.
+
+## Contract checks (ADR-13)
 
 Replay the OpenAPI PREPARE example after losing its response. Expect the same
 receipt and one hold. Change the vehicle under that intent and expect 409.
