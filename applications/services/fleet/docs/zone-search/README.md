@@ -1,10 +1,9 @@
 # F12 - Available vehicle search by zone
 
 **F12 (#88) for US-05 (#7) and US-03 (#8).**
-The [Fleet addition](openapi.yaml) targets 3.1.0 on the existing v3 API.
+The [original proposal](openapi.yaml) is the compatibility baseline for Fleet 3.1.0.
 The [Geolocation operation](../../../geolocation/docs/zone-membership.yaml)
-is implemented in Geolocation 1.0.0. Fleet search and cross-service
-verification are pending.
+is implemented in Geolocation 1.0.0. The three-service check below runs against packaged applications.
 
 ## Ownership and compatibility
 
@@ -16,11 +15,25 @@ Search changes no state, emits no events and grants no right to open a vehicle.
 Only the existing Reservations claim can secure it. Handle a competing claim
 with the existing 409 flow. Rentals still validates start and end restrictions.
 
-Keep all 17 [published operations](../../src/main/resources/static/openapi.yaml)
-unchanged. A distinct path leaves the catalog's strict unknown-parameter
-behavior intact. Do not send zoneId to listVehicles. At implementation merge
-the new path into the single Fleet document, converting external component
-references to local references. No parallel runtime or client migration.
+The [published API](../../src/main/resources/static/openapi.yaml) adds one
+operation and retains the 17 existing operations. Do not send zoneId to
+listVehicles. The catalog and zone search use separate cursor formats.
+
+## Configuration
+
+Set the same dedicated random `FLEET_CLIENT_SECRET` (at least 32 bytes) on
+Fleet and Identity. Blank credentials disable zone search (503). Rotation
+invalidates outstanding zone cursors. All replicas must share the same secret.
+Fleet reuses its service token until 60 seconds before expiry. It never caches
+pages. Compose sets `FLEET_IDENTITY_URL` and `FLEET_GEOLOCATION_URL` to internal
+service addresses. Local defaults are http://localhost:8100 and http://localhost:8102.
+Use trusted service endpoints and protected transport outside local development.
+
+`FLEET_ZONE_TIMEOUT_MS` defaults to 5000 for the complete search. Fleet checks
+the remaining time around catalog reads and limits each HTTP attempt to the
+smaller of two seconds and the remaining budget. A single retry is allowed
+for transient I/O errors, timeouts and HTTP 502/503/504. An in-flight database
+read can finish after the deadline, in which case its result is discarded.
 
 ## Client example
 
@@ -84,18 +97,29 @@ scope yields 403. All errors use application/problem+json.
 Identity supports Fleet via `FLEET_CLIENT_SECRET` for audience geolocation,
 subject fleet and scope geolocation.membership.read under the
 [F12 token extension](../../../users/docs/contrato-token.md#f12-service-grant).
-Fleet consumption is pending. Use client credentials and a service token exclusively for Geolocation.
+Use client credentials and a service token exclusively for Geolocation.
 Never forward the user's token. Deploy Identity support and Geolocation first,
 then Fleet and finally opt-in search clients. Roll back by disabling the new
 client flow first. Never substitute unfiltered results for a zone search.
 
-Before release, run provider and consumer tests covering both OpenAPI examples,
+Provider and consumer checks cover the OpenAPI examples,
 401/403, malformed filters, empty and inactive zones, missing and stale positions,
 boundary timestamps, overlaps, failure after a successful batch and a concurrent
 claim after search. With stable data, test 101 candidates with matches only at
 positions 100 and 101 and limit 1. The second page must return item 101 once.
 Test changed zone and changed limit separately. Verify a sparse zone cannot
-produce a false empty page on timeout. These are pending runtime checks.
+produce a false empty page on timeout. The [smoke test](../../e2e/zone_search.py)
+creates synthetic zones and positions in disposable PostgreSQL databases.
+It starts Identity, Geolocation and Fleet on loopback, uses real tokens,
+races a claim against the second page and stops Geolocation to verify 503.
+It does not exercise telemetry ingestion or the Reservations application.
 
-For draft validation from the repository root, run
+With JDK 21, Docker and Python 3.10+ run from `applications/`:
+
+```sh
+./mvnw -B -pl services/users,services/geolocation,services/fleet -am package -DskipTests
+python services/fleet/e2e/zone_search.py
+```
+
+For contract validation from the repository root, run
 `uv run --no-project --with openapi-spec-validator==0.7.2 python applications/services/fleet/docs/zone-search/check.py`.

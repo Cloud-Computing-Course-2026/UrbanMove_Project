@@ -24,6 +24,11 @@ final class CatalogHttp {
     record Response(List<Vehicle> items, String nextCursor) { }
 
     static CatalogQuery parse(MultiValueMap<String, String> params) {
+        return parse(params, CatalogHttp::decode);
+    }
+
+    static CatalogQuery parse(MultiValueMap<String, String> params,
+                              java.util.function.BiFunction<Filters, String, UUID> decoder) {
         if (!PARAMETERS.containsAll(params.keySet()) ||
                 params.values().stream().anyMatch(values -> values.size() != 1 ||
                         values.get(0) == null || values.get(0).isBlank())) {
@@ -39,7 +44,7 @@ final class CatalogHttp {
                     type == null ? null : VehicleType.valueOf(type),
                     status == null ? null : CatalogQuery.Status.valueOf(status));
             int limit = size == null ? CatalogQuery.DEFAULT_LIMIT : Integer.parseInt(size);
-            return new CatalogQuery(filters, cursor == null ? null : decode(filters, cursor), limit);
+            return new CatalogQuery(filters, cursor == null ? null : decoder.apply(filters, cursor), limit);
         } catch (IllegalArgumentException ex) {
             throw badRequest();
         }

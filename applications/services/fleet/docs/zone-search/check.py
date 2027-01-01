@@ -1,4 +1,4 @@
-"""Validate the proposed contracts and an in-memory Fleet release candidate."""
+"""Validate published Fleet and Geolocation operations against the F12 proposal."""
 
 import json
 from copy import deepcopy
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 from openapi_schema_validator import OAS30Validator
-from openapi_spec_validator import validate, validate_url
+from openapi_spec_validator import validate_url
 
 HERE = Path(__file__).resolve().parent
 BASE = "../../src/main/resources/static/openapi.yaml"
@@ -27,20 +27,18 @@ def main():
     base = load(HERE / BASE)
     draft = load(HERE / "openapi.yaml")
     geo = load(GEO)
-    candidate = deepcopy(base)
-    candidate["info"]["version"] = draft["info"]["version"]
-    candidate["paths"].update(json.loads(json.dumps(draft["paths"]).replace(BASE + "#", "#")))
-    validate(candidate)
+    assert base["x-status"] == geo["x-status"] == "implemented"
     assert set(draft["paths"]) == {ROUTE}
-    assert ROUTE not in base["paths"]
-    assert all(candidate["paths"][p] == op for p, op in base["paths"].items())
-    operation = candidate["paths"][ROUTE]["get"]
+    expected = json.loads(json.dumps(draft["paths"][ROUTE]["get"]).replace(BASE + "#", "#"))
+    operation = base["paths"][ROUTE]["get"]
+    for field in ("operationId", "x-scopes", "parameters", "responses"):
+        assert operation[field] == expected[field], f"F12 drift in {field}"
     catalog = base["paths"]["/api/v3/fleet/vehicles"]["get"]
     assert operation["x-scopes"] == catalog["x-scopes"] == ["fleet.read"]
     filters = {p["name"]: p["schema"] for p in catalog["parameters"] if p["name"] != "status"}
     assert {p["name"]: p["schema"] for p in operation["parameters"] if p["in"] == "query"} == filters
 
-    schemas = candidate["components"]["schemas"]
+    schemas = base["components"]["schemas"]
     page = deepcopy(schemas["VehiclePage"])
     page["properties"]["items"]["items"] = schemas["Vehicle"]
     result = operation["responses"]["200"]["content"]["application/json"]
@@ -50,7 +48,9 @@ def main():
     check(page, example)
     assert all(item["status"] == "AVAILABLE" for item in example["items"])
 
-    post = next(iter(geo["paths"].values()))["post"]
+    post = geo["paths"]["/api/v1/geolocation/zones/{zoneId}/vehicle-membership"]["post"]
+    assert post["x-scopes"] == ["geolocation.membership.read"]
+    assert post["x-service-subjects"] == ["fleet"]
     request = post["requestBody"]["content"]["application/json"]["example"]
     response = post["responses"]["200"]["content"]["application/json"]["example"]
     for batch in (request, response):
@@ -58,7 +58,7 @@ def main():
     matches = response["vehicleIds"]
     assert matches == [v for v in request["vehicleIds"] if v in matches]
     assert matches == [item["id"] for item in example["items"]]
-    print("Validated both drafts, additive Fleet composition, filters and examples.")
+    print("Validated published F12 contracts, scopes, filters and examples.")
 
 
 if __name__ == "__main__":

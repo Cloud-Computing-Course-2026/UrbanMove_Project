@@ -7,12 +7,24 @@ import com.urbanmove.fleet.application.FleetService;
 import com.urbanmove.fleet.application.FleetStore;
 import com.urbanmove.fleet.application.HandoffStore;
 import com.urbanmove.fleet.application.Handoffs;
+import com.urbanmove.fleet.application.ZoneMembership;
+import com.urbanmove.fleet.application.ZoneSearch;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 public class FleetApplication {
+    @Bean
+    ZoneSearch zoneSearch(FleetOperations fleet,
+            ZoneMembership membership,
+            @Value("${FLEET_ZONE_TIMEOUT_MS:5000}") long timeoutMs) {
+        return new ZoneSearch(fleet, membership, System::nanoTime,
+                Duration.ofMillis(timeoutMs));
+    }
+
     @Bean
     Handoffs handoffs(FleetStore store, HandoffStore controls, FleetOperations operations) {
         return new Handoffs(store, controls, operations);
