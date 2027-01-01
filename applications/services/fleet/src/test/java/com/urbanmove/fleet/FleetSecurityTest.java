@@ -90,6 +90,15 @@ class FleetSecurityTest {
     }
 
     @Test
+    void zoneSearchAuthenticatesBeforeValidatingParameters() throws Exception {
+        String path = ROOT + "zones/" + id + "/available-vehicles";
+        mvc.perform(get(path).param("status", "AVAILABLE")).andExpect(status().isUnauthorized());
+        mvc.perform(as(get(path).param("status", "AVAILABLE"), reservations)).andExpect(status().isForbidden());
+        mvc.perform(as(get(path).param("status", "AVAILABLE"), reader)).andExpect(status().isBadRequest());
+        mvc.perform(as(get(ROOT + "zones/1-1-1-1-1/available-vehicles"), reader)).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rejectsAbbreviatedPathIdentifiersBeforeLookingUpResources() throws Exception {
         mvc.perform(as(get(ROOT + "assignments/1-1-1-1-1"), reservations)).andExpect(status().isBadRequest());
         mvc.perform(as(get(assignment + "/handoffs/1-1-1-1-1"), rides)).andExpect(status().isBadRequest());
@@ -106,15 +115,17 @@ class FleetSecurityTest {
     @Test
     void contractDocumentsProtectedEndpoints() throws Exception {
         var response = mvc.perform(get("/openapi-v3.json")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.info.version").value("3.0.0"))
+                .andExpect(jsonPath("$.info.version").value("3.1.0"))
                 .andExpect(jsonPath("$['x-status']").value("implemented"))
                 .andExpect(jsonPath("$.paths['/api/v3/fleet/purchases/{batchId}'].put['x-scopes'][0]").value("fleet.purchase"))
                 .andExpect(jsonPath("$.components.schemas.PurchaseReceipt.properties.vehicles.maxItems").value(500))
                 .andExpect(jsonPath("$.paths['/api/v3/fleet/vehicles'].get['x-scopes'][0]").value("fleet.read"))
                 .andExpect(jsonPath("$.paths['/api/v3/fleet/vehicles'].get.responses['401']").exists())
+                .andExpect(jsonPath("$.paths['/api/v3/fleet/zones/{zoneId}/available-vehicles'].get['x-scopes'][0]")
+                        .value("fleet.read"))
                 .andReturn().getResponse();
         var paths = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getContentAsByteArray()).get("paths");
-        assertThat(paths.findValuesAsText("operationId")).hasSize(17).doesNotHaveDuplicates();
+        assertThat(paths.findValuesAsText("operationId")).hasSize(18).doesNotHaveDuplicates();
         for (var entry : paths.properties()) {
             assertThat(entry.getKey()).startsWith(ROOT);
             for (var operation : entry.getValue()) {

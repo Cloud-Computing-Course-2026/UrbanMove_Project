@@ -67,6 +67,12 @@ jobs:
             applications/.mvn/wrapper/maven-wrapper.properties
       - run: ./mvnw -B -pl services/fleet -am verify
         working-directory: applications
+      - name: Validate F12 contracts and exercise real zone search
+        working-directory: applications
+        run: |
+          python services/fleet/docs/zone-search/check.py
+          ./mvnw -B -ntp -pl services/users,services/geolocation -am package -DskipTests
+          python -u services/fleet/e2e/zone_search.py
       - name: Tabla de cobertura
         run: |
           echo "### Cobertura con PostgreSQL y RabbitMQ" >> "$GITHUB_STEP_SUMMARY"

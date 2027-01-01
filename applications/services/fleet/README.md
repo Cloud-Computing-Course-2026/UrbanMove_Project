@@ -6,7 +6,7 @@ Servicio Java 17/Spring Boot, puerto 8103, con PostgreSQL privado y Flyway. La A
 
 ## Acceso protegido de F07
 
-Fleet exposes only `/api/v3/fleet`. The [OpenAPI source](src/main/resources/static/openapi.yaml) is also served at `/openapi-v3.json`. Configure JWT_ISSUER and JWT_SECRET consistently with Identity. Remove any old FLEET_API_VERSION override. All 17 operations require a Bearer access token with audience fleet. Set $auth to a PowerShell header dictionary containing Authorization for the appropriate user role in the examples below.
+Fleet exposes only `/api/v3/fleet`. The [OpenAPI source](src/main/resources/static/openapi.yaml) is also served at `/openapi-v3.json`. Configure JWT_ISSUER and JWT_SECRET consistently with Identity. Remove any old FLEET_API_VERSION override. All 18 operations require a Bearer access token with audience fleet. Set $auth to a PowerShell header dictionary containing Authorization for the appropriate user role in the examples below.
 
 - Las personas necesitan `fleet.read` para el catálogo y la ficha, además de `fleet.inventory` para ver bajas. Inventario permite altas, edición y baja. `fleet.maintenance` permite retirar y reincorporar. `fleet.audit` permite consultar el historial sin motivos ni actores.
 - Reservations uses fleet.assign, fleet.handoff and fleet.release. Rentals uses fleet.start and fleet.release. Refresh service credentials after updating Identity.
@@ -220,7 +220,7 @@ Además del núcleo se exigen estos resultados del ámbito asignado por [ADR-01]
 | F09 | [Adquisiciones implementadas en v2](docs/acquisitions.md) | Registrar lote, proveedor, costes y vehículos incorporados. Repetir la compra no duplica activos, costes ni eventos. Un lote rechazado no deja altas parciales. Reconciliar inventario e historial con el lote original. |
 | F10 | Recolocación | Recibir una propuesta de demanda identificable, aceptarla o rechazarla y seguir la orden por origen, destino y responsable hasta cierre o cancelación. Evitar traslados simultáneos del mismo vehículo y su asignación durante el traslado. Repetir la propuesta o su cierre produce un único efecto. |
 | F11 | Coordinación e historial distribuido | Con servicios reales, verificar reserva, caducidad, cancelación, inicio y fin de viaje, compensación y recuperación tras caída. Conciliar retirada y vuelta al servicio con Mantenimiento y las señales de Telemetría. Contrastar destino y capacidad con Geolocalización y Estaciones por contrato. Reconstruir el historial por vehículo sin duplicados ni lecturas de bases ajenas. |
-| F12 | [Available vehicle search by zone](docs/zone-search/README.md) | Contract integrated in #80. Implementation and integration tests with Geolocation and Identity remain pending. |
+| F12 | [Available vehicle search by zone](docs/zone-search/README.md) | Fleet 3.1.0 uses Identity service credentials and Geolocation membership. See the [three-service test](e2e/zone_search.py). |
 
 Flota se considera terminada cuando F01–F12 cuentan con evidencia satisfactoria, los contratos ampliados se han vuelto a verificar en ambos destinos y se ha demostrado la portabilidad del servicio. Una simulación de otro dominio solo acredita el contrato local. Los procedimientos de producción y la aceptación global de infraestructura se siguen por separado en E6/E7.
 

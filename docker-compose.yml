@@ -170,6 +170,10 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       JWT_ISSUER: ${JWT_ISSUER:-urbanmove-local}
       FLEET_EVENTS_ENABLED: 'true'
+      FLEET_CLIENT_SECRET: ${FLEET_CLIENT_SECRET:-}
+      FLEET_IDENTITY_URL: http://identity-service:8100
+      FLEET_GEOLOCATION_URL: http://geolocation-service:8102
+      FLEET_ZONE_TIMEOUT_MS: ${FLEET_ZONE_TIMEOUT_MS:-5000}
       FLEET_EVENTS_PILOT_QUEUE: 'true'
       FLEET_PILOT_CONSUMER: "${FLEET_PILOT_CONSUMER:-false}"
       SPRING_RABBITMQ_HOST: rabbitmq
