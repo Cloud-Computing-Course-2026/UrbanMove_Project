@@ -1,5 +1,7 @@
 # Flota
 
+[F10 relocation contract](docs/f10/README.md) is proposed and pending implementation.
+
 Servicio Java 17/Spring Boot, puerto 8103, con PostgreSQL privado y Flyway. La API registra vehículos y garantiza asignación exclusiva y liberación idempotente. El reactor se ejecuta con JDK 21.
 
 ## Contrato implementado

@@ -1,5 +1,7 @@
 # Eventos y contratos
 
+[F10 relocation events](../applications/services/fleet/docs/f10/asyncapi.yaml) are proposed and pending implementation.
+
 [ADR-13](adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md) exige contratos abiertos y versionados. Los nuevos eventos usan CloudEvents 1.0, AsyncAPI y JSON Schema. Conservar los formatos existentes mediante traducción compatible durante la transición. La estrategia de comunicación de ADR-03 y la recuperación distribuida de ADR-08 siguen propuestas.
 
 ## Entrega fiable propuesta

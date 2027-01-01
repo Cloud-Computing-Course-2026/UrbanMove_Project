@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:urbanmove:fleet:relocation:1.0.0",
+  "title": "Proposed Fleet relocation order snapshot v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specversion", "source", "id", "type", "time", "subject", "correlationid", "datacontenttype", "dataschema", "data"],
+  "definitions": {
+    "uuid": {"type": "string", "format": "uuid", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}
+  },
+  "properties": {
+    "specversion": {"const": "1.0"},
+    "source": {"const": "/urbanmove/fleet"},
+    "id": {"$ref": "#/definitions/uuid"},
+    "type": {"enum": ["urbanmove.fleet.relocation.RelocationOrderCreated.v1", "urbanmove.fleet.relocation.RelocationOrderChanged.v1", "urbanmove.fleet.relocation.RelocationOrderCompleted.v1"]},
+    "time": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "subject": {"$ref": "#/definitions/uuid", "description": "Must equal data.orderId."},
+    "correlationid": {"$ref": "#/definitions/uuid", "description": "Original proposal ID, equal to data.orderId."},
+    "datacontenttype": {"const": "application/json"},
+    "dataschema": {"const": "urn:urbanmove:fleet:relocation:1.0.0"},
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["orderId", "vehicleId", "originStationId", "destinationStationId", "state", "version", "vehicleVersion"],
+      "properties": {
+        "orderId": {"$ref": "#/definitions/uuid"},
+        "vehicleId": {"$ref": "#/definitions/uuid"},
+        "originStationId": {"$ref": "#/definitions/uuid"},
+        "destinationStationId": {"$ref": "#/definitions/uuid"},
+        "state": {"enum": ["RESERVED", "IN_TRANSIT", "RECONCILING", "COMPLETED", "CANCELLED"]},
+        "version": {"type": "integer", "minimum": 1},
+        "vehicleVersion": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "type": {"const": "urbanmove.fleet.relocation.RelocationOrderCreated.v1"},
+        "data": {"properties": {"state": {"const": "RESERVED"}, "version": {"const": 1}}}
+      }
+    },
+    {
+      "properties": {
+        "type": {"const": "urbanmove.fleet.relocation.RelocationOrderChanged.v1"},
+        "data": {"properties": {"state": {"enum": ["IN_TRANSIT", "RECONCILING", "CANCELLED"]}, "version": {"minimum": 2}}}
+      }
+    },
+    {
+      "properties": {
+        "type": {"const": "urbanmove.fleet.relocation.RelocationOrderCompleted.v1"},
+        "data": {"properties": {"state": {"const": "COMPLETED"}, "version": {"minimum": 3}}}
+      }
+    }
+  ]
+}
