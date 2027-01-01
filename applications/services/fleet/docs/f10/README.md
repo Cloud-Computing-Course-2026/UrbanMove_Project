@@ -120,7 +120,8 @@ Review the [Stations protocol](../../../stations/docs/f10/README.md),
 [Analytics window](../../../analytics/docs/f10/README.md),
 [scheduler mapping](../../../../lambdas/relocation_proposal/README.md) and
 [Identity grants](../../../users/docs/f10/README.md) together.
-Stations, Analytics, scheduler integration and consumer bindings are proposals.
+Stations implements its HTTP boundary. Physical observations, Analytics,
+scheduler integration and Fleet consumer bindings remain pending.
 No live endpoint, migration, permission or broker change ships here.
 Integrate additively into Fleet v3.2.0 after agreement, preserving v3.1.0
 operations and vehicle events (ADR-13). Run from the repository root with

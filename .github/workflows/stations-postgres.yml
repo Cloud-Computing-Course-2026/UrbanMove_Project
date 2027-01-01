@@ -1,0 +1,37 @@
+name: Stations PostgreSQL
+on:
+  pull_request:
+    paths:
+      - applications/services/stations/**
+      - applications/pom.xml
+      - .github/workflows/stations-postgres.yml
+permissions:
+  contents: read
+jobs:
+  relocation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: stations
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U stations -d stations"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: applications/**/pom.xml
+      - name: Verify relocation transactions
+        working-directory: applications
+        env:
+          STATIONS_TEST_URL: jdbc:postgresql://localhost:5432/stations
+          STATIONS_TEST_USER: stations
+          STATIONS_TEST_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+        run: ./mvnw -B -ntp -pl services/stations -Dtest=RelocationPostgresTest test

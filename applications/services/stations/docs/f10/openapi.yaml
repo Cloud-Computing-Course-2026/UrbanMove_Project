@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Stations relocation evidence
-  version: 1.0.0-draft.1
-  description: Proposed contract only. README.md defines movement preconditions and recovery.
-x-status: proposed
+  version: 1.0.0
+  description: README.md defines movement preconditions and recovery. Docking requires trusted observations.
+x-status: implemented
 servers:
   - url: http://localhost:8101
 security:

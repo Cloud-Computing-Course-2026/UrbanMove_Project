@@ -199,6 +199,8 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/urbanmove_stations
       DB_USER: stations
       DB_PASSWORD: ${STATIONS_DB_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_ISSUER: ${JWT_ISSUER:-urbanmove-local}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
