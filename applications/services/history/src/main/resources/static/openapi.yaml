@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: UrbanMove History
-  version: 1.1.0
+  version: 1.2.0
   description: |
     Historial de actividad (ADR-22). API de solo lectura: el historial se construye con eventos.
     Los errores son application/problem+json.
-    La 1.1.0 añade las actividades de reservas. Es compatible con la 1.0.
+    La 1.1.0 añade las actividades de reservas y la 1.2.0 las de viajes. Son compatibles con la 1.0.
 servers:
 - url: http://localhost:8111
 security:
@@ -91,15 +91,59 @@ components:
             - VEHICLE_RESERVED: reserva con el vehículo ya asignado.
             - RESERVATION_CANCELLED: el usuario canceló la reserva.
             - RESERVATION_EXPIRED: la reserva venció.
+            - RIDE_STARTED: inicio de un viaje.
+            - RIDE_FINISHED: fin de un viaje, con su duración y su coste preliminar.
 
             Se añadirán más en versiones compatibles; los clientes deben tolerar valores desconocidos.
-          examples: [ACCOUNT_CREATED, VEHICLE_RESERVED, RESERVATION_CANCELLED, RESERVATION_EXPIRED]
+          examples: [ACCOUNT_CREATED, VEHICLE_RESERVED, RESERVATION_CANCELLED, RESERVATION_EXPIRED, RIDE_STARTED, RIDE_FINISHED]
         referenceId:
           type: [string, 'null']
-          description: Operación relacionada, si la hay. En las actividades de reservas, el UUID público de la reserva.
+          description: |
+            Operación relacionada, si la hay. En las actividades de reservas, el UUID público de la reserva.
+            En las de viajes, el UUID del viaje: el inicio y el fin comparten el mismo.
         occurredAt:
           type: string
           format: date-time
+        ride:
+          description: Datos del viaje. Es null en las demás actividades.
+          oneOf:
+          - $ref: '#/components/schemas/Ride'
+          - type: 'null'
+    Ride:
+      type: object
+      description: El destino, la duración, el coste y la moneda son null en RIDE_STARTED.
+      required: [vehicleId, vehicleType, originZoneId]
+      properties:
+        vehicleId:
+          type: string
+          format: uuid
+        vehicleType:
+          type: string
+          description: Los clientes deben tolerar valores desconocidos.
+          examples: [BICYCLE, SCOOTER]
+        reservationId:
+          type: [string, 'null']
+          format: uuid
+          description: Reserva de la que viene el viaje, o null si no hubo. Es el referenceId de las actividades de esa reserva.
+        originZoneId:
+          type: string
+          format: uuid
+        destinationZoneId:
+          type: [string, 'null']
+          format: uuid
+        durationSeconds:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+        preliminaryCost:
+          type: [number, 'null']
+          minimum: 0
+          description: Coste preliminar que calcula Viajes al terminar. Es una estimación, no un cobro.
+          examples: [0.7]
+        currency:
+          type: [string, 'null']
+          description: Moneda de preliminaryCost (ISO 4217).
+          examples: [EUR]
     Problem:
       type: object
       properties:

@@ -61,6 +61,7 @@ class RabbitConsumerTest {
     void purgeDeadLetters() {
         admin.purgeQueue(RabbitTopology.DEAD_LETTER_QUEUE);
         admin.purgeQueue(RabbitTopology.RESERVATIONS_DEAD_LETTER_QUEUE);
+        admin.purgeQueue(RabbitTopology.RIDES_DEAD_LETTER_QUEUE);
     }
 
     @Test
@@ -216,6 +217,90 @@ class RabbitConsumerTest {
         waitUntil(() -> entriesOf(userId) == 1);
         assertThat(historyOf(userId).at("/items/0/occurredAt").asText()).isEqualTo("2026-12-29T11:00:00Z");
         assertThat(rabbit.receive(RabbitTopology.RESERVATIONS_DEAD_LETTER_QUEUE)).isNull();
+    }
+
+    // --- Viajes ---
+
+    @Test
+    void aRideIsInTheHistoryOfItsUserEvenIfItsEndArrivesFirst() throws Exception {
+        UUID ana = UUID.randomUUID();
+        UUID bruno = UUID.randomUUID();
+        UUID ride = UUID.randomUUID();
+        publish(RideContract.started(bruno, UUID.randomUUID()));
+        publish(RideContract.finished(ana, ride));
+
+        waitUntil(() -> entriesOf(ana) == 1);
+        JsonNode onlyTheEnd = historyOf(ana).at("/items/0");
+        assertThat(onlyTheEnd.path("activityType").asText()).isEqualTo("RIDE_FINISHED");
+        assertThat(onlyTheEnd.at("/ride/durationSeconds").asInt()).isEqualTo(61);
+
+        publish(RideContract.started(ana, ride));
+        waitUntil(() -> entriesOf(ana) == 2 && entriesOf(bruno) == 1);
+        JsonNode items = historyOf(ana).path("items");
+        assertThat(items.findValuesAsText("activityType")).containsExactly("RIDE_FINISHED", "RIDE_STARTED");
+        assertThat(items.findValuesAsText("referenceId")).containsExactly(ride.toString(), ride.toString());
+        // El inicio tardío no cambia lo que ya se sabía del fin.
+        assertThat(items.get(0)).isEqualTo(onlyTheEnd);
+        assertThat(historyOf(bruno).path("totalItems").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void aRepeatedRideEventLeavesASingleEntry() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID ride = UUID.randomUUID();
+        ObjectNode started = RideContract.started(userId, ride);
+
+        publish(started);
+        publish(started);
+
+        waitUntil(() -> processedTimes() >= 2);
+        // Otro evento posterior por la misma cola: al llegar, la repetición ya ha terminado.
+        publish(RideContract.finished(userId, ride));
+        waitUntil(() -> entriesOf(userId) >= 2);
+        assertThat(historyOf(userId).path("items").findValuesAsText("activityType"))
+                .containsExactly("RIDE_FINISHED", "RIDE_STARTED");
+    }
+
+    @Test
+    void anInvalidRideEventGoesToItsDlqWithoutRetriesAndTheQueueGoesOn() throws Exception {
+        UUID userId = UUID.randomUUID();
+        ObjectNode withoutCost = RideContract.finished(userId, UUID.randomUUID());
+        withoutCost.withObject("/data").putNull("preliminaryCost");
+
+        publish(withoutCost);
+
+        Message dead = rabbit.receive(RabbitTopology.RIDES_DEAD_LETTER_QUEUE, 10_000);
+        assertThat(dead).isNotNull();
+        assertThat(ReservationContract.JSON.readTree(dead.getBody())).isEqualTo(withoutCost);
+        verify(recordUserActivity, never()).record(anyString(), any());
+
+        publish(RideContract.finished(userId, UUID.randomUUID()));
+        waitUntil(() -> entriesOf(userId) == 1);
+        assertThat(rabbit.receive(RabbitTopology.RESERVATIONS_DEAD_LETTER_QUEUE)).isNull();
+    }
+
+    @Test
+    void aRideEventSurvivesAShortDatabaseFailure() throws Exception {
+        UUID userId = UUID.randomUUID();
+        doThrow(new TransientDataAccessResourceException("BD caída"))
+                .doCallRealMethod()
+                .when(recordUserActivity).record(anyString(), any());
+
+        publish(RideContract.finished(userId, UUID.randomUUID()));
+
+        waitUntil(() -> entriesOf(userId) == 1);
+        verify(recordUserActivity, times(2)).record(anyString(), any());
+        assertThat(rabbit.receive(RabbitTopology.RIDES_DEAD_LETTER_QUEUE)).isNull();
+    }
+
+    @Test
+    void aRideEventThatKeepsFailingEndsInItsDlqAfterThreeRetries() {
+        doThrow(new TransientDataAccessResourceException("BD caída")).when(recordUserActivity).record(anyString(), any());
+
+        publish(RideContract.started(UUID.randomUUID(), UUID.randomUUID()));
+
+        assertThat(rabbit.receive(RabbitTopology.RIDES_DEAD_LETTER_QUEUE, 20_000)).isNotNull();
+        verify(recordUserActivity, times(4)).record(anyString(), any());
     }
 
     private void publish(ObjectNode event) {

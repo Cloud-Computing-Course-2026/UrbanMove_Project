@@ -6,7 +6,7 @@ Servicio de solo lectura que construye el historial de actividad a partir de eve
 
 | Parte | Estado |
 | --- | --- |
-| Historial de usuario | Altas y reservas. Faltan los viajes, pendientes de que #2 publique los suyos |
+| Historial de usuario | Altas, reservas y viajes. Viajes sigue en demo, con vehículos y zonas inventados |
 | Historial de vehículo | Pendiente, segundo incremento. La auditoría de cambios de cada vehículo pertenece a Flota |
 
 ## API
@@ -19,7 +19,19 @@ Servicio de solo lectura que construye el historial de actividad a partir de eve
 | 400 | `page` negativa o no numérica, o `size` fuera de 1 a 100 |
 | 401 | Falta el token, está manipulado, ha caducado, es de otro emisor, no incluye `history` en `aud` o es de un servicio |
 
-La versión 1.1.0 añade las actividades de reservas y es compatible con la 1.0.
+La versión 1.1.0 añade las actividades de reservas y la 1.2.0 las de viajes. Son compatibles con la 1.0.
+
+Cada viaje tiene dos entradas, una al empezar y otra al terminar, con el mismo `referenceId`. El campo `ride` lleva sus datos y es `null` en las demás actividades:
+
+| Dato de `ride` | Inicio | Fin |
+| --- | --- | --- |
+| Vehículo, tipo y zona de origen | Sí | Sí |
+| Zona de destino, duración en segundos, `preliminaryCost` y moneda | `null` | Sí |
+| `reservationId` | Si vino de una reserva | Si vino de una reserva |
+
+- **El coste es preliminar.** Lo calcula Viajes y aquí solo se muestra: no es un cobro.
+- El vehículo y las zonas son identificadores, porque el evento no trae nombres.
+- `reservationId` es el `referenceId` de las actividades de esa reserva. No se comprueba contra Reservas.
 
 ## Eventos
 
@@ -29,6 +41,8 @@ La versión 1.1.0 añade las actividades de reservas y es compatible con la 1.0.
 | `VehicleReserved` | `VEHICLE_RESERVED` | UUID público de la reserva | `time` del evento |
 | `ReservationCancelled` | `RESERVATION_CANCELLED` | UUID público de la reserva | `time` del evento |
 | `ReservationExpired` | `RESERVATION_EXPIRED` | UUID público de la reserva | `time` del evento |
+| `RideStarted` | `RIDE_STARTED` | UUID del viaje | `startedAt` |
+| `RideFinished` | `RIDE_FINISHED` | UUID del viaje | `finishedAt` |
 
 ~~~text
 urbanmove.events --UserRegistered--> urbanmove.history.user-registered
@@ -36,14 +50,17 @@ urbanmove.events --UserRegistered--> urbanmove.history.user-registered
 
 urbanmove.events --urbanmove.reservations.<Evento>.v1--> urbanmove.history.reservations
     --(rechazado)--> urbanmove.history.dlx --> urbanmove.history.reservations.dlq
+
+urbanmove.events --RideStarted, RideFinished--> urbanmove.history.rides
+    --(rechazado)--> urbanmove.history.dlx --> urbanmove.history.rides.dlq
 ~~~
 
-- Cada productor tiene su cola: un problema con los mensajes de uno no retrasa los del otro. La de Reservas se enlaza a los tres tipos exactos, sin comodines.
+- Cada productor tiene su cola: un problema con los mensajes de uno no retrasa los del otro. Las de Reservas y Viajes se enlazan a los tipos exactos, sin comodines.
 - El evento y la entrada se guardan en la misma transacción. `processed_events` evita duplicados en una reentrega.
 - Un fallo pasajero se reintenta 3 veces (1, 2 y 4 s) y después va a la DLQ. Un mensaje inválido va directo a la DLQ.
-- Se consumen el [sobre actual de Identidad](../users/docs/events/user-registered.v1.schema.json) y los [CloudEvents de Reservas](../reservations/src/main/resources/static/asyncapi.yaml). Solo se validan los campos que se usan, así que uno nuevo no rompe el consumidor.
-- De Reservas se admite el esquema 1.x. Otra versión mayor o un tipo desconocido van a la DLQ.
-- Un evento desordenado queda en su sitio, porque la consulta ordena por la fecha del hecho.
+- Se consumen los sobres actuales de [Identidad](../users/docs/events/user-registered.v1.schema.json) y de [Viajes](../rentals/docs/events.schema.json), y los [CloudEvents de Reservas](../reservations/src/main/resources/static/asyncapi.yaml). Solo se validan los campos que se usan, así que uno nuevo no rompe el consumidor.
+- De Reservas se admite el esquema 1.x y de Viajes `schemaVersion` 1. Otra versión mayor o un tipo desconocido van a la DLQ.
+- Un evento desordenado queda en su sitio, porque la consulta ordena por la fecha del hecho. Si el fin de un viaje llega antes que su inicio, se muestra ya: trae todos los datos.
 - El historial empieza con los eventos recibidos desde que existe la cola. Los hechos anteriores no aparecen.
 
 ## Estructura
@@ -78,17 +95,23 @@ cd applications
 ./mvnw -B -ntp -pl services/history verify
 ~~~
 
-Usa H2 y omite las pruebas de RabbitMQ. Para ejecutarlas todas con servicios reales, definir `TEST_DB_URL`, `TEST_DB_USER`, `TEST_DB_PASSWORD`, `RUN_RABBIT_TESTS=true` y las variables `RABBITMQ_*`. [History CI](../../../.github/workflows/history.yml) lo hace en cada cambio y además prueba en Compose el recorrido de registro a historial y el de los eventos de Reservas. Las pruebas leen los ejemplos del contrato de Reservas, no una copia: si cambia de forma incompatible, fallan. La cobertura queda en `target/site/jacoco/index.html` ([resultados](../../../docs/pruebas-y-demostracion.md#cobertura-de-las-pruebas)).
+Usa H2 y omite las pruebas de RabbitMQ. Para ejecutarlas todas con servicios reales, definir `TEST_DB_URL`, `TEST_DB_USER`, `TEST_DB_PASSWORD`, `RUN_RABBIT_TESTS=true` y las variables `RABBITMQ_*`. [History CI](../../../.github/workflows/history.yml) lo hace en cada cambio y además prueba en Compose el recorrido de registro a historial el de los eventos de Reservas y el de un viaje real. Las pruebas leen los contratos de Reservas y de Viajes, no una copia: si cambian de forma incompatible, fallan. La cobertura queda en `target/site/jacoco/index.html` ([resultados](../../../docs/pruebas-y-demostracion.md#cobertura-de-las-pruebas)).
 
 ### Recorrido con servicios reales
 
-`e2e/reservas.py` publica en RabbitMQ los ejemplos del contrato y comprueba `GET /history/me`: repetidos, desordenados, uno inválido, otro usuario y PostgreSQL parado un momento. Necesita PyYAML. `e2e/compose.temporal.yaml` usa otros volúmenes y no toca los de desarrollo, pero sí los mismos puertos: hay que parar antes ese entorno. Con un `.env` completo, desde la raíz, en Bash:
+`e2e/reservas.py` publica en RabbitMQ los ejemplos del contrato y comprueba `GET /history/me`: repetidos, desordenados, uno inválido, otro usuario y PostgreSQL parado un momento. Necesita PyYAML.
+
+`e2e/viajes.py` inicia y termina viajes en el servicio de Viajes y los busca en el historial: con reserva y sin ella, reenviados, con Historial parado y uno inválido. Usa usuarios nuevos de Identidad. Viajes sigue en demo y acepta cualquier usuario, así que no prueba su integración con Flota ni con Reservas. Cambia la reserva de la demo en la base de Viajes, por lo que solo debe usarse en un entorno desechable.
+
+`e2e/compose.temporal.yaml` usa otros volúmenes y no toca los de desarrollo, pero sí los mismos puertos: hay que parar antes ese entorno. Con un `.env` completo, desde la raíz, en Bash:
 
 ~~~sh
-C="--env-file .env -f docker-compose.yml -f applications/services/history/e2e/compose.temporal.yaml --profile domains"
-docker compose $C up -d --build --wait postgres rabbitmq
-docker compose $C up -d --build --no-deps identity-service history-service
+C="--env-file .env -f docker-compose.yml -f applications/services/history/e2e/compose.temporal.yaml --profile domains --profile rentals-demo"
+for s in postgres identity-service history-service rentals-service; do docker compose $C build $s; done
+docker compose $C up -d --wait postgres rabbitmq
+docker compose $C up -d --no-deps identity-service history-service rentals-service
 python applications/services/history/e2e/reservas.py $C
+python applications/services/history/e2e/viajes.py $C
 docker compose $C down -v
 ~~~
 

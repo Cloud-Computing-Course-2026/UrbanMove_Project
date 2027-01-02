@@ -77,7 +77,7 @@ Las reglas y casos de uso deben ser independientes de Spring. En [Flota](../appl
 | Identidad | Persistencia JDBC/Flyway, [JWT propios con emisor, audiencia y permisos](../applications/services/users/docs/contrato-token.md), tokens de servicio, sesiones y outbox. La federación OIDC del ADR-10 requiere integración y migración. |
 | Viajes | Demo Java 21 con Maven Wrapper, H2/PostgreSQL, gateway demo y outbox RabbitMQ. Organización del ADR-21. Integración remota pendiente. |
 | Estaciones | Arranque, salud y esquema PostgreSQL. [Contrato del piloto](../applications/services/stations/README.md#piloto-propuesto) pendiente. |
-| Historial | Consumidores idempotentes de UserRegistered y de los [eventos de Reservas](../applications/services/history/README.md#eventos), y [API del historial propio](../applications/services/history/README.md). Viajes e historial de vehículo pendientes. |
+| Historial | Consumidores idempotentes de UserRegistered y de los [eventos de Reservas y Viajes](../applications/services/history/README.md#eventos), y [API del historial propio](../applications/services/history/README.md). Historial de vehículo pendiente. |
 | Otros servicios | Aplicaciones de arranque y migraciones propias. Operaciones de negocio pendientes. |
 | Telemetría | API de mediciones idempotentes en MongoDB. MQTT y publicación de alertas pendientes. |
 | Analítica | API de tres marts y consumidor RabbitMQ hacia S3 y PostgreSQL. |

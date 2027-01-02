@@ -9,6 +9,9 @@ on:
       - 'applications/services/users/src/main/**'
       # Historial lee los eventos de Reservas: las pruebas usan su contrato.
       - 'applications/services/reservations/src/main/resources/static/**'
+      # Lo mismo con Viajes, que además se ejecuta de verdad en el recorrido.
+      - 'applications/services/rentals/docs/events.schema.json'
+      - 'applications/services/rentals/src/main/**'
       - 'applications/infrastructure/**'
       - 'docker-compose.yml'
       - '.env.example'
@@ -79,7 +82,7 @@ jobs:
           name: history-coverage
           path: applications/services/history/target/site/jacoco
 
-  # Imagen Docker, bootstrap de la base y recorrido real: evento de Identidad o de Reservas -> GET /history/me.
+  # Imagen Docker, bootstrap de la base y recorrido real: evento de Identidad, Reservas o Viajes -> GET /history/me.
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -112,7 +115,7 @@ jobs:
             curl -fsS -o /dev/null --retry 60 --retry-delay 2 --retry-all-errors "http://localhost:$port/openapi.yaml"
           done
           # La cola debe existir antes del registro: un evento anterior a ella no llegaría a Historial.
-          for queue in user-registered reservations; do
+          for queue in user-registered reservations rides; do
             timeout 60 sh -c "until docker compose exec -T rabbitmq rabbitmqctl -q list_queues name | grep -qx urbanmove.history.$queue; do sleep 1; done"
           done
       - name: Registro, login e historial propio
@@ -133,6 +136,11 @@ jobs:
       # Reservas todavía no publica: se envían a RabbitMQ los ejemplos de su contrato.
       - name: Eventos de Reservas hasta el historial propio
         run: python3 -u applications/services/history/e2e/reservas.py --profile domains
+      # Viajes real, en demo. Su imagen ejecuta antes sus propias pruebas.
+      - name: Arrancar Viajes
+        run: docker compose --profile domains --profile rentals-demo up -d --build --no-deps rentals-service
+      - name: Viajes reales hasta el historial propio
+        run: python3 -u applications/services/history/e2e/viajes.py --profile domains --profile rentals-demo
       - name: El token de Reservas no vale como token de una persona
         run: |
           secret=$(grep '^RESERVATIONS_CLIENT_SECRET=' .env | cut -d= -f2)
@@ -142,4 +150,4 @@ jobs:
           done
       - name: Registros si algo falla
         if: failure()
-        run: docker compose --profile domains logs --tail 100 postgres rabbitmq identity-service history-service
+        run: docker compose --profile domains --profile rentals-demo logs --tail 100 postgres rabbitmq identity-service history-service rentals-service
