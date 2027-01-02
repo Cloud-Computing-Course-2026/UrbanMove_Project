@@ -212,6 +212,86 @@ class RelocationPostgresTest {
     }
 
     @Test
+    void missingResourcesLeaveNoHoldOrReceipt() {
+        rejects(Fault.MISSING, () -> apply(AUTHORIZE_DEPARTURE, randomUUID()));
+        rejects(Fault.MISSING, () -> service.apply(order, preparation,
+                new Intent(PREPARE, vehicle, origin, randomUUID(), null)));
+        rejects(Fault.MISSING, () -> service.apply(order, preparation,
+                new Intent(PREPARE, vehicle, randomUUID(), destination, null)));
+        rejects(Fault.MISSING, () -> service.get(order, preparation));
+        counts(destination, 0, 0);
+        assertThat(apply(PREPARE, preparation).created()).isTrue();
+    }
+
+    @Test
+    void replayCannotChangeActionRouteOrPreparation() {
+        apply(PREPARE, preparation);
+        UUID id = randomUUID();
+        Result authorized = apply(AUTHORIZE_DEPARTURE, id);
+        rejects(Fault.CONFLICT, () -> apply(STOP_DEPARTURE, id));
+        rejects(Fault.CONFLICT, () -> service.apply(order, id,
+                new Intent(AUTHORIZE_DEPARTURE, vehicle, randomUUID(), destination, preparation)));
+        rejects(Fault.CONFLICT, () -> service.apply(order, id,
+                new Intent(AUTHORIZE_DEPARTURE, vehicle, origin, randomUUID(), preparation)));
+        rejects(Fault.CONFLICT, () -> service.apply(order, id,
+                new Intent(AUTHORIZE_DEPARTURE, vehicle, origin, destination, randomUUID())));
+        assertThat(service.get(order, id)).isEqualTo(new Evidence(true, authorized.receipt()));
+        counts(destination, 0, 1);
+    }
+
+    @Test
+    void newCommandsCannotRedirectTheFenceOrClaimTheVehicleForAnotherOrder() {
+        UUID alternative = randomUUID();
+        station(alternative, 0);
+        apply(PREPARE, preparation);
+        rejects(Fault.CONFLICT, () -> service.apply(randomUUID(), randomUUID(),
+                new Intent(PREPARE, vehicle, origin, alternative, null)));
+        rejects(Fault.INVALID, () -> service.apply(order, randomUUID(),
+                new Intent(SETTLE_ORIGIN, randomUUID(), origin, destination, preparation)));
+        rejects(Fault.INVALID, () -> service.apply(order, randomUUID(),
+                new Intent(SETTLE_ORIGIN, vehicle, alternative, destination, preparation)));
+        rejects(Fault.INVALID, () -> service.apply(order, randomUUID(),
+                new Intent(SETTLE_ORIGIN, vehicle, origin, alternative, preparation)));
+        assertThat(service.get(order, preparation).current()).isTrue();
+        counts(destination, 0, 1);
+        counts(alternative, 0, 0);
+    }
+
+    @Test
+    void abortedPreparationCannotAuthorizeMovementsOrProduceSettlementProof() {
+        apply(PREPARE, preparation);
+        rejects(Fault.CONFLICT, () -> apply(SETTLE_OBSERVED, randomUUID()));
+        apply(ABORT_PREPARATION, randomUUID());
+        rejects(Fault.CONFLICT, () -> apply(AUTHORIZE_DEPARTURE, randomUUID()));
+        rejects(Fault.CONFLICT, () -> apply(SETTLE_ORIGIN, randomUUID()));
+        rejects(Fault.CONFLICT, () -> service.observe(movement(DEPARTURE, origin, 2)));
+        counts(origin, 1, 0);
+        counts(destination, 0, 0);
+    }
+
+    @Test
+    void observationsRequireABaselineAndMonotonicTimeEvenWithTheNextVersion() {
+        UUID unknown = randomUUID();
+        rejects(Fault.CONFLICT, () -> service.observe(new Observation(randomUUID(), unknown, origin,
+                preparation, DEPARTURE, 1, start)));
+        rejects(Fault.CONFLICT, () -> service.observe(new Observation(randomUUID(), unknown, origin,
+                null, BASELINE, 2, start)));
+        apply(PREPARE, preparation);
+        apply(AUTHORIZE_DEPARTURE, randomUUID());
+        rejects(Fault.CONFLICT, () -> apply(ABORT_PREPARATION, randomUUID()));
+        Observation departure = movement(DEPARTURE, origin, 2);
+        service.observe(departure);
+        rejects(Fault.CONFLICT, () -> service.observe(new Observation(departure.movementId(), vehicle,
+                destination, preparation, ARRIVAL, 3, departure.observedAt())));
+        rejects(Fault.CONFLICT, () -> service.observe(new Observation(randomUUID(), vehicle,
+                destination, preparation, ARRIVAL, 3, departure.observedAt().minusMillis(1))));
+        counts(destination, 0, 1);
+        counts(origin, 0, 0);
+        service.observe(movement(ARRIVAL, destination, 3));
+        counts(destination, 1, 0);
+    }
+
+    @Test
     void onlyOneIndependentTransactionCanHoldTheLastSlot() throws Exception {
         UUID otherOrigin = randomUUID();
         UUID otherVehicle = randomUUID();
