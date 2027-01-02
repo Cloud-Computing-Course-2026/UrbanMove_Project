@@ -4,14 +4,14 @@ import com.urbanmove.reservations.domain.Reservation;
 import java.time.Duration;
 import java.time.Instant;
 
-/** Plazos de los reintentos con Flota. */
+/** Plazos de los reintentos con Flota y con el bus de eventos. */
 final class RetryPolicy {
     /** Tiempo durante el que se intenta asignar el vehículo de una reserva. */
     private static final Duration CLAIM_WINDOW = Duration.ofSeconds(60);
     /** Margen para que llegue a Flota una petición de asignar que siguiera en camino. */
     private static final Duration LATE_CLAIM_MARGIN = Duration.ofSeconds(60);
-    /** Más que lo que tarda un intento completo, incluida la renovación del token. */
-    private static final Duration ATTEMPT = Duration.ofSeconds(30);
+    /** Más que lo que tarda un intento completo, incluidos la renovación del token o la confirmación del bus. */
+    static final Duration ATTEMPT = Duration.ofSeconds(30);
     private static final int MAX_DELAY_SECONDS = 60;
 
     private RetryPolicy() {
@@ -24,7 +24,12 @@ final class RetryPolicy {
 
     /** 1, 2, 4... segundos, con un máximo de 60. */
     static Instant next(Instant now, int attempts) {
-        return now.plusSeconds(Math.min(MAX_DELAY_SECONDS, 1L << Math.min(attempts, 6)));
+        return now.plus(delayAfter(attempts));
+    }
+
+    /** 1, 2, 4... segundos, con un máximo de 60. */
+    static Duration delayAfter(int attempts) {
+        return Duration.ofSeconds(Math.min(MAX_DELAY_SECONDS, 1L << Math.min(attempts, 6)));
     }
 
     static Instant claimDeadline(Reservation reservation) {

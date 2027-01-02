@@ -16,7 +16,7 @@ El productor guarda el cambio y el evento en una transacción local (Outbox). El
 | --- | --- |
 | Flota | CloudEvents 1.0, [AsyncAPI](../applications/services/fleet/src/main/resources/static/asyncapi.yaml) y [JSON Schema](../applications/services/fleet/src/main/resources/static/vehicle.v1.schema.json). [Publicador y consumidor de prueba](../applications/services/fleet/README.md#historial-y-eventos) |
 | Viajes | eventId, timestamp, source, type, schemaVersion, correlationId y data, según su [JSON Schema](../applications/services/rentals/docs/events.schema.json) |
-| Reservas | CloudEvents 1.0, [AsyncAPI](../applications/services/reservations/src/main/resources/static/asyncapi.yaml) y [JSON Schema](../applications/services/reservations/src/main/resources/static/reservation.v1.schema.json). Publicación pendiente de implementación. [Historial](../applications/services/history/README.md#eventos) ya los consume |
+| Reservas | CloudEvents 1.0, [AsyncAPI](../applications/services/reservations/src/main/resources/static/asyncapi.yaml) y [JSON Schema](../applications/services/reservations/src/main/resources/static/reservation.v1.schema.json). [Publicador con outbox](../applications/services/reservations/README.md#publicación). Los consumen [Historial](../applications/services/history/README.md#eventos) y el lago, que los guarda en `raw/`; los marts todavía no cuentan este tipo |
 | Identidad | UserRegistered mediante outbox, según el [contrato documentado](../applications/services/users/README.md) |
 
 El catálogo previo usaba nombres snake_case. Estos formatos requieren traducción explícita. El nombre AlquilerFinalizado del ADR-03 es un ejemplo conceptual que debe mapearse a RideFinished al concretar el contrato.

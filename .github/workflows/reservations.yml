@@ -9,6 +9,10 @@ on:
       # Las pruebas comparan las llamadas con sus contratos y el recorrido usa los servicios reales.
       - 'applications/services/fleet/src/main/**'
       - 'applications/services/users/src/main/**'
+      # Consumen sus eventos en el recorrido.
+      - 'applications/services/history/src/main/**'
+      - 'applications/lambdas/lake_ingestion/**'
+      - 'applications/lambdas/data_marts/**'
       # Se ejecuta tal cual contra Reservas.
       - 'applications/lambdas/reservation_expiry/**'
       - 'applications/infrastructure/**'
@@ -23,10 +27,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # Todos los tests con PostgreSQL real. Domains omite los de base de datos.
+  # Todos los tests con PostgreSQL y RabbitMQ reales. Domains omite los que los necesitan.
   verify:
     runs-on: ubuntu-latest
-    # Contraseña del contenedor del CI: en GitHub Secrets, nunca en el repositorio (P12).
+    # Contraseñas de los contenedores del CI: en GitHub Secrets, nunca en el repositorio (P12).
     services:
       postgres:
         image: postgres:16-alpine
@@ -37,6 +41,15 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U reservations -d urbanmove_reservations"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      rabbitmq:
+        image: rabbitmq:3-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: reservations
+          RABBITMQ_DEFAULT_PASS: ${{ secrets.CI_RABBIT_PASSWORD }}
+        ports: ['5672:5672']
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v5
@@ -54,6 +67,10 @@ jobs:
           RESERVATIONS_TEST_DB_URL: jdbc:postgresql://localhost:5432/urbanmove_reservations
           RESERVATIONS_TEST_DB_USER: reservations
           RESERVATIONS_TEST_DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+          RUN_RABBIT_TESTS: 'true'
+          RABBITMQ_HOST: localhost
+          RABBITMQ_USER: reservations
+          RABBITMQ_PASSWORD: ${{ secrets.CI_RABBIT_PASSWORD }}
       - uses: actions/upload-artifact@v5
         if: always()
         with:
@@ -61,14 +78,14 @@ jobs:
           path: applications/services/reservations/target/surefire-reports
       - name: Tabla de cobertura
         run: |
-          echo "### Cobertura con PostgreSQL" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Cobertura con PostgreSQL y RabbitMQ" >> "$GITHUB_STEP_SUMMARY"
           python3 -m automations.integration.coverage reservations >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v5
         with:
           name: reservations-coverage
           path: applications/services/reservations/target/site/jacoco
 
-  # Arranque sin Flota y recorrido con Identidad y Flota reales. El rol de la base no es superusuario.
+  # Arranque sin Flota y recorridos con Identidad, Flota, Historial y el lago reales. El rol de la base no es superusuario.
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -83,7 +100,7 @@ jobs:
         run: |
           versions=$(docker compose exec -T postgres psql -U urbanmove -d urbanmove_reservations -Atc \
             "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success")
-          test "$versions" = 1,2,3
+          test "$versions" = 1,2,3,4
           status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
           test "$(status http://localhost:8106/api/v1/reservations/active)" = 401
           test "$(status -X POST http://localhost:8106/api/v1/internal/reservations/expire-timed-out)" = 401
@@ -104,6 +121,14 @@ jobs:
           docker compose logs --no-log-prefix reservations-service > reservations.log
           docker compose $short up -d --no-deps --wait --wait-timeout 180 reservations-service
           python3 -u applications/services/reservations/e2e/caducidad.py $short
+      # Sigue con el plazo de 15 segundos. Los eventos anteriores esperaban en la outbox a que hubiera una cola.
+      - name: Los eventos llegan a Historial y al lago
+        run: |
+          short="-f docker-compose.yml -f applications/services/reservations/e2e/compose.plazo-corto.yaml --profile domains"
+          docker compose $short up -d --build history-service analytics-worker
+          python3 -u applications/services/reservations/e2e/eventos.py $short
+          docker compose exec -T reservations-service wget -q -O- http://localhost:8182/actuator/prometheus \
+            | grep '^reservations_events_total{'
       - name: Los registros no contienen tokens, secretos ni correos
         run: |
           docker compose logs --no-log-prefix reservations-service >> reservations.log
@@ -113,4 +138,4 @@ jobs:
           if grep -cE "eyJ|$secret|$internal|@example" reservations.log; then exit 1; fi
       - name: Registros si algo falla
         if: failure()
-        run: docker compose --profile domains logs --tail 100 postgres reservations-service identity-service fleet-service
+        run: docker compose --profile domains logs --tail 100 postgres rabbitmq reservations-service identity-service fleet-service history-service analytics-worker

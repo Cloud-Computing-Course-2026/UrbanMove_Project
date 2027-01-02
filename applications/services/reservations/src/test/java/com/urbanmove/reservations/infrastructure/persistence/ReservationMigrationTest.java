@@ -27,13 +27,13 @@ class ReservationMigrationTest {
     }
 
     @Test
-    void upgradesAnEmptyV1AndKeepsTheOldVehiclesTable() {
+    void upgradesAnEmptyV1AndDropsTheOldVehiclesTable() {
         flyway("1").migrate();
 
         flyway("latest").migrate();
 
-        assertThat(appliedVersions()).containsExactly("1", "2", "3");
-        assertThat(count("vehicles")).isEqualTo(6);
+        assertThat(appliedVersions()).containsExactly("1", "2", "3", "4");
+        assertThat(exists("vehicles")).isFalse();
         assertThat(count("reservations")).isZero();
         assertThat(count("fleet_assignments")).isZero();
         assertThat(count("reservations_outbox")).isZero();
@@ -47,8 +47,42 @@ class ReservationMigrationTest {
 
         flyway("latest").migrate();
 
-        assertThat(appliedVersions()).containsExactly("0", "1", "2", "3");
-        assertThat(count("vehicles")).isEqualTo(6);
+        assertThat(appliedVersions()).containsExactly("0", "1", "2", "3", "4");
+        assertThat(exists("vehicles")).isFalse();
+    }
+
+    @Test
+    void createsEverythingFromAnEmptyDatabase() {
+        flyway("latest").migrate();
+
+        assertThat(appliedVersions()).containsExactly("1", "2", "3", "4");
+        assertThat(exists("vehicles")).isFalse();
+        assertThat(count("reservations")).isZero();
+    }
+
+    @Test
+    void upgradesAV3WithReservationsWithoutChangingThem() {
+        flyway("3").migrate();
+        addReservationWithItsAssignmentAndEvent();
+        List<String> before = contents();
+
+        flyway("latest").migrate();
+
+        assertThat(appliedVersions()).containsExactly("1", "2", "3", "4");
+        assertThat(exists("vehicles")).isFalse();
+        assertThat(contents()).hasSize(3).isEqualTo(before);
+    }
+
+    @Test
+    void stopsWithoutDroppingTheTableIfItHasOtherVehicles() {
+        flyway("3").migrate();
+        jdbc.update("INSERT INTO " + schema + ".vehicles (id, resource_type) VALUES ('BIKE-900', 'BIKE')");
+
+        assertThatThrownBy(() -> flyway("latest").migrate()).isInstanceOf(FlywayException.class)
+                .hasMessageContaining("V4 detenida: la tabla vehicles tiene filas que no son los ejemplos");
+
+        assertThat(appliedVersions()).containsExactly("1", "2", "3");
+        assertThat(count("vehicles")).isEqualTo(7);
     }
 
     @Test
@@ -64,6 +98,28 @@ class ReservationMigrationTest {
         assertThat(appliedVersions()).containsExactly("1");
         assertThat(jdbc.queryForObject("SELECT resource_id FROM " + schema + ".reservations", String.class))
                 .isEqualTo("BIKE-001");
+    }
+
+    private void addReservationWithItsAssignmentAndEvent() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO " + schema + ".reservations (public_id, user_id, vehicle_id, idempotency_key, "
+                + "correlation_id, status, version, created_at, expires_at, vehicle_assigned_at) VALUES (?, ?, ?, ?, ?, "
+                + "'CONFIRMED', 2, now(), now() + interval '15 minutes', now())", id, UUID.randomUUID(),
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        jdbc.update("INSERT INTO " + schema + ".fleet_assignments (operation_id, reservation_id, phase, version, "
+                + "control_tag, attempts) VALUES (?, ?, 'ASSIGNED', 1, 'etag', 1)", UUID.randomUUID(), id);
+        jdbc.update("INSERT INTO " + schema + ".reservations_outbox (event_id, reservation_id, version, routing_key, "
+                + "payload) VALUES (?, ?, 1, 'type', '{}')", UUID.randomUUID(), id);
+    }
+
+    /** Todas las filas de las tablas que usa el servicio, como texto. */
+    private List<String> contents() {
+        return List.of("reservations", "fleet_assignments", "reservations_outbox").stream().flatMap(table ->
+                jdbc.queryForList("SELECT t::text FROM " + schema + "." + table + " t", String.class).stream()).toList();
+    }
+
+    private boolean exists(String table) {
+        return jdbc.queryForObject("SELECT to_regclass(?) IS NOT NULL", Boolean.class, schema + "." + table);
     }
 
     /** Misma configuración que application.yml. */

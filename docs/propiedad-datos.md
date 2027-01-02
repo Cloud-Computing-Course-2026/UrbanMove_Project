@@ -7,7 +7,7 @@ ADR-01, ADR-02, ADR-17 y ADR-22 fijan catálogo y aislamiento. Cada servicio es 
 | Usuarios / users | PostgreSQL urbanmove_users | Identidad, sesiones, outbox, API de perfiles y consumidor idempotente |
 | Flota / fleet | PostgreSQL urbanmove_fleet | Activos, [recibos de compra y líneas](../applications/services/fleet/docs/acquisitions.md), asignación exclusiva, operaciones, auditoría por versión y Outbox |
 | Estaciones / stations | PostgreSQL urbanmove_stations | Capacidad y ocupación |
-| Reservas / reservations | PostgreSQL urbanmove_reservations | Tablas e índices existentes bajo Flyway |
+| Reservas / reservations | PostgreSQL urbanmove_reservations | Reservas, asignaciones pedidas a Flota y outbox. La V4 borra la antigua tabla `vehicles`: los vehículos son de Flota |
 | Alquileres / rentals | PostgreSQL urbanmove_rentals | Migraciones y outbox existentes de Viajes |
 | Historial / history | PostgreSQL urbanmove_history | Historial de usuario y de vehículo construido con eventos y registro de eventos procesados. El de usuario recoge altas y reservas; faltan los viajes. Historial de vehículo pendiente |
 | Monedero / wallet | PostgreSQL urbanmove_wallet | Ledger y retenciones |
