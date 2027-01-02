@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:urbanmove:telemetry:vehicle-position:1.0.0",
+  "title": "VehiclePositionReported v1",
+  "description": "Admite campos nuevos opcionales: los consumidores deben ignorar los que no conozcan. Sin datos personales.",
+  "type": "object",
+  "required": ["specversion", "source", "id", "type", "time", "subject", "correlationid", "datacontenttype", "dataschema", "data"],
+  "properties": {
+    "specversion": {"const": "1.0"},
+    "source": {"const": "/urbanmove/telemetry"},
+    "id": {"$ref": "#/definitions/uuid"},
+    "type": {"const": "urbanmove.telemetry.VehiclePositionReported.v1"},
+    "time": {
+      "description": "Cuándo se creó el evento",
+      "allOf": [{"$ref": "#/definitions/instant"}]
+    },
+    "subject": {
+      "description": "Igual que data.vehicleId",
+      "allOf": [{"$ref": "#/definitions/uuid"}]
+    },
+    "correlationid": {"$ref": "#/definitions/uuid"},
+    "datacontenttype": {"const": "application/json"},
+    "dataschema": {
+      "type": "string",
+      "pattern": "^urn:urbanmove:telemetry:vehicle-position:1\\.[0-9]+\\.[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": ["vehicleId", "latitude", "longitude", "observedAt"],
+      "properties": {
+        "vehicleId": {"$ref": "#/definitions/uuid"},
+        "latitude": {"type": "number", "minimum": -90, "maximum": 90},
+        "longitude": {"type": "number", "minimum": -180, "maximum": 180},
+        "observedAt": {
+          "description": "Cuándo estaba el vehículo ahí. Decide qué posición es la más reciente",
+          "allOf": [{"$ref": "#/definitions/instant"}]
+        }
+      }
+    }
+  },
+  "definitions": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "instant": {
+      "description": "Instante en UTC",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  }
+}

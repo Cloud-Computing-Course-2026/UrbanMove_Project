@@ -1,0 +1,101 @@
+asyncapi: '2.6.0'
+info:
+  title: UrbanMove Vehicle Positions
+  version: 1.0.0
+  x-status: proposed
+  description: |
+    Posición de un vehículo, en CloudEvents 1.0 (ADR-13). PROPUESTA: la publicará Telemetría (#11), que será la dueña
+    del contrato cuando lo acepte. Está aquí porque Geolocalización es su primer consumidor. Mientras tanto solo la
+    publica el simulador de la demo, e2e/simulate_positions.py.
+
+    - Canal: exchange topic duradero urbanmove.events. La clave de enrutamiento es el tipo del evento.
+    - Entrega: al menos una vez y sin orden garantizado. Cada consumidor declara su propia cola, reintentos y DLQ.
+    - Identidad: source e id identifican el hecho. Un reenvío conserva el id y el contenido.
+    - Orden: por data.observedAt dentro de cada vehículo. No hay versión de agregado porque es una medición, no un
+      cambio de estado.
+defaultContentType: application/cloudevents+json
+channels:
+  urbanmove.telemetry.VehiclePositionReported.v1:
+    subscribe:
+      operationId: publishVehiclePosition
+      summary: Telemetría publica la última posición conocida de un vehículo
+      message:
+        $ref: '#/components/messages/VehiclePositionReported'
+x-consumers:
+  geolocation:
+    status: implemented
+    queue: urbanmove.geolocation.vehicle-positions
+    dead-letter-queue: urbanmove.geolocation.vehicle-positions.dlq
+    duplicates: Una posición solo se guarda si su observedAt es posterior al guardado. Repetirla no cambia nada.
+    out-of-order: Una posición atrasada se confirma y se descarta. Con el mismo observedAt se queda la primera.
+    errors: >-
+      Un evento que no cumple el contrato, o con observedAt más de 60 segundos en el futuro, va a la DLQ sin reintentos.
+      Un fallo temporal se reintenta 3 veces, tras 1, 2 y 4 segundos, y después va a la DLQ.
+    retention: Las dos colas son duraderas y no caducan. La DLQ se revisa a mano.
+    recovery: Reprocesar la DLQ es seguro, porque una posición antigua no sustituye a otra más reciente.
+components:
+  messages:
+    VehiclePositionReported:
+      name: VehiclePositionReported
+      correlationId:
+        location: '$message.payload#/correlationid'
+      schemaFormat: 'application/schema+json;version=draft-07'
+      payload:
+        $ref: './vehicle-position.v1.schema.json'
+      examples:
+      - name: reported
+        summary: Un vehículo en Las Canteras
+        payload: &reported
+          specversion: '1.0'
+          source: /urbanmove/telemetry
+          id: 3d9f0a52-6c1b-4e7d-9a30-5b8e2f7c4d11
+          type: urbanmove.telemetry.VehiclePositionReported.v1
+          time: '2027-01-02T18:00:01Z'
+          subject: 274437c5-b252-4dcf-97d3-079ea0062439
+          correlationid: 0b0e7a52-4f0e-4f57-8a55-2f4f1f0f6c01
+          datacontenttype: application/json
+          dataschema: urn:urbanmove:telemetry:vehicle-position:1.0.0
+          data: &position
+            vehicleId: 274437c5-b252-4dcf-97d3-079ea0062439
+            latitude: 28.14
+            longitude: -15.43
+            observedAt: '2027-01-02T18:00:00Z'
+      - name: retry
+        summary: Reenvío del anterior. Es idéntico y no cambia nada
+        payload: *reported
+      - name: late
+        summary: Posición más antigua que llega después. Es válida, pero no sustituye a la anterior
+        payload:
+          <<: *reported
+          id: 9e4c7b18-2a5d-4f63-8b07-1c6d3e9f5a22
+          data:
+            <<: *position
+            latitude: 28.105
+            longitude: -15.415
+            observedAt: '2027-01-02T17:59:30Z'
+      # No cumplen el esquema: van a la DLQ.
+      x-invalid-examples:
+      - name: latitudeOutOfRange
+        payload:
+          <<: *reported
+          data: {<<: *position, latitude: 90.1}
+      - name: coordinatesAsText
+        payload:
+          <<: *reported
+          data: {<<: *position, latitude: '28.14'}
+      - name: withoutObservedAt
+        payload:
+          <<: *reported
+          data: {vehicleId: 274437c5-b252-4dcf-97d3-079ea0062439, latitude: 28.14, longitude: -15.43}
+      - name: vehicleIsNotAnUuid
+        payload:
+          <<: *reported
+          data: {<<: *position, vehicleId: bici-1}
+      - name: anotherMajorVersion
+        payload:
+          <<: *reported
+          dataschema: urn:urbanmove:telemetry:vehicle-position:2.0.0
+      - name: anotherSource
+        payload:
+          <<: *reported
+          source: /urbanmove/reservations
