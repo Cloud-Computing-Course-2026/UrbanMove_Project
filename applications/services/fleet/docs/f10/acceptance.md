@@ -2,8 +2,14 @@
 
 These are planned checks for [US-17 #41](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/41)
 and [F10 #91](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/91).
-The criteria column identifies the checklist positions in #91. None of these
-scenarios claims runtime evidence.
+The criteria column identifies the checklist positions in #91.
+The [decision integration test](../../e2e/relocation_decisions.py) exercises
+part of F10-01 and F10-03 with real service credentials and synthetic inputs.
+[Proposal tests](../../src/test/java/com/urbanmove/fleet/RelocationProposalTest.java)
+exercise concurrent submissions, decision retries and a reservation winning
+during station preparation using PostgreSQL and a test double for Stations.
+These checks do not prove the full demand path, multi-replica recovery or
+physical movement scenarios.
 
 | ID | Criteria | Given / when | Required observation |
 | --- | --- | --- | --- |

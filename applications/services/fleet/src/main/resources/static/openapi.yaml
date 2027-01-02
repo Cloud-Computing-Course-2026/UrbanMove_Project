@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: UrbanMove Fleet API
-  version: 3.2.0
+  version: 3.3.0
   description: >-
     All operations require a Fleet access token and one of the listed scopes.
     Claim retries return current state. Handoff and release retries return original receipts.
@@ -953,6 +953,86 @@ paths:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v3/fleet/relocation-proposals/{proposalId}/decision:
+    parameters:
+      - {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: decideRelocation
+      summary: Reject or atomically accept and reserve one vehicle
+      x-scopes: [fleet.relocate]
+      x-subject-type: user
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: One strong proposal ETag from GET
+          schema: {type: string, example: '"proposal-c15b9e96-9751-5dd1-a4bd-880a5c53ffdc-1"'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/F10Decision'}
+            example: {decision: ACCEPT, vehicleId: 00000000-0000-4000-8000-000000000002, vehicleVersion: 3, responsibleId: 00000000-0000-4000-8000-000000000006, evidenceId: 00000000-0000-4000-8000-000000000007}
+      responses:
+        '201':
+          description: First committed receipt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/F10DecisionReceipt'}
+              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: ACCEPTED, version: 2, order: {orderId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: RESERVED, version: 1, vehicleVersion: 4}}
+        '200':
+          description: Original receipt on identical replay
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/F10DecisionReceipt'}
+              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: ACCEPTED, version: 2, order: {orderId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: RESERVED, version: 1, vehicleVersion: 4}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: Unknown proposal, vehicle, station or order
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422':
+          description: Invalid route or station proof
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '412':
+          description: Stale proposal or vehicle version
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v3/fleet/relocation-orders/{orderId}:
+    parameters:
+      - {name: orderId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getRelocationOrder
+      summary: Read the current order
+      x-scopes: [fleet.relocate]
+      x-subject-type: user
+      responses:
+        '200':
+          description: Current snapshot
+          headers:
+            ETag: {description: Strong order version, schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/F10Order'}
+              example: {orderId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: RESERVED, version: 1, vehicleVersion: 4}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: Unknown proposal, vehicle, station or order
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '503': {$ref: '#/components/responses/Unavailable'}
 components:
   securitySchemes:
     bearer:
@@ -1005,6 +1085,53 @@ components:
         type: string
         pattern: ^"assignment-[0-9a-f-]{36}-[0-9]+"$
   schemas:
+    F10Decision:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [decision, vehicleId, vehicleVersion, responsibleId, evidenceId]
+          properties:
+            decision: {type: string, enum: [ACCEPT]}
+            vehicleId: &uuid {type: string, format: uuid}
+            vehicleVersion: &version {type: integer, format: int64, minimum: 0}
+            responsibleId: *uuid
+            evidenceId: *uuid
+        - type: object
+          additionalProperties: false
+          required: [decision, reason]
+          properties:
+            decision: {type: string, enum: [REJECT]}
+            reason: &reason {type: string, minLength: 1, maxLength: 240}
+    F10DecisionReceipt:
+      type: object
+      additionalProperties: false
+      required: [proposalId, state, version]
+      properties:
+        proposalId: *uuid
+        state: {type: string, enum: [ACCEPTED, REJECTED]}
+        version: {type: integer, enum: [2]}
+        order: {$ref: '#/components/schemas/F10Order'}
+        reason: *reason
+      oneOf:
+        - required: [order]
+          properties: {state: {enum: [ACCEPTED]}}
+          not: {required: [reason]}
+        - required: [reason]
+          properties: {state: {enum: [REJECTED]}}
+          not: {required: [order]}
+    F10Order:
+      type: object
+      additionalProperties: false
+      required: [orderId, vehicleId, originStationId, destinationStationId, responsibleId, state, version, vehicleVersion]
+      properties:
+        orderId: *uuid
+        vehicleId: *uuid
+        originStationId: *uuid
+        destinationStationId: *uuid
+        responsibleId: *uuid
+        state: {type: string, enum: [RESERVED, IN_TRANSIT, RECONCILING, COMPLETED, CANCELLED]}
+        version: {type: integer, format: int64, minimum: 1}
+        vehicleVersion: *version
     F10Demand:
       type: object
       additionalProperties: false

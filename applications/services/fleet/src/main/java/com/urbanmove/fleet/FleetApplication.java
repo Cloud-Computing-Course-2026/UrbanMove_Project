@@ -3,6 +3,8 @@ package com.urbanmove.fleet;
 import com.urbanmove.fleet.application.PurchaseStore;
 import com.urbanmove.fleet.application.Purchases;
 import com.urbanmove.fleet.application.RelocationProposals;
+import com.urbanmove.fleet.application.RelocationDecisions;
+import com.urbanmove.fleet.application.StationHolds;
 import com.urbanmove.fleet.application.FleetOperations;
 import com.urbanmove.fleet.application.FleetService;
 import com.urbanmove.fleet.application.FleetStore;
@@ -18,6 +20,12 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 public class FleetApplication {
+    @Bean
+    RelocationDecisions relocationDecisions(RelocationDecisions.Store store, FleetStore fleet,
+                                            StationHolds stations, RelocationProposals proposals) {
+        return new RelocationDecisions(store, fleet, stations, proposals);
+    }
+
     @Bean
     RelocationProposals relocationProposals(RelocationProposals.Store store) {
         return new RelocationProposals(store);

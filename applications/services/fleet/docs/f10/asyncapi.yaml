@@ -3,7 +3,8 @@ info:
   title: UrbanMove Fleet relocation order proposal
   version: 1.0.0-draft.1
   description: >-
-    Proposed for F10. Fleet writes one order snapshot to its transactional
+    Fleet 3.3.0 implements Created. Changed and Completed remain proposed.
+    Fleet writes one order snapshot to its transactional
     Outbox per effective order transition. Rejected proposals and idempotent
     replays produce no order events. Publish persistent CloudEvents to the
     fleet.events topic exchange. Routing key equals type. History and Analytics

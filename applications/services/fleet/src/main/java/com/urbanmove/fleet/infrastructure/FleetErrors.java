@@ -25,7 +25,7 @@ public class FleetErrors extends ResponseEntityExceptionHandler {
             case "FORBIDDEN" -> HttpStatus.FORBIDDEN;
             case "UNAUTHORIZED" -> HttpStatus.UNAUTHORIZED;
             case "NOT_FOUND", "ZONE_NOT_FOUND" -> HttpStatus.NOT_FOUND;
-            case "ZONE_UNAVAILABLE" -> HttpStatus.SERVICE_UNAVAILABLE;
+            case "STATIONS_UNAVAILABLE", "ZONE_UNAVAILABLE" -> HttpStatus.SERVICE_UNAVAILABLE;
             case "BAD_REQUEST" -> HttpStatus.BAD_REQUEST;
             case "INVALID_CONTENT" -> HttpStatus.UNPROCESSABLE_ENTITY;
             case "STALE_VERSION" -> HttpStatus.PRECONDITION_FAILED;

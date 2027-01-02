@@ -1,8 +1,8 @@
 # F10 · Demand-driven relocation
 
-**US-17 (#41), F10 (#91). Fleet 3.2.0 implements submission and review of pending proposals.**
-[Published proposals](../../src/main/resources/static/openapi.yaml) ·
-[Draft decisions and orders](openapi.yaml) · [Draft AsyncAPI](asyncapi.yaml) ·
+**US-17 (#41), F10 (#91). Fleet 3.3.0 implements submission, decisions and order reads.**
+[Published operations](../../src/main/resources/static/openapi.yaml) ·
+[Draft order commands](openapi.yaml) · [Draft AsyncAPI](asyncapi.yaml) ·
 [Event schema](relocation.v1.schema.json) · [Acceptance scenarios](acceptance.md) ·
 [Architecture decisions](../../../../../docs/adr/README.md)
 
@@ -15,11 +15,44 @@ enforces both identity and business keys across replicas. An identical
 retry returns the original receipt. Changing the ID for the same demand
 key or reusing the ID for another request returns 409. GET by ID returns
 the proposal and its ETag. GET on the collection lists pending submissions.
-This increment has no decision writer, so every submission is still pending.
-It never contacts Stations, reserves a vehicle or emits an order event.
+PUT `/api/v3/fleet/relocation-proposals/{proposalId}/decision` requires the
+pending ETag and an ADMIN operator. A rejection records the reason locally.
+Acceptance creates a RESERVED order with the same ID. Query it through
+GET `/api/v3/fleet/relocation-orders/{orderId}`. Both decisions remove the
+submission from the pending queue. Repeating submission still yields its
+original PENDING receipt. Order commands, physical movements, demand
+calculation and automatic submission remain pending.
 
-The remaining transitions, external effects and delivery rules below
-describe the next increment. The scheduler and Analytics are separate work.
+### Decision recovery
+
+[V12](../../src/main/resources/db/migration/V12__relocation_decisions.sql)
+persists the intent before PREPARE. The Stations client uses FLEET_IDENTITY_URL,
+FLEET_STATIONS_URL and FLEET_RELOCATION_CLIENT_SECRET. It verifies the current
+receipt before the second Fleet transaction. Fleet rechecks the asset under
+the F04 lock and commits assignment, transfer, history, order, receipt and
+two Outbox entries together. History and Analytics need explicit bindings
+for the relocation key before broker rollout.
+
+If the asset changed, persist ABORTING and retry ABORT_PREPARATION with the
+same compensation ID until confirmed. A definitive refusal or completed
+compensation ends that attempt. Use fresh evidence for a new attempt.
+An uncertain result keeps the original intent. Retry with identical body
+and If-Match. Recovery polls every 30 seconds for up to ten intents older
+than a minute. A one-minute worker lease limits concurrent calls. No Fleet
+row lock spans an HTTP request.
+
+### Integration check
+
+From `applications` with JDK 21, Python 3.10+ and Docker:
+
+```sh
+./mvnw -B -ntp -pl services/users,services/stations,services/fleet -am package -DskipTests
+python services/fleet/e2e/relocation_decisions.py
+```
+
+This runs packaged services against separate temporary PostgreSQL databases.
+The test supplies synthetic docking and demand fixtures, exercises real grants,
+replays acceptance and rejects a second proposal after the last slot is held.
 
 ## Ownership and permissions
 
@@ -139,7 +172,7 @@ Review the [Stations protocol](../../../stations/docs/f10/README.md),
 Stations implements its HTTP boundary. Physical observations, Analytics,
 scheduler integration and Fleet consumer bindings remain pending.
 Future operations are drafted as a compatible minor addition to Fleet
-v3.2.0, preserving vehicle events (ADR-13). Run from the repository root with
+v3.3.0, preserving vehicle events (ADR-13). Run from the repository root with
 the dependencies in `automations/integration/requirements.txt` installed.
 
 ```sh

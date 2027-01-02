@@ -51,7 +51,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r automations/integration/requirements.txt
-      - name: Validate proposed F10 contracts
+      - name: Validate F10 contracts
         run: python applications/services/fleet/docs/f10/check.py
       - name: Test Fleet compatibility rules
         run: python -m unittest discover -s automations/integration/tests -v
@@ -73,8 +73,11 @@ jobs:
         working-directory: applications
         run: |
           python services/fleet/docs/zone-search/check.py
-          ./mvnw -B -ntp -pl services/users,services/geolocation -am package -DskipTests
+          ./mvnw -B -ntp -pl services/users,services/geolocation,services/stations -am package -DskipTests
           python -u services/fleet/e2e/zone_search.py
+      - name: Exercise F10 decisions with Identity and Stations
+        working-directory: applications
+        run: python -u services/fleet/e2e/relocation_decisions.py
       - name: Tabla de cobertura
         run: |
           echo "### Cobertura con PostgreSQL y RabbitMQ" >> "$GITHUB_STEP_SUMMARY"

@@ -7,6 +7,11 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.urbanmove.fleet.application.*;
+import com.urbanmove.fleet.domain.Fleet;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import static org.mockito.Mockito.*;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
@@ -45,8 +50,14 @@ class RelocationProposalTest {
             """.formatted(ORIGIN, DESTINATION).strip();
     private final UUID id = UUID.fromString("c15b9e96-9751-5dd1-a4bd-880a5c53ffdc");
     private final String producer = token("relocation_proposal", "service", PROPOSE, null);
-    private final String admin = token(randomUUID().toString(), "user", READ, "ADMIN");
+    private final UUID operator = randomUUID();
+    private final UUID vehicle = randomUUID();
+    private final UUID evidence = randomUUID();
+    private final String admin = token(operator.toString(), "user", READ, "ADMIN");
 
+    @MockBean StationHolds stations;
+    @Autowired FleetOperations fleet;
+    @Autowired RelocationDecisions decisions;
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
 
@@ -59,7 +70,7 @@ class RelocationProposalTest {
 
     @BeforeEach
     void clean() {
-        db.execute("TRUNCATE relocation_proposals");
+        db.execute("TRUNCATE relocation_proposals CASCADE");
     }
 
     @Test
@@ -160,6 +171,141 @@ class RelocationProposalTest {
             mvc.perform(read(PATH).param("limit", limit)).andExpect(status().isBadRequest());
         }
         assertThat(count()).isZero();
+    }
+
+    private String accept() {
+        return """
+                {"decision":"ACCEPT","vehicleId":"%s","vehicleVersion":0,"responsibleId":"%s","evidenceId":"%s"}
+                """.formatted(vehicle, operator, evidence);
+    }
+
+    private MockHttpServletRequestBuilder decision(String body) {
+        return put(PATH + "/" + id + "/decision").header("Authorization", admin)
+                .header("If-Match", "\"proposal-" + id + "-1\"").contentType("application/json").content(body);
+    }
+
+    private void pending() throws Exception {
+        mvc.perform(submit(id, DEMAND)).andExpect(status().isCreated());
+        fleet.register(vehicle, Fleet.VehicleType.BICYCLE);
+    }
+
+    @Test
+    void rejectionIsFinalAndNeverTouchesStations() throws Exception {
+        pending();
+        String reject = "{\"decision\":\"REJECT\",\"reason\":\"Route closed\"}";
+        mvc.perform(decision(reject)).andExpect(status().isCreated()).andExpect(jsonPath("$.reason").value("Route closed"))
+                .andExpect(jsonPath("$.order").doesNotExist());
+        mvc.perform(decision(reject)).andExpect(status().isOk());
+        mvc.perform(decision(accept())).andExpect(status().isConflict());
+        mvc.perform(read(PATH + "/" + id)).andExpect(header().string("ETag", "\"proposal-" + id + "-2\""))
+                .andExpect(jsonPath("$.state").value("REJECTED")).andExpect(jsonPath("$.reason").value("Route closed"));
+        mvc.perform(read(PATH)).andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(read("/api/v3/fleet/relocation-orders/" + id)).andExpect(status().isNotFound());
+        assertThat(fleet.vehicle(vehicle).status()).isEqualTo("AVAILABLE");
+        verifyNoInteractions(stations);
+    }
+
+    @Test
+    void acceptedOrderHasOneAssignmentAndTwoIndependentEvents() throws Exception {
+        pending();
+        String receipt = mvc.perform(decision(accept())).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.state").value("ACCEPTED")).andExpect(jsonPath("$.order.state").value("RESERVED"))
+                .andExpect(jsonPath("$.order.vehicleVersion").value(1)).andExpect(jsonPath("$.order.orderId").value(id.toString()))
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(decision(accept())).andExpect(status().isOk()).andExpect(content().json(receipt, true));
+        mvc.perform(submit(id, DEMAND)).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("PENDING"));
+        mvc.perform(read(PATH + "/" + id)).andExpect(jsonPath("$.state").value("ACCEPTED"));
+        mvc.perform(read(PATH)).andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(read("/api/v3/fleet/relocation-orders/" + id)).andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"order-" + id + "-1\""))
+                .andExpect(jsonPath("$.responsibleId").value(operator.toString()));
+        assertThat(fleet.vehicle(vehicle).status()).isEqualTo("ASSIGNED");
+        assertThat(db.queryForObject("SELECT transfer_id FROM assets WHERE id=?", UUID.class, vehicle)).isEqualTo(id);
+        assertThat(db.queryForObject("SELECT holder FROM assignments WHERE vehicle_id=?", String.class, vehicle))
+                .isEqualTo("service:fleet");
+        assertThatThrownBy(() -> fleet.claim(randomUUID(), vehicle, "service:reservations")).isInstanceOf(Fleet.Failure.class);
+        assertThat(db.queryForObject("SELECT count(*) FROM fleet_outbox WHERE vehicle_id=? AND version=1",
+                Integer.class, vehicle)).isOne();
+        String event = db.queryForObject("SELECT payload::text FROM fleet_outbox WHERE relocation_order_id=?", String.class, id);
+        assertThat(event).contains("RelocationOrderCreated", vehicle.toString()).doesNotContain(operator.toString());
+        verify(stations).prepare(any());
+        verifyNoMoreInteractions(stations);
+    }
+
+    @Test
+    void invalidDecisionNeverHoldsCapacity() throws Exception {
+        pending();
+        mvc.perform(put(PATH + "/" + id + "/decision").header("Authorization", admin)
+                .contentType("application/json").content(accept())).andExpect(status().isPreconditionRequired());
+        mvc.perform(decision(accept().replace(operator.toString(), randomUUID().toString()))).andExpect(status().isForbidden());
+        mvc.perform(decision(accept().replace(":0,", ":3,"))).andExpect(status().isPreconditionFailed());
+        mvc.perform(decision("{\"decision\":\"REJECT\",\"reason\":\"  \"}")).andExpect(status().isBadRequest());
+        mvc.perform(decision(accept()).header("If-Match", "*")).andExpect(status().isBadRequest());
+        verifyNoInteractions(stations);
+    }
+
+    @Test
+    void unknownPreparationOutcomeSurvivesRetryWithTheSameEvidence() throws Exception {
+        pending();
+        doThrow(new Fleet.Failure("STATIONS_UNAVAILABLE", "timeout")).doNothing().when(stations).prepare(any());
+        mvc.perform(decision(accept())).andExpect(status().isServiceUnavailable());
+        mvc.perform(decision(accept().replace(evidence.toString(), randomUUID().toString()))).andExpect(status().isConflict());
+        assertThat(fleet.vehicle(vehicle).status()).isEqualTo("AVAILABLE");
+        db.update("UPDATE relocation_decisions SET changed_at=now()-interval '2 minutes' WHERE proposal_id=?", id);
+        decisions.due().forEach(decisions::recover);
+        mvc.perform(decision(accept())).andExpect(status().isOk());
+        verify(stations, times(2)).prepare(new StationHolds.Hold(id, vehicle, UUID.fromString(ORIGIN),
+                UUID.fromString(DESTINATION), evidence));
+        verifyNoMoreInteractions(stations);
+    }
+
+    @Test
+    void reservationWinningDuringStationCallForcesCompensationWithoutReleasingReservation() throws Exception {
+        pending();
+        UUID claim = randomUUID();
+        doAnswer(call -> {
+            assertThat(org.springframework.transaction.support.TransactionSynchronizationManager
+                    .isActualTransactionActive()).isFalse();
+            fleet.claim(claim, vehicle, "service:reservations");
+            return null;
+        }).when(stations).prepare(any());
+        doThrow(new Fleet.Failure("STATIONS_UNAVAILABLE", "timeout")).doNothing().when(stations).abort(any(), any());
+        mvc.perform(decision(accept())).andExpect(status().isServiceUnavailable());
+        mvc.perform(decision(accept())).andExpect(status().isPreconditionFailed());
+        var ids = org.mockito.ArgumentCaptor.forClass(UUID.class);
+        verify(stations, times(2)).abort(any(), ids.capture());
+        assertThat(ids.getAllValues()).containsOnly(ids.getValue());
+        verify(stations).prepare(any());
+        assertThat(fleet.assignment(claim, "service:reservations").released()).isFalse();
+        mvc.perform(read(PATH + "/" + id)).andExpect(jsonPath("$.state").value("PENDING"));
+        mvc.perform(read("/api/v3/fleet/relocation-orders/" + id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void concurrentDuplicateCannotStartAnotherStationCallOrReplaceTheDecision() throws Exception {
+        pending();
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var proceed = new java.util.concurrent.CountDownLatch(1);
+        var pool = Executors.newSingleThreadExecutor();
+        doAnswer(call -> {
+            entered.countDown();
+            assertThat(proceed.await(15, SECONDS)).isTrue();
+            return null;
+        }).when(stations).prepare(any());
+        try {
+            var first = pool.submit(() -> mvc.perform(decision(accept())).andReturn().getResponse().getStatus());
+            assertThat(entered.await(10, SECONDS)).isTrue();
+            mvc.perform(decision(accept())).andExpect(status().isServiceUnavailable());
+            mvc.perform(decision(accept().replace(evidence.toString(), randomUUID().toString())))
+                    .andExpect(status().isConflict());
+            proceed.countDown();
+            assertThat(first.get(15, SECONDS)).isEqualTo(201);
+            mvc.perform(decision(accept())).andExpect(status().isOk());
+            verify(stations).prepare(any());
+        } finally {
+            proceed.countDown();
+            pool.shutdownNow();
+        }
     }
 
     private int count() {

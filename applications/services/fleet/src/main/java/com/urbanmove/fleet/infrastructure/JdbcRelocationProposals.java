@@ -47,10 +47,15 @@ class JdbcRelocationProposals implements Store {
 
     @Override
     public List<RelocationProposal> pending(UUID after, int count) {
+        String pending = """
+                SELECT * FROM relocation_proposals p
+                WHERE NOT EXISTS (SELECT 1 FROM relocation_decisions d
+                                  WHERE d.proposal_id=p.proposal_id AND d.phase IN ('ACCEPTED','REJECTED'))
+                """;
         if (after == null) {
-            return db.query("SELECT * FROM relocation_proposals ORDER BY proposal_id LIMIT ?", ROW, count);
+            return db.query(pending + " ORDER BY proposal_id LIMIT ?", ROW, count);
         }
-        return db.query("SELECT * FROM relocation_proposals WHERE proposal_id > ? ORDER BY proposal_id LIMIT ?",
+        return db.query(pending + " AND proposal_id > ? ORDER BY proposal_id LIMIT ?",
                 ROW, after, count);
     }
 }

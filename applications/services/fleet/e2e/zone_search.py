@@ -80,8 +80,10 @@ def start(stack, database, port, db_port, common, **settings):
     return process
 
 
-def request(method, url, expected=200, token=None, body=None, basic=None):
+def request(method, url, expected=200, token=None, body=None, basic=None, if_match=None):
     headers, data = {}, None
+    if if_match:
+        headers["If-Match"] = if_match
     if token:
         headers["Authorization"] = "Bearer " + token
     if basic:

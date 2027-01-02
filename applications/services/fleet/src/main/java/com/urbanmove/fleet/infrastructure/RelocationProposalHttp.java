@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.urbanmove.fleet.application.RelocationProposals;
+import com.urbanmove.fleet.application.RelocationDecisions;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.urbanmove.fleet.domain.Fleet.Failure;
 import com.urbanmove.fleet.domain.Fleet.VehicleType;
 import com.urbanmove.fleet.domain.RelocationProposal;
@@ -25,17 +27,20 @@ import org.springframework.web.bind.annotation.*;
 final class RelocationProposalHttp {
     private final RelocationProposals proposals;
     private final ObjectReader reader;
+    private final RelocationDecisions decisions;
 
-    RelocationProposalHttp(RelocationProposals proposals, ObjectMapper mapper) {
+    RelocationProposalHttp(RelocationProposals proposals, ObjectMapper mapper, RelocationDecisions decisions) {
+        this.decisions = decisions;
         this.proposals = proposals;
         this.reader = mapper.readerFor(JsonNode.class)
                 .with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
                 .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     }
 
-    record Receipt(UUID proposalId, String state, int version, Demand request) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Receipt(UUID proposalId, String state, int version, Demand request, String reason) {
         Receipt(RelocationProposal proposal) {
-            this(proposal.proposalId(), "PENDING", 1, proposal.request());
+            this(proposal.proposalId(), "PENDING", 1, proposal.request(), null);
         }
     }
 
@@ -55,7 +60,10 @@ final class RelocationProposalHttp {
     @GetMapping("/{proposalId}")
     @Requires("fleet.relocate")
     ResponseEntity<Receipt> get(@PathVariable("proposalId") UUID id) {
-        var receipt = new Receipt(proposals.get(id));
+        var proposal = proposals.get(id);
+        var decision = decisions.decision(id);
+        var receipt = decision == null ? new Receipt(proposal)
+                : new Receipt(id, decision.phase().name(), 2, proposal.request(), decision.decision().reason());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag("\"proposal-" + id + "-" + receipt.version() + "\"").body(receipt);
     }

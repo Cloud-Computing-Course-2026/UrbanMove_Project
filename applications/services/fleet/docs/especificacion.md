@@ -60,7 +60,7 @@ Usar `application/problem+json` con código estable y correlación, sin datos in
 
 ## Permisos propuestos
 
-F07 aplica el [contrato de tokens](../../users/docs/contrato-token.md) en v2. ADMIN recibe `fleet.purchase` para compras. Identity 1.3.0 issues `fleet.relocate` to ADMIN. Fleet 3.2.0 requires ADMIN and this scope to read proposals. Only the relocation_proposal client with fleet.relocation.propose can submit them. Decisions and orders remain pending.
+F07 aplica el [contrato de tokens](../../users/docs/contrato-token.md) en v2. ADMIN recibe `fleet.purchase` para compras. Identity 1.3.0 issues `fleet.relocate` to ADMIN. Fleet 3.3.0 requires ADMIN and this scope to read and decide proposals and read orders. Only the relocation_proposal client with fleet.relocation.propose can submit them. Movement commands remain pending.
 
 Aplicar la [política de identidad](../../../../docs/seguridad-limpieza.md). Validar tokens de acceso, firma, vigencia, emisor y audiencia del servicio. Traducir permisos externos a capacidades internas y denegar por defecto. Identificar servicios por identidad de carga y personas por identidad interna. El MFA administrativo corresponde a la fase federada pendiente del ADR-10.
 

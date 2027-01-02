@@ -1,4 +1,4 @@
-"""Validate published F10 proposals and the remaining decision and order draft."""
+"""Validate published F10 proposals, decisions and orders alongside draft commands."""
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -46,8 +46,8 @@ def validator(schema):
     return OAS30Validator(expand(schema), format_checker=OAS30Validator.FORMAT_CHECKER)
 
 
-published = {"submitRelocation", "getRelocationProposal", "listPendingRelocations"}
-pending = {"decideRelocation", "getRelocationOrder", "applyRelocationCommand"}
+published = {"submitRelocation", "getRelocationProposal", "listPendingRelocations", "decideRelocation", "getRelocationOrder"}
+pending = {"applyRelocationCommand"}
 seen = set()
 for route, path in candidate["paths"].items():
     if not route.startswith("/api/v3/fleet/relocation-"):
@@ -82,7 +82,7 @@ assert not proposal.is_valid(dict(example, version=2, state="REJECTED"))
 assert not proposal.is_valid(dict(example, request=dict(example["request"], vehicleId=example["proposalId"])))
 schemas = draft["components"]["schemas"]
 command = validator(schemas["F10Command"])
-decision = validator(schemas["F10Decision"])
+decision = validator(base["components"]["schemas"]["F10Decision"])
 decision.validate({"decision": "REJECT", "reason": "No capacity"})
 command.validate({"action": "CANCEL", "reason": "Location unknown"})
 assert not decision.is_valid({"decision": "ACCEPT"})
@@ -106,4 +106,4 @@ for example in message["examples"]:
     invalid["data"]["state"] = "AVAILABLE"
     assert not events.is_valid(invalid)
 assert types == set(channel["parameters"]["eventType"]["schema"]["enum"])
-print(f"Validated {len(published)} published operations, {len(pending)} draft operations and {len(types)} event types.")
+print(f"Validated {len(published)} published operations, {len(pending)} draft operation(s) and {len(types)} event types.")
