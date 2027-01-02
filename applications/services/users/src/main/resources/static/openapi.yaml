@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: UrbanMove Identity
-  version: 1.4.0
+  version: 1.5.0
   x-additional-user-scopes:
     USER: [geolocation.zones.read]
     MAINTENANCE: [geolocation.zones.read]
@@ -124,10 +124,14 @@ paths:
     post:
       summary: Token para un servicio (client credentials de OAuth 2.0)
       description: >-
-        Credentials select a fixed grant. Reservations and Rentals target Fleet.
+        Credentials select a fixed grant. Reservations targets Fleet. Rentals
+        targets Fleet and, since 1.5.0, the parking check in Geolocation.
         The fleet client targets Geolocation only. F10 adds three isolated
         clients listed in x-service-grants. No service refresh token or user role.
       x-service-grants:
+        rentals:
+          aud: [fleet, geolocation]
+          scope: fleet.release fleet.start geolocation.parking.check
         fleet:
           aud: [geolocation]
           scope: geolocation.membership.read

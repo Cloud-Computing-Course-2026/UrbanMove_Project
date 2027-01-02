@@ -2,7 +2,7 @@
 
 [F10 service grants](f10/README.md) are issued by Identity. Consumer enforcement is pending.
 
-**Versión 1.4.0.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad emite estos tokens, y Usuarios e Historial los validan. La validación en Flota es F07 ([#29](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/29)). El trabajo se siguió en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
+**Versión 1.5.0.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad emite estos tokens, y Usuarios e Historial los validan. La validación en Flota es F07 ([#29](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/29)). El trabajo se siguió en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
 
 Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son JWT firmados con HS256 y la clave `JWT_SECRET`.
 
@@ -11,7 +11,7 @@ Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son 
 | Claim | Token de persona | Token de servicio |
 | --- | --- | --- |
 | `iss` | Emisor del entorno, configurado con `JWT_ISSUER`: `urbanmove-local` o `urbanmove-aws` | Igual |
-| `aud` | `["users", "history", "fleet", "reservations", "geolocation"]` | `["fleet"]` for Reservations, Rentals and relocation_proposal, `["geolocation"]` for fleet, `["analytics"]` for relocation_demand, `["stations"]` for fleet_relocation |
+| `aud` | `["users", "history", "fleet", "reservations", "geolocation"]` | `["fleet"]` for Reservations and relocation_proposal, `["fleet", "geolocation"]` for Rentals, `["geolocation"]` for fleet, `["analytics"]` for relocation_demand, `["stations"]` for fleet_relocation |
 | `sub` | UUID del usuario | Client ID from the grants table below |
 | `subject_type` | `user` | `service` |
 | `scope` | Permisos según el rol, separados por espacios | Permisos del servicio, separados por espacios |
@@ -33,7 +33,7 @@ Los nombres son los de la [especificación de Flota](../../fleet/docs/especifica
 | MAINTENANCE | `fleet.read fleet.maintenance geolocation.zones.read` |
 | ADMIN | `fleet.read fleet.inventory fleet.audit fleet.purchase fleet.relocate geolocation.zones.read geolocation.zones.manage` |
 | Reservas (`reservations`) | `fleet.assign fleet.release fleet.handoff` |
-| Viajes (`rentals`) | `fleet.release fleet.start` |
+| Viajes (`rentals`) | `fleet.release fleet.start geolocation.parking.check` |
 | Fleet (`fleet`) | `geolocation.membership.read` |
 | `relocation_demand` | `analytics.relocation.read` |
 | `relocation_proposal` | `fleet.relocation.propose` |
@@ -42,6 +42,8 @@ Los nombres son los de la [especificación de Flota](../../fleet/docs/especifica
 `fleet.assign` y `fleet.release` nunca se conceden a personas. Solo ADMIN recibe `fleet.purchase` para registrar y consultar compras. Only ADMIN receives `fleet.relocate` for F10.
 
 La 1.4.0 añade el [catálogo de zonas](../../geolocation/README.md): cualquier persona lo consulta con `geolocation.zones.read` y solo ADMIN lo gestiona con `geolocation.zones.manage`. Es un cambio compatible. `geolocation.membership.read` sigue siendo solo de Flota: una persona recibe 403, aunque sea ADMIN.
+
+La 1.5.0 permite a Viajes [comprobar si se puede aparcar](../../geolocation/README.md#comprobar-el-aparcamiento): su token añade `geolocation` en `aud` y el permiso `geolocation.parking.check`. Es un cambio compatible: Flota comprueba que `fleet` esté en la lista e ignora el permiso nuevo. Con ese token, Viajes recibe 403 en la consulta de vehículos de Flota y en la gestión de zonas.
 
 ## Validación
 
@@ -124,8 +126,8 @@ Issue the following claims in addition to the existing issuer and time claims
 }
 ```
 
-Only Fleet receives this grant. Existing user, Reservations and Rentals tokens
-retain their audiences and permissions. Fleet checks the user's `fleet.read`
+Only Fleet receives this grant. Since 1.5.0 Rentals also targets Geolocation, but without
+this permission, so it receives 403 here. Fleet checks the user's `fleet.read`
 locally and never forwards that token. The grant permits only the
 [membership query](../../geolocation/docs/zone-membership.yaml). It grants
 no coordinate access, zone administration or position updates.

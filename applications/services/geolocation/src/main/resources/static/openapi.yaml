@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: UrbanMove Geolocation
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Catálogo de zonas: límites, estado y si se puede aparcar. La capacidad de los aparcamientos es de Estaciones.
+    La 1.1.0 añade parking-checks, para que Viajes sepa si puede cerrar un viaje.
     La consulta de vehículos por zona que usa Flota tiene su propio contrato, zone-membership.yaml.
 
     Los permisos salen del token de Identidad. Los errores son application/problem+json, con un `code` estable.
@@ -165,13 +166,86 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /api/v1/geolocation/parking-checks:
+    post:
+      operationId: checkParking
+      summary: Comprobar si se puede aparcar en un punto o en una zona
+      description: |
+        Solo para el servicio Viajes. No guarda nada: se puede repetir sin riesgo, y la respuesta vale para el momento
+        en que se pregunta.
+
+        **Solo un 200 responde a la pregunta.** `allowed: true` es un sí y `allowed: false` es un no, con su motivo.
+        **Un 503 no es un sí ni un no:** no se ha podido comprobar. Viajes mantiene el viaje abierto y repite la misma
+        petición. Debe hacer lo mismo con un 500, si se agota el tiempo de espera o si se pierde la respuesta. Con 400,
+        401 o 403 tampoco hay respuesta: el viaje sigue abierto y hay que corregir la petición o renovar el token.
+
+        **Con un punto** cuentan todas las zonas activas que lo contienen, borde incluido. Si alguna prohíbe aparcar,
+        gana la que prohíbe. Las inactivas no cuentan. Si deciden varias, se devuelve la de menor identificador.
+
+        **Con una zona** solo se mira esa zona. No se sabe en qué parte está el vehículo, así que no se detecta otra
+        zona que prohíba aparcar dentro de ella. Si se conoce el punto, es mejor enviarlo.
+      x-scopes: [geolocation.parking.check]
+      x-service-subjects: [rentals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParkingCheck'
+            examples:
+              point:
+                summary: Un punto
+                value: {latitude: 28.14, longitude: -15.43}
+              zone:
+                summary: Una zona
+                value: {zoneId: 00000000-0000-0000-0000-000000000002}
+      responses:
+        '200':
+          description: Comprobado. Hay que mirar `allowed`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParkingDecision'
+              examples:
+                allowed:
+                  summary: Se puede aparcar
+                  value: {allowed: true, zoneId: 00000000-0000-0000-0000-000000000002, reason: null}
+                forbidden:
+                  summary: Una zona lo prohíbe
+                  value: {allowed: false, zoneId: 00000000-0000-0000-0000-000000000003, reason: PARKING_NOT_ALLOWED}
+                outside:
+                  summary: El punto está fuera de todas las zonas activas
+                  value: {allowed: false, zoneId: null, reason: OUTSIDE_ZONES}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: |
+            No se ha podido comprobar (UNAVAILABLE): la base de datos no responde o la geocerca de una zona activa no se
+            puede leer. No es un sí ni un no. Viajes mantiene el viaje abierto y reintenta.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                detail: Repite la misma petición
+                instance: /api/v1/geolocation/parking-checks
+                code: UNAVAILABLE
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Token de persona de Identidad, con geolocation en aud
+      description: |
+        Token de Identidad con geolocation en aud. El catálogo es para personas y parking-checks, para Viajes.
+        Un token válido de otro tipo recibe 403.
   parameters:
     ZoneId:
       name: zoneId
@@ -201,7 +275,7 @@ components:
           schema:
             $ref: '#/components/schemas/Zone'
     BadRequest:
-      description: Identificador, campos, nombre o geocerca inválidos (BAD_REQUEST)
+      description: Identificador, campos, nombre, geocerca o coordenadas inválidos (BAD_REQUEST)
       content: &problem
         application/problem+json:
           schema:
@@ -210,7 +284,7 @@ components:
       description: Falta el token o no es válido (UNAUTHORIZED)
       content: *problem
     Forbidden:
-      description: El token no tiene el permiso de la operación (FORBIDDEN)
+      description: El token es válido, pero no permite esta operación a quien llama (FORBIDDEN)
       content: *problem
     NotFound:
       description: La zona no existe o no está activa (ZONE_NOT_FOUND)
@@ -272,6 +346,48 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Zone'
+    ParkingCheck:
+      description: Un punto o una zona, nunca los dos
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [latitude, longitude]
+        properties:
+          latitude:
+            type: number
+            minimum: -90
+            maximum: 90
+          longitude:
+            type: number
+            minimum: -180
+            maximum: 180
+      - type: object
+        additionalProperties: false
+        required: [zoneId]
+        properties:
+          zoneId:
+            type: string
+            format: uuid
+    ParkingDecision:
+      type: object
+      additionalProperties: false
+      required: [allowed, zoneId, reason]
+      properties:
+        allowed:
+          type: boolean
+        zoneId:
+          description: La zona preguntada o, con un punto, la que decide. Es null solo con OUTSIDE_ZONES
+          type: [string, 'null']
+          format: uuid
+        reason:
+          description: |
+            null si se puede aparcar. Si no, el motivo:
+            - ZONE_NOT_FOUND: la zona preguntada no existe.
+            - ZONE_INACTIVE: la zona preguntada está desactivada.
+            - PARKING_NOT_ALLOWED: la zona prohíbe aparcar.
+            - OUTSIDE_ZONES: el punto no está en ninguna zona activa.
+          type: [string, 'null']
+          enum: [ZONE_NOT_FOUND, ZONE_INACTIVE, PARKING_NOT_ALLOWED, OUTSIDE_ZONES, null]
     Problem:
       type: object
       required: [title, status, detail, code]
