@@ -1,4 +1,4 @@
-# Entorno desechable para probar Geolocalización con Identidad y PostgreSQL reales. Se añade a docker-compose.yml:
+# Entorno desechable para probar Geolocalización con Identidad, Flota y PostgreSQL reales. Se añade a docker-compose.yml:
 # cambia el nombre de todos los volúmenes para no tocar los de desarrollo, y limita la memoria.
 name: urbanmove-geolocalizacion-prueba
 services:
@@ -9,6 +9,10 @@ services:
       JAVA_TOOL_OPTIONS: &java -Xmx192m -XX:+UseSerialGC
   geolocation-service:
     environment:
+      JAVA_TOOL_OPTIONS: *java
+  fleet-service:
+    environment:
+      FLEET_EVENTS_ENABLED: 'false'
       JAVA_TOOL_OPTIONS: *java
 volumes:
   postgres_data:

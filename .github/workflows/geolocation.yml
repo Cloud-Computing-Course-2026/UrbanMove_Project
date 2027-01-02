@@ -84,16 +84,21 @@ jobs:
       - run: python -u services/fleet/e2e/zone_search.py
         working-directory: applications
 
-  # La imagen Docker y el catálogo con los tokens reales de Identidad.
+  # Las imágenes Docker, el catálogo y el aparcamiento con los tokens reales de Identidad.
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      COMPOSE_FILE: docker-compose.yml:applications/services/geolocation/e2e/compose.temporal.yaml
     steps:
       - uses: actions/checkout@v5
       - name: Preparar .env con contraseñas aleatorias
-        run: sed "s/cambia-esto.*/$(openssl rand -hex 32)/" .env.example > .env
-      - run: docker compose --profile domains up -d --build identity-service geolocation-service
+        run: |
+          sed -e "s/cambia-esto.*/$(openssl rand -hex 32)/" \
+              -e "s/^FLEET_CLIENT_SECRET=$/FLEET_CLIENT_SECRET=$(openssl rand -hex 32)/" .env.example > .env
+      - run: docker compose --profile domains up -d --build identity-service geolocation-service fleet-service
       - run: python3 -u applications/services/geolocation/e2e/zonas.py
+      - run: python3 -u applications/services/geolocation/e2e/aparcamiento.py
       - name: Los registros no contienen tokens ni secretos
         run: |
           docker compose logs --no-log-prefix geolocation-service > geolocation.log
@@ -101,4 +106,4 @@ jobs:
           if grep -cE "eyJ|$(grep '^JWT_SECRET=' .env | cut -d= -f2)" geolocation.log; then exit 1; fi
       - name: Registros si algo falla
         if: failure()
-        run: docker compose --profile domains logs --tail 100 postgres identity-service geolocation-service
+        run: docker compose --profile domains logs --tail 100 postgres identity-service geolocation-service fleet-service

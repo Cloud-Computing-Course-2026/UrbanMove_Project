@@ -58,7 +58,7 @@ cada servicio en `ServiceAccount` y la lista de `aud` en `TokenAudience`.
 | `RELOCATION_DEMAND_CLIENT_SECRET` | [F10](docs/f10/README.md) demand reader for Analytics | Disabled when blank |
 | `RELOCATION_PROPOSAL_CLIENT_SECRET` | F10 proposal submission to Fleet | Disabled when blank |
 | `FLEET_RELOCATION_CLIENT_SECRET` | F10 occupancy management at Stations | Disabled when blank |
-| `RENTALS_CLIENT_ID` / `RENTALS_CLIENT_SECRET` | Lo mismo para Viajes | `rentals` / desactivado |
+| `RENTALS_CLIENT_ID` / `RENTALS_CLIENT_SECRET` | Lo mismo para Viajes. Su token vale para Flota y para comprobar el aparcamiento en Geolocalización | `rentals` / desactivado |
 | `IDENTITY_ADMIN_EMAIL` / `IDENTITY_ADMIN_PASSWORD` | Administrador inicial (opcional, a la vez) | — |
 | `DB_URL` / `DB_USER` / `DB_PASSWORD` | PostgreSQL `urbanmove_users` | H2 en fichero `./data/identity` |
 | `IDENTITY_EVENTS_ENABLED` | Enviar eventos de la outbox a RabbitMQ | `false` (quedan pendientes en `outbox_events`) |

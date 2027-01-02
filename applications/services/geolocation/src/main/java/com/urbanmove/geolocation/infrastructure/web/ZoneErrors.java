@@ -1,5 +1,6 @@
 package com.urbanmove.geolocation.infrastructure.web;
 
+import com.urbanmove.geolocation.application.ParkingCheckUnavailableException;
 import com.urbanmove.geolocation.application.UnusableGeofenceException;
 import com.urbanmove.geolocation.application.ZoneNameTakenException;
 import com.urbanmove.geolocation.application.ZoneNotFoundException;
@@ -19,10 +20,10 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
- * Errores del catálogo en application/problem+json con un code estable, como en Reservas.
- * Limitado a ZoneController para no cambiar las respuestas que ya recibe Flota.
+ * Errores del catálogo y del aparcamiento en application/problem+json con un code estable, como en Reservas.
+ * Limitado a esos dos controladores para no cambiar las respuestas que ya recibe Flota.
  */
-@RestControllerAdvice(assignableTypes = ZoneController.class)
+@RestControllerAdvice(assignableTypes = {ZoneController.class, ParkingController.class})
 class ZoneErrors extends ResponseEntityExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(ZoneErrors.class);
 
@@ -55,6 +56,12 @@ class ZoneErrors extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ResponseEntity<ProblemDetail> unusableGeofence(UnusableGeofenceException failure) {
         return respond(HttpStatus.CONFLICT, "UNUSABLE_GEOFENCE", "Corrige la geocerca antes de activar la zona");
+    }
+
+    @ExceptionHandler
+    ResponseEntity<ProblemDetail> parkingUnavailable(ParkingCheckUnavailableException failure) {
+        LOG.error("No se puede comprobar el aparcamiento: {}", failure.getMessage());
+        return respond(HttpStatus.SERVICE_UNAVAILABLE, "UNAVAILABLE", "Repite la misma petición");
     }
 
     @ExceptionHandler({TransientDataAccessException.class, DataAccessResourceFailureException.class})

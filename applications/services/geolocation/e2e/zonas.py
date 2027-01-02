@@ -66,22 +66,30 @@ def login(credentials):
     return json.loads(session)["accessToken"]
 
 
-def main():
+def service_token(client, secret):
+    status, grant = call("POST", f"{IDENTITY}/auth/token", form="grant_type=client_credentials",
+                         basic=f"{client}:{secret}")
+    check(f"Token de {client}", status, 200)
+    return json.loads(grant)["access_token"]
+
+
+def settings():
     lines = Path(ENV_FILE).read_text(encoding="utf-8").splitlines()
-    settings = dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
+    return dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
+
+
+def main():
+    variables = settings()
     wait_for(f"{IDENTITY}/openapi.yaml")
     for contract in ("openapi.yaml", "zone-membership.yaml"):
         wait_for(f"{GEOLOCATION}/{contract}")
     print("OK     Los dos contratos se publican en la imagen")
 
-    admin = login({"email": settings["IDENTITY_ADMIN_EMAIL"], "password": settings["IDENTITY_ADMIN_PASSWORD"]})
+    admin = login({"email": variables["IDENTITY_ADMIN_EMAIL"], "password": variables["IDENTITY_ADMIN_PASSWORD"]})
     person = {"email": f"{uuid.uuid4()}@example.com", "password": secrets.token_hex(16)}
     check("Registro", call("POST", f"{IDENTITY}/auth/register", body=person)[0], 201)
     user = login(person)
-    status, grant = call("POST", f"{IDENTITY}/auth/token", form="grant_type=client_credentials",
-                         basic=f"{settings['RENTALS_CLIENT_ID']}:{settings['RENTALS_CLIENT_SECRET']}")
-    check("Token de Viajes", status, 200)
-    rentals = json.loads(grant)["access_token"]
+    rentals = service_token(variables["RENTALS_CLIENT_ID"], variables["RENTALS_CLIENT_SECRET"])
 
     details = {"name": f"Prueba {uuid.uuid4()}", "parkingAllowed": True, "geofence": SQUARE}
     check("USER no crea zonas", call("POST", ZONES, user, details)[0], 403)
@@ -100,8 +108,7 @@ def main():
     membership = f"{zone}/vehicle-membership"
     check("USER no consulta los vehículos de la zona", call("POST", membership, user, vehicles)[0], 403)
     check("ADMIN tampoco", call("POST", membership, admin, vehicles)[0], 403)
-    # Su token aún no es para Geolocalización. Será 403 cuando pueda comprobar el aparcamiento (#112).
-    check("Viajes tampoco", call("POST", membership, rentals, vehicles)[0], 401)
+    check("Viajes tampoco", call("POST", membership, rentals, vehicles)[0], 403)
     check("ADMIN la desactiva", call("PUT", f"{zone}/status", admin, {"active": False})[0], 200)
 
 

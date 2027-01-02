@@ -50,7 +50,7 @@ class ServiceTokenTest {
     @ParameterizedTest
     @CsvSource({
             "reservations, " + RESERVATIONS_SECRET + ", fleet, fleet.assign fleet.release fleet.handoff",
-            "rentals, " + RENTALS_SECRET + ", fleet, fleet.release fleet.start",
+            "rentals, " + RENTALS_SECRET + ", fleet geolocation, fleet.release fleet.start geolocation.parking.check",
             "fleet, " + FLEET_SECRET + ", geolocation, geolocation.membership.read",
             "relocation_demand, " + DEMAND_SECRET + ", analytics, analytics.relocation.read",
             "relocation_proposal, " + PROPOSAL_SECRET + ", fleet, fleet.relocation.propose",
@@ -71,9 +71,9 @@ class ServiceTokenTest {
                 Base64.getUrlDecoder().decode(response.get("access_token").asText().split("\\.")[1]));
         long issuedAt = claims.get("iat").asLong();
         assertThat(claims).isEqualTo(json.readTree("""
-                {"iss": "urbanmove-test", "aud": ["%s"], "sub": "%s", "subject_type": "service", "scope": "%s",
+                {"iss": "urbanmove-test", "aud": %s, "sub": "%s", "subject_type": "service", "scope": "%s",
                  "iat": %d, "exp": %d}
-                """.formatted(audience, id, scope, issuedAt, issuedAt + 900)));
+                """.formatted(json.writeValueAsString(audience.split(" ")), id, scope, issuedAt, issuedAt + 900)));
     }
 
     @ParameterizedTest

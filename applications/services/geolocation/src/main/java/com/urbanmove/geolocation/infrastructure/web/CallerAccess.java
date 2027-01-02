@@ -16,14 +16,14 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * Solo actúa en los métodos con @RequiresPermission; la consulta de Flota sigue con su propia comprobación.
  */
 @Configuration(proxyBeanMethods = false)
-class PersonAccess implements HandlerInterceptor, WebMvcConfigurer {
-    /** Atributo de la petición con la Person que llama. */
+class CallerAccess implements HandlerInterceptor, WebMvcConfigurer {
+    /** Atributo de la petición con el Caller. */
     static final String CALLER = "geolocation.caller";
     private static final String BEARER = "Bearer ";
 
-    private final PersonTokenVerifier tokens;
+    private final CallerTokenVerifier tokens;
 
-    PersonAccess(PersonTokenVerifier tokens) {
+    CallerAccess(CallerTokenVerifier tokens) {
         this.tokens = tokens;
     }
 
@@ -39,8 +39,9 @@ class PersonAccess implements HandlerInterceptor, WebMvcConfigurer {
         if (required == null) {
             return true;
         }
-        Person caller = tokens.verify(bearerToken(request));
-        if (!caller.can(required.value())) {
+        Caller caller = tokens.verify(bearerToken(request));
+        boolean expected = required.service().isEmpty() ? caller.isPerson() : caller.isService(required.service());
+        if (!expected || !caller.can(required.value())) {
             throw new PermissionDeniedException();
         }
         request.setAttribute(CALLER, caller);
