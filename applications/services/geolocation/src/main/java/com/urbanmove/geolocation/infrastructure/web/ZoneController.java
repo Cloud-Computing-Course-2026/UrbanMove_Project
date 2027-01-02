@@ -30,23 +30,23 @@ class ZoneController {
     }
 
     @GetMapping
-    @RequiresPermission(Person.READ_ZONES)
-    Zones list(@RequestAttribute(PersonAccess.CALLER) Person caller,
+    @RequiresPermission(Caller.READ_ZONES)
+    Zones list(@RequestAttribute(CallerAccess.CALLER) Caller caller,
                @RequestParam(name = "includeInactive", defaultValue = "false") boolean includeInactive) {
-        if (includeInactive && !caller.can(Person.MANAGE_ZONES)) {
+        if (includeInactive && !caller.can(Caller.MANAGE_ZONES)) {
             throw new PermissionDeniedException();
         }
         return new Zones(catalog.list(includeInactive).stream().map(ZoneResponse::from).toList());
     }
 
     @GetMapping("/{zoneId}")
-    @RequiresPermission(Person.READ_ZONES)
-    ZoneResponse get(@RequestAttribute(PersonAccess.CALLER) Person caller, @PathVariable("zoneId") UUID id) {
-        return ZoneResponse.from(catalog.get(id, caller.can(Person.MANAGE_ZONES)));
+    @RequiresPermission(Caller.READ_ZONES)
+    ZoneResponse get(@RequestAttribute(CallerAccess.CALLER) Caller caller, @PathVariable("zoneId") UUID id) {
+        return ZoneResponse.from(catalog.get(id, caller.can(Caller.MANAGE_ZONES)));
     }
 
     @PostMapping
-    @RequiresPermission(Person.MANAGE_ZONES)
+    @RequiresPermission(Caller.MANAGE_ZONES)
     ResponseEntity<ZoneResponse> create(@RequestBody JsonNode body) {
         ZoneRequest request = ZoneRequest.from(body);
         Zone zone = catalog.create(request.name(), request.parkingAllowed(), request.geofence());
@@ -54,14 +54,14 @@ class ZoneController {
     }
 
     @PutMapping("/{zoneId}")
-    @RequiresPermission(Person.MANAGE_ZONES)
+    @RequiresPermission(Caller.MANAGE_ZONES)
     ZoneResponse edit(@PathVariable("zoneId") UUID id, @RequestBody JsonNode body) {
         ZoneRequest request = ZoneRequest.from(body);
         return ZoneResponse.from(catalog.edit(id, request.name(), request.parkingAllowed(), request.geofence()));
     }
 
     @PutMapping("/{zoneId}/status")
-    @RequiresPermission(Person.MANAGE_ZONES)
+    @RequiresPermission(Caller.MANAGE_ZONES)
     ZoneResponse changeStatus(@PathVariable("zoneId") UUID id, @RequestBody JsonNode body) {
         return ZoneResponse.from(catalog.changeStatus(id, ZoneRequest.activeFrom(body)));
     }

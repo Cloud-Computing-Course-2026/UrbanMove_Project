@@ -1,6 +1,7 @@
 package com.urbanmove.geolocation;
 
 import com.urbanmove.geolocation.application.GeofenceRules;
+import com.urbanmove.geolocation.application.ParkingCheck;
 import com.urbanmove.geolocation.application.ZoneCatalog;
 import com.urbanmove.geolocation.application.ZoneRepository;
 import java.util.UUID;
@@ -13,6 +14,11 @@ public class GeolocationApplication {
     @Bean
     ZoneCatalog zoneCatalog(ZoneRepository zones, GeofenceRules geofences) {
         return new ZoneCatalog(zones, geofences, UUID::randomUUID);
+    }
+
+    @Bean
+    ParkingCheck parkingCheck(ZoneRepository zones, GeofenceRules geofences) {
+        return new ParkingCheck(zones, geofences);
     }
 
     public static void main(String[] args) {

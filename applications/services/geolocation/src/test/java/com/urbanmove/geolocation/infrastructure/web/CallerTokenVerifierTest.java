@@ -12,20 +12,32 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
-import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-class PersonTokenVerifierTest {
-    private final PersonTokenVerifier verifier = new PersonTokenVerifier(ISSUER, SECRET);
+class CallerTokenVerifierTest {
+    private final CallerTokenVerifier verifier = new CallerTokenVerifier(ISSUER, SECRET);
 
     @Test
     void readsThePermissionsOfAPerson() {
-        Person caller = verifier.verify(TestTokens.user());
+        Caller caller = verifier.verify(TestTokens.user());
 
-        assertThat(caller.can(Person.READ_ZONES)).isTrue();
-        assertThat(caller.can(Person.MANAGE_ZONES)).isFalse();
-        assertThat(verifier.verify(TestTokens.admin()).can(Person.MANAGE_ZONES)).isTrue();
+        assertThat(caller.can(Caller.READ_ZONES)).isTrue();
+        assertThat(caller.can(Caller.MANAGE_ZONES)).isFalse();
+        assertThat(verifier.verify(TestTokens.admin()).can(Caller.MANAGE_ZONES)).isTrue();
+    }
+
+    /** Un token de servicio es válido. Si puede usar la operación lo decide CallerAccess (ver ZoneApiTest). */
+    @Test
+    void tellsAServiceFromAPerson() {
+        Caller rentals = verifier.verify(TestTokens.rentals());
+        Caller user = verifier.verify(TestTokens.user());
+
+        assertThat(rentals.isService(Caller.RENTALS)).isTrue();
+        assertThat(rentals.isService("fleet")).isFalse();
+        assertThat(rentals.isPerson()).isFalse();
+        assertThat(user.isPerson()).isTrue();
+        assertThat(user.isService(user.id())).isFalse();
     }
 
     @Test
@@ -42,7 +54,7 @@ class PersonTokenVerifierTest {
                 "sin caducidad", signed(person(USER_SCOPE).expiration(null)),
                 "sin subject_type", signed(person(USER_SCOPE).claim("subject_type", null)),
                 "sub que no es un usuario", signed(person(USER_SCOPE).subject("fleet")),
-                "servicio", signed(TestTokens.service("fleet", USER_SCOPE, List.of("geolocation"))),
+                "subject_type desconocido", signed(person(USER_SCOPE).claim("subject_type", "robot")),
                 "otra clave", person(USER_SCOPE).signWith(Jwts.SIG.HS256.key().build()).compact(),
                 "otro algoritmo", person(USER_SCOPE).signWith(Keys.hmacShaKeyFor(
                         "test-only-".repeat(7).getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS512).compact(),

@@ -21,7 +21,7 @@ class ZoneCatalogTest {
     private static final String INVALID = "inválida";
 
     private final InMemoryZones zones = new InMemoryZones();
-    private final ZoneCatalog catalog = new ZoneCatalog(zones, VALID::equals, () -> ID);
+    private final ZoneCatalog catalog = new ZoneCatalog(zones, new FakeGeofences(), () -> ID);
 
     @Test
     void aNewZoneStartsInactiveWithACleanName() {
@@ -85,6 +85,18 @@ class ZoneCatalogTest {
         assertThatThrownBy(() -> catalog.edit(ID, "Triana", true, VALID)).isInstanceOf(ZoneNotFoundException.class);
         assertThatThrownBy(() -> catalog.changeStatus(ID, true)).isInstanceOf(ZoneNotFoundException.class);
         assertThatThrownBy(() -> catalog.changeStatus(ID, false)).isInstanceOf(ZoneNotFoundException.class);
+    }
+
+    private static final class FakeGeofences implements GeofenceRules {
+        @Override
+        public boolean isUsable(String geofence) {
+            return VALID.equals(geofence);
+        }
+
+        @Override
+        public boolean covers(String geofence, double longitude, double latitude) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     private static final class InMemoryZones implements ZoneRepository {

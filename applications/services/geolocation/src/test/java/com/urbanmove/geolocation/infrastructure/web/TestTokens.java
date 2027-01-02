@@ -9,13 +9,15 @@ import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 
-/** Tokens como los de Identidad 1.4.0 (contrato-token.md), firmados con un secreto que solo existe en las pruebas. */
+/** Tokens como los de Identidad 1.5.0 (contrato-token.md), firmados con un secreto que solo existe en las pruebas. */
 final class TestTokens {
     static final String SECRET = "test-only-zones-signing-key-0123456789";
     static final String ISSUER = "urbanmove-test";
     static final String USER_SCOPE = "fleet.read geolocation.zones.read";
     static final String ADMIN_SCOPE = "fleet.read fleet.inventory fleet.audit fleet.purchase fleet.relocate "
             + "geolocation.zones.read geolocation.zones.manage";
+
+    static final String RENTALS_SCOPE = "fleet.release fleet.start geolocation.parking.check";
 
     private TestTokens() {
     }
@@ -26,6 +28,10 @@ final class TestTokens {
 
     static String admin() {
         return signed(person(ADMIN_SCOPE));
+    }
+
+    static String rentals() {
+        return signed(service("rentals", RENTALS_SCOPE, List.of("fleet", "geolocation")));
     }
 
     static JwtBuilder person(String scope) {

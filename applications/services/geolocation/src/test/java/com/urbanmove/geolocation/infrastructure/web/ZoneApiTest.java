@@ -179,13 +179,27 @@ class ZoneApiTest {
                 "USER", user,
                 "ADMIN", admin,
                 "ADMIN con el permiso de Flota", TestTokens.signed(TestTokens.person(TestTokens.ADMIN_SCOPE + " " + permission)),
-                "Viajes", TestTokens.signed(TestTokens.service("rentals", "fleet.release fleet.start", both)),
+                "Viajes", TestTokens.rentals(),
                 "Viajes con el permiso de Flota", TestTokens.signed(TestTokens.service("rentals", permission, both)));
         for (var caller : denied.entrySet()) {
             assertThat(membership(id, caller.getValue())).as(caller.getKey()).isEqualTo(403);
         }
         assertThat(membership(id, TestTokens.signed(TestTokens.service("fleet", permission, List.of("geolocation")))))
                 .as("Flota").isEqualTo(200);
+    }
+
+    /** Un servicio nunca gestiona ni consulta el catálogo, aunque su token llevara el permiso. */
+    @Test
+    void rentalsCannotUseTheCatalog() throws Exception {
+        String id = create("Triana");
+        String withPermission = TestTokens.signed(TestTokens.service("rentals", TestTokens.ADMIN_SCOPE, List.of("geolocation")));
+        for (String token : List.of(TestTokens.rentals(), withPermission)) {
+            call("GET", ZONES, null, token, null, 403);
+            call("GET", ZONE, id, token, null, 403);
+            call("POST", ZONES, null, token, zone("Otra", true, SQUARE), 403);
+            call("PUT", ZONE, id, token, zone("Otra", true, SQUARE), 403);
+            call("PUT", STATUS, id, token, "{\"active\":true}", 403).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
     }
 
     private int membership(String id, String token) throws Exception {

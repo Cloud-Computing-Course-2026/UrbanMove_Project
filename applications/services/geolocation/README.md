@@ -27,7 +27,38 @@ La migración V3 añade `parking_allowed`, a `false` en las zonas que ya existan
 
 El código sigue el ADR-16: `domain` y `application` no conocen Spring ni JDBC, y `GeolocationArchitectureTest` lo comprueba.
 
-Pendiente: [comprobar el aparcamiento](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/112) y [recibir posiciones](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/113).
+Pendiente: [recibir posiciones](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/113).
+
+## Comprobar el aparcamiento
+
+`POST /api/v1/geolocation/parking-checks` responde a Viajes si se puede aparcar en un punto **o** en una zona. Solo lee, así que se puede repetir. Está en el mismo [contrato OpenAPI](src/main/resources/static/openapi.yaml).
+
+```json
+{"latitude": 28.14, "longitude": -15.43}
+{"zoneId": "00000000-0000-0000-0000-000000000002"}
+```
+
+| Respuesta | Qué significa | Qué hace Viajes |
+| --- | --- | --- |
+| 200 con `allowed: true` | Sí | Puede cerrar el viaje |
+| 200 con `allowed: false` | No. `reason`: `ZONE_NOT_FOUND`, `ZONE_INACTIVE`, `PARKING_NOT_ALLOWED` u `OUTSIDE_ZONES` | No cierra y se lo explica al usuario |
+| 503, 500, o sin respuesta a tiempo | **Ni sí ni no:** no se ha podido comprobar | Mantiene el viaje abierto y repite la misma petición |
+| 400, 401 o 403 | Tampoco es una respuesta | Mantiene el viaje abierto y corrige la petición o renueva el token |
+
+- **Zonas solapadas:** si alguna zona activa que contiene el punto prohíbe aparcar, gana la que prohíbe. Así se puede vetar una plaza dentro de un barrio. El borde cuenta como dentro y las inactivas no cuentan.
+- **Con `zoneId`** solo se mira esa zona: no se sabe si el vehículo está en una parte vetada por otra. Si se conoce el punto, es mejor enviarlo.
+- **Geocerca ilegible:** si una zona activa no se puede leer, cualquier punto recibe 503. Ignorarla podría permitir aparcar donde está prohibido. El identificador de la zona queda en los registros para que un ADMIN la corrija o la desactive.
+- **Permiso:** solo el servicio `rentals` con `geolocation.parking.check`. Una persona o Flota reciben 403, y Viajes recibe 403 en el catálogo y en la consulta de vehículos.
+- **Base de datos caída:** el 503 llega en unos 3 segundos.
+
+### Zonas de la demo
+
+[demo/zones.sql](demo/zones.sql) añade Triana, Las Canteras y Zona restringida, con los mismos UUID y nombres que la [demo de Viajes](../rentals/README.md). No es una migración: el servicio nunca lo ejecuta. Se puede repetir y no toca las zonas que ya existan. Con Geolocalización ya arrancada, desde la raíz:
+
+```sh
+docker compose cp applications/services/geolocation/demo/zones.sql postgres:/tmp/zones.sql
+docker compose exec postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d urbanmove_geolocation -f /tmp/zones.sql'
+```
 
 ## F12 vehicle membership
 
@@ -65,8 +96,11 @@ and test fixtures roll back. Without the URL the database tests are skipped.
 Recorrido con los tokens reales de Identidad, en un entorno aparte con sus propios volúmenes. Usa los mismos puertos que el entorno habitual, que debe estar parado. Desde la raíz:
 
 ```sh
-docker compose -f docker-compose.yml -f applications/services/geolocation/e2e/compose.temporal.yaml --profile domains up -d --build identity-service geolocation-service
+docker compose -f docker-compose.yml -f applications/services/geolocation/e2e/compose.temporal.yaml --profile domains up -d --build identity-service geolocation-service fleet-service
 python applications/services/geolocation/e2e/zonas.py
+python applications/services/geolocation/e2e/aparcamiento.py
 ```
 
-Geolocation CI lo ejecuta con la imagen Docker y repite además el [recorrido F12 de Flota](../fleet/e2e/zone_search.py).
+`aparcamiento.py` añade las zonas de la demo, comprueba los permisos de Viajes con Flota real y para PostgreSQL un momento para ver el 503. Solo actúa sobre ese entorno aparte. Necesita `FLEET_CLIENT_SECRET` en `.env`, que viene vacío en `.env.example`.
+
+Geolocation CI los ejecuta con las imágenes Docker y repite además el [recorrido F12 de Flota](../fleet/e2e/zone_search.py).
