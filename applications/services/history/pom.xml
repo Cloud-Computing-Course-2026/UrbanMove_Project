@@ -25,6 +25,13 @@
             <version>1.4.1</version>
             <scope>test</scope>
         </dependency>
+        <!-- Valida los eventos de prueba contra el contrato de Viajes, la misma librería que Flota y Reservas -->
+        <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <version>1.5.4</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
     <build><plugins><plugin><groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>

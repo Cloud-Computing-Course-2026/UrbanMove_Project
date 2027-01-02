@@ -28,7 +28,8 @@ import org.springframework.retry.policy.SimpleRetryPolicy;
  *     --(rechazado tras los reintentos)--> urbanmove.history.dlx --> urbanmove.history.user-registered.dlq
  *
  * Los tres eventos de Reservas llegan por el mismo exchange a su propia cola, urbanmove.history.reservations, con la
- * misma política de reintentos y su DLQ. Así un problema con unos no retrasa a los otros.
+ * misma política de reintentos y su DLQ. Los dos de Viajes, a urbanmove.history.rides. Así un problema con unos no
+ * retrasa a los otros.
  */
 @Configuration
 @ConditionalOnProperty(name = "history.events.enabled", havingValue = "true")
@@ -39,6 +40,8 @@ public class RabbitTopology {
     public static final String DEAD_LETTER_QUEUE = "urbanmove.history.user-registered.dlq";
     public static final String RESERVATIONS_QUEUE = "urbanmove.history.reservations";
     public static final String RESERVATIONS_DEAD_LETTER_QUEUE = "urbanmove.history.reservations.dlq";
+    public static final String RIDES_QUEUE = "urbanmove.history.rides";
+    public static final String RIDES_DEAD_LETTER_QUEUE = "urbanmove.history.rides.dlq";
     /** 1 intento + 3 reintentos con espera exponencial 1 s, 2 s, 4 s. */
     static final int MAX_ATTEMPTS = 4;
 
@@ -101,6 +104,31 @@ public class RabbitTopology {
     Binding reservationsDeadLetterBinding() {
         return BindingBuilder.bind(reservationsDeadLetterQueue()).to(deadLetterExchange())
                 .with(RESERVATIONS_DEAD_LETTER_QUEUE);
+    }
+
+    /** Cola propia: urbanmove.rides.events es la de inspección de Viajes, y leer de ella le quitaría mensajes. */
+    @Bean
+    Queue ridesQueue() {
+        return QueueBuilder.durable(RIDES_QUEUE)
+                .deadLetterExchange(DEAD_LETTER_EXCHANGE)
+                .deadLetterRoutingKey(RIDES_DEAD_LETTER_QUEUE)
+                .build();
+    }
+
+    @Bean
+    Declarables ridesBindings() {
+        return new Declarables(RideEventReader.ACTIVITIES.keySet().stream()
+                .map(type -> BindingBuilder.bind(ridesQueue()).to(eventsExchange()).with(type)).toList());
+    }
+
+    @Bean
+    Queue ridesDeadLetterQueue() {
+        return QueueBuilder.durable(RIDES_DEAD_LETTER_QUEUE).build();
+    }
+
+    @Bean
+    Binding ridesDeadLetterBinding() {
+        return BindingBuilder.bind(ridesDeadLetterQueue()).to(deadLetterExchange()).with(RIDES_DEAD_LETTER_QUEUE);
     }
 
     /**

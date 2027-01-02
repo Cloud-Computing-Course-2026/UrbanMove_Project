@@ -2,7 +2,9 @@ package com.urbanmove.history.infrastructure.web;
 
 import com.urbanmove.history.application.GetUserHistory;
 import com.urbanmove.history.application.UserHistoryPage;
+import com.urbanmove.history.domain.RideDetails;
 import com.urbanmove.history.domain.UserHistoryEntry;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -52,9 +54,19 @@ public class HistoryController {
                     page.totalEntries());
         }
 
-        public record Item(UUID eventId, String activityType, String referenceId, Instant occurredAt) {
+        public record Item(UUID eventId, String activityType, String referenceId, Instant occurredAt, Ride ride) {
             static Item from(UserHistoryEntry entry) {
-                return new Item(entry.eventId(), entry.activityType().name(), entry.referenceId(), entry.occurredAt());
+                return new Item(entry.eventId(), entry.activityType().name(), entry.referenceId(), entry.occurredAt(),
+                        entry.ride() == null ? null : Ride.from(entry.ride()));
+            }
+        }
+
+        /** El coste es el preliminar que calcula Viajes, no un cobro. */
+        public record Ride(UUID vehicleId, String vehicleType, UUID reservationId, UUID originZoneId,
+                           UUID destinationZoneId, Long durationSeconds, BigDecimal preliminaryCost, String currency) {
+            static Ride from(RideDetails ride) {
+                return new Ride(ride.vehicleId(), ride.vehicleType(), ride.reservationId(), ride.originZoneId(),
+                        ride.destinationZoneId(), ride.durationSeconds(), ride.preliminaryCost(), ride.currency());
             }
         }
     }

@@ -16,7 +16,7 @@ class HistoryArchitectureTest {
     private static final String ROOT = "com.urbanmove.history";
     private static final String DOMAIN = ROOT + ".domain..";
     private static final String APPLICATION = ROOT + ".application..";
-    private static final String[] JAVA_BASE = {"java.lang..", "java.util..", "java.time.."};
+    private static final String[] JAVA_BASE = {"java.lang..", "java.util..", "java.time..", "java.math.."};
     private static final JavaClasses PRODUCTION = new ClassFileImporter()
             .withImportOption(new ImportOption.DoNotIncludeTests())
             .importPackages(ROOT);

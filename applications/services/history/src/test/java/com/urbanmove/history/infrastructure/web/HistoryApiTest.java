@@ -1,5 +1,9 @@
 package com.urbanmove.history.infrastructure.web;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -8,7 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.urbanmove.history.application.RecordUserActivity;
 import com.urbanmove.history.domain.ActivityType;
+import com.urbanmove.history.domain.RideDetails;
 import com.urbanmove.history.domain.UserHistoryEntry;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,6 +104,40 @@ class HistoryApiTest {
     }
 
     @Test
+    void aFinishedRideShowsItsPreliminaryCostAndTheReservationItCameFrom() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID reservation = UUID.randomUUID();
+        RideDetails started = RideDetails.started(UUID.randomUUID(), "BICYCLE", reservation, UUID.randomUUID());
+        RideDetails finished = started.finished(UUID.randomUUID(), 61, new BigDecimal("0.70"), "EUR");
+        String rideId = UUID.randomUUID().toString();
+        recordRide(userId, ActivityType.RIDE_FINISHED, rideId, "2026-12-20T10:01:01Z", finished); // llega antes
+        recordRide(userId, ActivityType.RIDE_STARTED, rideId, "2026-12-20T10:00:00Z", started);
+
+        myHistory(TestTokens.validFor(userId))
+                .andExpect(jsonPath("$.items[*].activityType").value(contains("RIDE_FINISHED", "RIDE_STARTED")))
+                .andExpect(jsonPath("$.items[*].referenceId").value(contains(rideId, rideId)))
+                .andExpect(jsonPath("$.items[0].ride.vehicleId").value(started.vehicleId().toString()))
+                .andExpect(jsonPath("$.items[0].ride.vehicleType").value("BICYCLE"))
+                .andExpect(jsonPath("$.items[0].ride.reservationId").value(reservation.toString()))
+                .andExpect(jsonPath("$.items[0].ride.originZoneId").value(started.originZoneId().toString()))
+                .andExpect(jsonPath("$.items[0].ride.destinationZoneId").value(finished.destinationZoneId().toString()))
+                .andExpect(jsonPath("$.items[0].ride.durationSeconds").value(61))
+                .andExpect(content().string(containsString("\"preliminaryCost\":0.70,\"currency\":\"EUR\"")))
+                .andExpect(jsonPath("$.items[1].ride.reservationId").value(reservation.toString()))
+                .andExpect(jsonPath("$.items[1].ride.destinationZoneId").value(nullValue()))
+                .andExpect(jsonPath("$.items[1].ride.durationSeconds").value(nullValue()))
+                .andExpect(jsonPath("$.items[1].ride.preliminaryCost").value(nullValue()));
+    }
+
+    @Test
+    void anActivityThatIsNotARideHasNoRideData() throws Exception {
+        UUID userId = UUID.randomUUID();
+        record(userId, "2026-12-20T10:00:00Z");
+
+        myHistory(TestTokens.validFor(userId)).andExpect(jsonPath("$.items[0].ride").value(nullValue()));
+    }
+
+    @Test
     void pagesSplitTheHistory() throws Exception {
         UUID userId = UUID.randomUUID();
         record(userId, "2026-12-20T10:00:00Z");
@@ -125,6 +165,11 @@ class HistoryApiTest {
 
     private ResultActions myHistory(String token) throws Exception {
         return mvc.perform(get("/history/me").header("Authorization", "Bearer " + token));
+    }
+
+    private void recordRide(UUID userId, ActivityType type, String rideId, String occurredAt, RideDetails ride) {
+        recordUserActivity.record("Ride",
+                new UserHistoryEntry(UUID.randomUUID(), userId, type, rideId, Instant.parse(occurredAt), ride));
     }
 
     private UUID record(UUID userId, String occurredAt) {
