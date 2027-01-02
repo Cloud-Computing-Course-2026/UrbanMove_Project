@@ -6,6 +6,7 @@ desactivada al terminar, y cuatro vehículos. Al final para RabbitMQ un momento,
 """
 
 import json
+import random
 import subprocess
 import sys
 import time
@@ -15,13 +16,17 @@ from pathlib import Path
 
 from aparcamiento import compose
 from simulate_positions import position_event, publish, rabbit
-from zonas import ENV_FILE, GEOLOCATION, IDENTITY, SQUARE, ZONES, call, check, login, settings, wait_for
+from zonas import ENV_FILE, GEOLOCATION, IDENTITY, ZONES, call, check, login, settings, wait_for
 
 FLEET = "http://localhost:8103/api/v3/fleet"
 DEAD_LETTERS = "queues/%2F/urbanmove.geolocation.vehicle-positions.dlq/get"
 SIMULATOR = Path(__file__).resolve().with_name("simulate_positions.py")
-INSIDE = (28.105, -15.415)
-OUTSIDE = (28.5, -15.415)
+# Un cuadrado distinto cada vez: así no aparecen los vehículos de una ejecución anterior, recientes durante 120 segundos.
+SOUTH, WEST = round(random.uniform(-60, 60), 2), round(random.uniform(-170, 170), 2)
+NORTH, EAST = round(SOUTH + 0.01, 2), round(WEST + 0.01, 2)
+AREA = {"type": "Polygon", "coordinates": [[[WEST, SOUTH], [EAST, SOUTH], [EAST, NORTH], [WEST, NORTH], [WEST, SOUTH]]]}
+INSIDE = (round(SOUTH + 0.005, 3), round(WEST + 0.005, 3))
+OUTSIDE = (round(SOUTH + 1, 3), INSIDE[1])
 
 
 def found(admin, zone):
@@ -29,12 +34,18 @@ def found(admin, zone):
     return sorted(vehicle["id"] for vehicle in json.loads(page)["items"]) if status == 200 else status
 
 
+def appears(admin, zone, vehicle):
+    """True o False si Flota da la lista. Si no la da, el código de error, que no es ni un sí ni un no."""
+    vehicles = found(admin, zone)
+    return vehicle in vehicles if isinstance(vehicles, list) else vehicles
+
+
 def check_soon(description, read, expected):
-    """El evento es asíncrono: se espera unos segundos a que se vea su efecto."""
+    """Espera hasta 30 segundos: el evento es asíncrono y Flota puede dar un error pasajero. Si no, falla y lo muestra."""
     deadline = time.monotonic() + 30
-    while read() != expected and time.monotonic() < deadline:
+    while (actual := read()) != expected and time.monotonic() < deadline:
         time.sleep(0.5)
-    check(description, read(), expected)
+    check(description, actual, expected)
 
 
 def dead_letter():
@@ -55,10 +66,12 @@ def check_broker_failure(admin, zone, vehicle):
         compose("up", "-d", "--no-deps", "geolocation-service")
         wait_for(f"{GEOLOCATION}/openapi.yaml")
         check("Sin RabbitMQ, Geolocalización responde", call("GET", f"{ZONES}/{zone}", admin)[0], 200)
-        check("La posición pendiente aún no ha llegado", vehicle in found(admin, zone), False)
+        check_soon("La posición pendiente aún no ha llegado", lambda: appears(admin, zone, vehicle), False)
     finally:
-        compose("up", "-d", "--no-deps", "--wait", "rabbitmq")
-    check_soon("Al volver RabbitMQ, recibe la posición pendiente", lambda: vehicle in found(admin, zone), True)
+        # Con up podría crearse otro contenedor, y RabbitMQ guarda las colas según el nombre de la máquina.
+        compose("start", "rabbitmq")
+        wait_for("http://localhost:15672/")
+    check_soon("Al volver RabbitMQ, recibe la posición pendiente", lambda: appears(admin, zone, vehicle), True)
 
 
 def main():
@@ -67,7 +80,7 @@ def main():
         wait_for(url)
     admin = login({"email": variables["IDENTITY_ADMIN_EMAIL"], "password": variables["IDENTITY_ADMIN_PASSWORD"]})
 
-    details = {"name": f"Recorrido {uuid.uuid4()}", "parkingAllowed": True, "geofence": SQUARE}
+    details = {"name": f"Recorrido {uuid.uuid4()}", "parkingAllowed": True, "geofence": AREA}
     status, created = call("POST", ZONES, admin, details)
     check("ADMIN crea una zona", status, 201)
     zone = json.loads(created)["id"]
