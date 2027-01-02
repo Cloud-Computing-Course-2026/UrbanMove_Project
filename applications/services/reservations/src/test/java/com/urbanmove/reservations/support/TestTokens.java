@@ -66,7 +66,7 @@ public final class TestTokens {
     }
 
     private static JwtBuilder builder(String subject, Instant expiresAt) {
-        return Jwts.builder().issuer(ISSUER).audience().add(List.of("users", "history", "fleet", "reservations")).and()
+        return Jwts.builder().issuer(ISSUER).audience().add(List.of("users", "history", "fleet", "reservations", "geolocation")).and()
                 .subject(subject).claim("subject_type", "user").claim("role", "USER")
                 .issuedAt(Date.from(Instant.now().minusSeconds(120))).expiration(Date.from(expiresAt));
     }

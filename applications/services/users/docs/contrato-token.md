@@ -2,7 +2,7 @@
 
 [F10 service grants](f10/README.md) are issued by Identity. Consumer enforcement is pending.
 
-**Version 1.3.0.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad emite estos tokens, y Usuarios e Historial los validan. La validación en Flota es F07 ([#29](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/29)). El trabajo se siguió en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
+**Versión 1.4.0.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad emite estos tokens, y Usuarios e Historial los validan. La validación en Flota es F07 ([#29](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/29)). El trabajo se siguió en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
 
 Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son JWT firmados con HS256 y la clave `JWT_SECRET`.
 
@@ -11,7 +11,7 @@ Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son 
 | Claim | Token de persona | Token de servicio |
 | --- | --- | --- |
 | `iss` | Emisor del entorno, configurado con `JWT_ISSUER`: `urbanmove-local` o `urbanmove-aws` | Igual |
-| `aud` | `["users", "history", "fleet", "reservations"]` | `["fleet"]` for Reservations, Rentals and relocation_proposal, `["geolocation"]` for fleet, `["analytics"]` for relocation_demand, `["stations"]` for fleet_relocation |
+| `aud` | `["users", "history", "fleet", "reservations", "geolocation"]` | `["fleet"]` for Reservations, Rentals and relocation_proposal, `["geolocation"]` for fleet, `["analytics"]` for relocation_demand, `["stations"]` for fleet_relocation |
 | `sub` | UUID del usuario | Client ID from the grants table below |
 | `subject_type` | `user` | `service` |
 | `scope` | Permisos según el rol, separados por espacios | Permisos del servicio, separados por espacios |
@@ -29,9 +29,9 @@ Los nombres son los de la [especificación de Flota](../../fleet/docs/especifica
 
 | Quién | `scope` |
 | --- | --- |
-| USER | `fleet.read` |
-| MAINTENANCE | `fleet.read fleet.maintenance` |
-| ADMIN | `fleet.read fleet.inventory fleet.audit fleet.purchase fleet.relocate` |
+| USER | `fleet.read geolocation.zones.read` |
+| MAINTENANCE | `fleet.read fleet.maintenance geolocation.zones.read` |
+| ADMIN | `fleet.read fleet.inventory fleet.audit fleet.purchase fleet.relocate geolocation.zones.read geolocation.zones.manage` |
 | Reservas (`reservations`) | `fleet.assign fleet.release fleet.handoff` |
 | Viajes (`rentals`) | `fleet.release fleet.start` |
 | Fleet (`fleet`) | `geolocation.membership.read` |
@@ -40,6 +40,8 @@ Los nombres son los de la [especificación de Flota](../../fleet/docs/especifica
 | `fleet_relocation` | `stations.relocation.manage` |
 
 `fleet.assign` y `fleet.release` nunca se conceden a personas. Solo ADMIN recibe `fleet.purchase` para registrar y consultar compras. Only ADMIN receives `fleet.relocate` for F10.
+
+La 1.4.0 añade el [catálogo de zonas](../../geolocation/README.md): cualquier persona lo consulta con `geolocation.zones.read` y solo ADMIN lo gestiona con `geolocation.zones.manage`. Es un cambio compatible. `geolocation.membership.read` sigue siendo solo de Flota: una persona recibe 403, aunque sea ADMIN.
 
 ## Validación
 
@@ -63,12 +65,12 @@ Técnico de mantenimiento:
 ```json
 {
   "iss": "urbanmove-local",
-  "aud": ["users", "history", "fleet", "reservations"],
+  "aud": ["users", "history", "fleet", "reservations", "geolocation"],
   "sub": "3f1c0c1e-8a52-4a57-9d0e-5b1f6c2d7e10",
   "subject_type": "user",
   "email": "tecnico@example.com",
   "role": "MAINTENANCE",
-  "scope": "fleet.read fleet.maintenance",
+  "scope": "fleet.read fleet.maintenance geolocation.zones.read",
   "iat": 1798293600,
   "exp": 1798294500
 }

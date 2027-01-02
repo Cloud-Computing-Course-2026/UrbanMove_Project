@@ -18,6 +18,8 @@ public enum Scope {
     FLEET_RELOCATION_PROPOSE("fleet.relocation.propose"),
     ANALYTICS_RELOCATION_READ("analytics.relocation.read"),
     STATIONS_RELOCATION_MANAGE("stations.relocation.manage"),
+    GEOLOCATION_ZONES_READ("geolocation.zones.read"),
+    GEOLOCATION_ZONES_MANAGE("geolocation.zones.manage"),
     GEOLOCATION_MEMBERSHIP_READ("geolocation.membership.read");
 
     private final String value;

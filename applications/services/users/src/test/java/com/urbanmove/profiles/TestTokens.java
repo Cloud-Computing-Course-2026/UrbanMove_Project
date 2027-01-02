@@ -73,7 +73,7 @@ public final class TestTokens {
         Instant now = Instant.now();
         return Jwts.builder()
                 .issuer(ISSUER)
-                .audience().add(List.of("users", "history", "fleet", "reservations")).and()
+                .audience().add(List.of("users", "history", "fleet", "reservations", "geolocation")).and()
                 .claim("subject_type", "user")
                 .subject(subject)
                 .claim("email", email)
