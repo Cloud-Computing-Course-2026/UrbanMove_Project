@@ -1,6 +1,8 @@
 # Contrato del token de Identidad
 
-**Version 1.2.0.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad emite estos tokens, y Usuarios e Historial los validan. La validación en Flota es F07 ([#29](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/29)). El trabajo se siguió en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
+[F10 service grants](f10/README.md) are issued by Identity. Consumer enforcement is pending.
+
+**Version 1.3.0.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad emite estos tokens, y Usuarios e Historial los validan. La validación en Flota es F07 ([#29](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/29)). El trabajo se siguió en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
 
 Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son JWT firmados con HS256 y la clave `JWT_SECRET`.
 
@@ -9,8 +11,8 @@ Identidad emite los tokens. Cada servicio los valida y decide qué permite. Son 
 | Claim | Token de persona | Token de servicio |
 | --- | --- | --- |
 | `iss` | Emisor del entorno, configurado con `JWT_ISSUER`: `urbanmove-local` o `urbanmove-aws` | Igual |
-| `aud` | `["users", "history", "fleet", "reservations"]` | `["fleet"]` for Reservations and Rentals, `["geolocation"]` for Fleet |
-| `sub` | UUID del usuario | Client ID: `reservations`, `rentals` or `fleet` |
+| `aud` | `["users", "history", "fleet", "reservations"]` | `["fleet"]` for Reservations, Rentals and relocation_proposal, `["geolocation"]` for fleet, `["analytics"]` for relocation_demand, `["stations"]` for fleet_relocation |
+| `sub` | UUID del usuario | Client ID from the grants table below |
 | `subject_type` | `user` | `service` |
 | `scope` | Permisos según el rol, separados por espacios | Permisos del servicio, separados por espacios |
 | `email`, `role` | Presentes. `role` es `USER`, `MAINTENANCE` o `ADMIN` | Ausentes |
@@ -29,12 +31,15 @@ Los nombres son los de la [especificación de Flota](../../fleet/docs/especifica
 | --- | --- |
 | USER | `fleet.read` |
 | MAINTENANCE | `fleet.read fleet.maintenance` |
-| ADMIN | `fleet.read fleet.inventory fleet.audit fleet.purchase` |
+| ADMIN | `fleet.read fleet.inventory fleet.audit fleet.purchase fleet.relocate` |
 | Reservas (`reservations`) | `fleet.assign fleet.release fleet.handoff` |
 | Viajes (`rentals`) | `fleet.release fleet.start` |
 | Fleet (`fleet`) | `geolocation.membership.read` |
+| `relocation_demand` | `analytics.relocation.read` |
+| `relocation_proposal` | `fleet.relocation.propose` |
+| `fleet_relocation` | `stations.relocation.manage` |
 
-`fleet.assign` y `fleet.release` nunca se conceden a personas. Solo ADMIN recibe `fleet.purchase` para registrar y consultar compras. `fleet.relocate` sigue reservado para F10.
+`fleet.assign` y `fleet.release` nunca se conceden a personas. Solo ADMIN recibe `fleet.purchase` para registrar y consultar compras. Only ADMIN receives `fleet.relocate` for F10.
 
 ## Validación
 

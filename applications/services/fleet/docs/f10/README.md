@@ -9,7 +9,7 @@
 
 Fleet owns proposals, decisions, orders and vehicle exclusion (ADR-01, ADR-14,
 ADR-17). All integrations use ports and public service contracts (ADR-16).
-No component reads another database. These are proposed grants for Identity.
+No component reads another database. Identity 1.3.0 issues the grants below.
 Require a valid Fleet audience, issuer, signature, lifetime, subject and scope
 on every call, including retries. Reject invalid credentials with 401 and
 insufficient grants or an actor mismatch with 403 before exposing resource data.
@@ -61,6 +61,16 @@ version on claim and release, never for a change limited to the order.
 
 ## Station evidence and recovery
 
+The operator supplies a fresh evidenceId to name a proof request, never
+the proof itself. Bind this ID to the authenticated intent before calling
+Stations. Only a matching Stations receipt authorizes the transition.
+Persist the PREPARE ID for subsequent actions. START queues departure
+authorization with its local commit. Physical departure must wait for
+Stations to confirm it. CANCEL without evidence requires STOP_DEPARTURE
+before entering RECONCILING. Keep the claim while an outcome is uncertain.
+The [action table](../../../stations/docs/f10/README.md#exchange) defines
+the exact sequence. Report internal credential errors as 503 to the caller.
+
 Stations owns occupancy. Zone membership from Geolocation cannot prove docking.
 The proposed Stations port must return an authenticated, durable receipt by
 evidenceId bound to order, vehicle, station, action, station version and time.
@@ -106,9 +116,12 @@ count each order once. Consumers never release vehicles (ADR-22).
 
 ## Adoption and checks
 
-Before implementation agree the evidence and fencing protocol with Stations,
-the window identity and eligibility rule with Analytics and #18, and the two
-grants with Identity. These dependencies and consumer bindings are proposals.
+Review the [Stations protocol](../../../stations/docs/f10/README.md),
+[Analytics window](../../../analytics/docs/f10/README.md),
+[scheduler mapping](../../../../lambdas/relocation_proposal/README.md) and
+[Identity grants](../../../users/docs/f10/README.md) together.
+Stations implements its HTTP boundary. Physical observations, Analytics,
+scheduler integration and Fleet consumer bindings remain pending.
 No live endpoint, migration, permission or broker change ships here.
 Integrate additively into Fleet v3.2.0 after agreement, preserving v3.1.0
 operations and vehicle events (ADR-13). Run from the repository root with

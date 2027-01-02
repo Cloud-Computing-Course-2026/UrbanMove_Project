@@ -1,10 +1,26 @@
 # Estaciones
 
+[F10 occupancy and evidence API](docs/f10/README.md) implements station-side
+holds, departure control and settlement. Fleet integration and a trusted
+physical docking source are pending.
+
 ## Estado actual
 
 Módulo Maven Java 17 agregado al reactor de 13 dominios. Tiene aplicación Spring Boot, salud Actuator, conexión privada PostgreSQL y migración Flyway en src/main/resources/db/migration.
 
-Compose activa `stations-service` con el perfil `domains` y publica el puerto 8101. Flyway aplica [V1](src/main/resources/db/migration/V1__stations.sql) en `urbanmove_stations`. Existen identificador UUID, nombre, capacidad y ocupación. Faltan API de negocio, control de versiones, autorización, publicación de eventos y pruebas del piloto.
+Compose runs `stations-service` under the `domains` profile on port 8101.
+[V2](src/main/resources/db/migration/V2__relocations.sql) adds holds, versions,
+observations and durable receipts to the private PostgreSQL database.
+Configure JWT_SECRET and JWT_ISSUER consistently with Identity. Without a
+verification key the relocation API denies access. Use only the
+[fleet_relocation service grant](../users/docs/f10/README.md).
+
+Run `./mvnw -B -ntp -pl services/stations clean verify` from `applications`
+(Windows: `.\mvnw.cmd`). For PostgreSQL tests, set STATIONS_TEST_URL to a
+dedicated disposable PostgreSQL JDBC URL and set STATIONS_TEST_USER and
+STATIONS_TEST_PASSWORD. Flyway migrates this database and tests insert
+synthetic records. Without the URL only the HTTP slice runs. PostgreSQL
+tests use the real persistence adapter and synthetic station observations.
 
 ## Piloto propuesto
 

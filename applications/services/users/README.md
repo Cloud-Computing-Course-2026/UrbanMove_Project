@@ -55,6 +55,9 @@ cada servicio en `ServiceAccount` y la lista de `aud` en `TokenAudience`.
 | `JWT_ISSUER` | Emisor de los tokens, distinto en cada entorno. **Obligatoria** | — (`urbanmove-local` en Compose) |
 | `RESERVATIONS_CLIENT_ID` / `RESERVATIONS_CLIENT_SECRET` | Credenciales de Reservas para `/auth/token` (secreto de 32 bytes o más) | `reservations` / desactivado |
 | `FLEET_CLIENT_SECRET` | F12 client `fleet` for `/auth/token`. Use a separate random secret of at least 32 bytes. Only grants `geolocation.membership.read` for `geolocation`. | Disabled when blank |
+| `RELOCATION_DEMAND_CLIENT_SECRET` | [F10](docs/f10/README.md) demand reader for Analytics | Disabled when blank |
+| `RELOCATION_PROPOSAL_CLIENT_SECRET` | F10 proposal submission to Fleet | Disabled when blank |
+| `FLEET_RELOCATION_CLIENT_SECRET` | F10 occupancy management at Stations | Disabled when blank |
 | `RENTALS_CLIENT_ID` / `RENTALS_CLIENT_SECRET` | Lo mismo para Viajes | `rentals` / desactivado |
 | `IDENTITY_ADMIN_EMAIL` / `IDENTITY_ADMIN_PASSWORD` | Administrador inicial (opcional, a la vez) | — |
 | `DB_URL` / `DB_USER` / `DB_PASSWORD` | PostgreSQL `urbanmove_users` | H2 en fichero `./data/identity` |
