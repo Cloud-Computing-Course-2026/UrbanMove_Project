@@ -1,6 +1,6 @@
 # Contrato del token de Identidad
 
-[F10 service grants](f10/README.md) are issued by Identity. Consumer enforcement is pending.
+[F10 service grants](f10/README.md) are issued by Identity. Stations and Fleet proposal endpoints enforce their grants.
 
 **Version 1.3.0.** Definido antes de implementar, como pide el [ADR-13](../../../../docs/adr/ADR-13-versionado-de-apis-y-contratos-abiertos.md). Identidad emite estos tokens, y Usuarios e Historial los validan. La validación en Flota es F07 ([#29](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/29)). El trabajo se siguió en la [#56](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/56).
 

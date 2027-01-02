@@ -77,7 +77,14 @@ class FleetAccess implements HandlerInterceptor, WebMvcConfigurer {
         String id = claims.getSubject();
         Set<String> allowed;
         if ("user".equals(type) && UUID.fromString(id).toString().equals(id)) {
-            allowed = Set.of("fleet.read", "fleet.inventory", "fleet.maintenance", "fleet.audit", "fleet.purchase");
+            allowed = new java.util.HashSet<>(Set.of("fleet.read", "fleet.inventory", "fleet.maintenance",
+                    "fleet.audit", "fleet.purchase"));
+            if ("ADMIN".equals(claims.get("role"))) allowed.add("fleet.relocate");
+        } else if ("service".equals(type) && "relocation_proposal".equals(id)) {
+            allowed = Set.of("fleet.relocation.propose");
+        } else if ("service".equals(type) && ("relocation_demand".equals(id) || "fleet_relocation".equals(id))) {
+            // Even a Fleet-audience token cannot turn either integration client into a producer.
+            allowed = Set.of();
         } else if ("service".equals(type) && "reservations".equals(id)) {
             allowed = Set.of("fleet.assign", "fleet.release", "fleet.handoff");
         } else if ("service".equals(type) && "rentals".equals(id)) {

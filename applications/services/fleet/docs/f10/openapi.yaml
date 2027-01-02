@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Fleet relocation operations (additive draft)
-  version: 3.2.0-draft.1
+  version: 3.3.0-draft.1
   description: >-
-    F10 proposal only. See README.md for preconditions and replay rules.
+    Decision and order proposal only. Fleet 3.2.0 owns proposal submission and reads.
     All PUT paths identify immutable requests. Authenticate every retry.
     Replays return the original result. GET returns current state.
 x-status: proposed
@@ -12,78 +12,6 @@ servers:
 security:
   - bearer: []
 paths:
-  /api/v3/fleet/relocation-proposals:
-    get:
-      operationId: listPendingRelocations
-      summary: List pending proposals for operator review
-      x-scopes: [fleet.relocate]
-      x-subject-type: user
-      parameters:
-        - {name: after, in: query, schema: {type: string, format: uuid}}
-        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
-      responses:
-        '200':
-          description: Pending proposals in ascending PostgreSQL UUID order after the exclusive cursor
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/F10Page'}
-              example: {items: [{proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: PENDING, version: 1, request: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}], nextAfter: null}
-        '400': {$ref: '#/components/responses/F10400'}
-        '401': {$ref: '#/components/responses/F10401'}
-        '403': {$ref: '#/components/responses/F10403'}
-        '503': {$ref: '#/components/responses/F10503'}
-  /api/v3/fleet/relocation-proposals/{proposalId}:
-    parameters:
-      - {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
-    put:
-      operationId: submitRelocation
-      summary: Submit one proposal per demand window and route
-      x-scopes: [fleet.relocation.propose]
-      x-service-subjects: [relocation_proposal]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/F10Demand'}
-            example: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}
-      responses:
-        '201':
-          description: First committed receipt
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/F10Proposal'}
-              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: PENDING, version: 1, request: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}
-        '200':
-          description: Original receipt on identical replay
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/F10Proposal'}
-              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: PENDING, version: 1, request: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}
-        '400': {$ref: '#/components/responses/F10400'}
-        '401': {$ref: '#/components/responses/F10401'}
-        '403': {$ref: '#/components/responses/F10403'}
-        '409': {$ref: '#/components/responses/F10409'}
-        '422': {$ref: '#/components/responses/F10422'}
-        '503': {$ref: '#/components/responses/F10503'}
-    get:
-      operationId: getRelocationProposal
-      summary: Read a proposal and its decision
-      x-scopes: [fleet.relocate]
-      x-subject-type: user
-      responses:
-        '200':
-          description: Current snapshot
-          headers:
-            ETag: {$ref: '#/components/headers/F10Tag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/F10Proposal'}
-              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: PENDING, version: 1, request: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}
-        '400': {$ref: '#/components/responses/F10400'}
-        '401': {$ref: '#/components/responses/F10401'}
-        '403': {$ref: '#/components/responses/F10403'}
-        '404': {$ref: '#/components/responses/F10404'}
-        '503': {$ref: '#/components/responses/F10503'}
   /api/v3/fleet/relocation-proposals/{proposalId}/decision:
     parameters:
       - {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -195,7 +123,7 @@ components:
       schema: {type: string, example: '"proposal-c15b9e96-9751-5dd1-a4bd-880a5c53ffdc-1"'}
   headers:
     F10Tag:
-      description: Strong ETag for the returned proposal or order version.
+      description: Strong ETag for the returned order version.
       schema: {type: string}
   responses:
     F10400:
@@ -244,42 +172,6 @@ components:
         application/problem+json:
           schema: {$ref: '../../src/main/resources/static/openapi.yaml#/components/schemas/Problem'}
   schemas:
-    F10Demand:
-      type: object
-      additionalProperties: false
-      required: [demandWindowId, originStationId, destinationStationId, vehicleType]
-      properties:
-        demandWindowId: &uuid {type: string, format: uuid}
-        originStationId: *uuid
-        destinationStationId: *uuid
-        vehicleType: {type: string, enum: [BICYCLE, SCOOTER]}
-    F10Proposal:
-      type: object
-      additionalProperties: false
-      required: [proposalId, state, version, request]
-      properties:
-        proposalId: *uuid
-        state: {type: string, enum: [PENDING, ACCEPTED, REJECTED]}
-        version: {type: integer, minimum: 1, maximum: 2}
-        request: {$ref: '#/components/schemas/F10Demand'}
-        reason: &reason {type: string, minLength: 1, maxLength: 240}
-      oneOf:
-        - properties: {state: {enum: [PENDING]}, version: {enum: [1]}}
-          not: {required: [reason]}
-        - properties: {state: {enum: [ACCEPTED]}, version: {enum: [2]}}
-          not: {required: [reason]}
-        - properties: {state: {enum: [REJECTED]}, version: {enum: [2]}}
-          required: [reason]
-    F10Page:
-      type: object
-      additionalProperties: false
-      required: [items, nextAfter]
-      properties:
-        items:
-          type: array
-          maxItems: 100
-          items: {$ref: '#/components/schemas/F10Proposal'}
-        nextAfter: {type: string, format: uuid, nullable: true}
     F10Decision:
       oneOf:
         - type: object
@@ -287,7 +179,7 @@ components:
           required: [decision, vehicleId, vehicleVersion, responsibleId, evidenceId]
           properties:
             decision: {type: string, enum: [ACCEPT]}
-            vehicleId: *uuid
+            vehicleId: &uuid {type: string, format: uuid}
             vehicleVersion: &version {type: integer, format: int64, minimum: 0}
             responsibleId: *uuid
             evidenceId: *uuid
@@ -296,7 +188,7 @@ components:
           required: [decision, reason]
           properties:
             decision: {type: string, enum: [REJECT]}
-            reason: *reason
+            reason: &reason {type: string, minLength: 1, maxLength: 240}
     F10DecisionReceipt:
       type: object
       additionalProperties: false

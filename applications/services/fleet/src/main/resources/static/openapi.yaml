@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: UrbanMove Fleet API
-  version: 3.1.0
+  version: 3.2.0
   description: >-
     All operations require a Fleet access token and one of the listed scopes.
     Claim retries return current state. Handoff and release retries return original receipts.
@@ -864,6 +864,95 @@ paths:
           $ref: '#/components/responses/Forbidden'
       x-scopes:
       - fleet.purchase
+  /api/v3/fleet/relocation-proposals:
+    get:
+      operationId: listPendingRelocations
+      summary: List pending proposals for ADMIN review
+      x-scopes: [fleet.relocate]
+      x-subject-type: user
+      parameters:
+        - {name: after, in: query, schema: {type: string, format: uuid}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
+      responses:
+        '200':
+          description: Pending proposals in ascending PostgreSQL UUID order after the exclusive cursor
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/F10Page'}
+              example: {items: [{proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: PENDING, version: 1, request: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}], nextAfter: null}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v3/fleet/relocation-proposals/{proposalId}:
+    parameters:
+      - {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: submitRelocation
+      summary: Submit one proposal per demand window, route and vehicle type
+      description: >-
+        Only relocation_proposal may submit. Retry with the same ID and body
+        for the original receipt. Submission does not claim a vehicle or slot.
+      x-scopes: [fleet.relocation.propose]
+      x-service-subjects: [relocation_proposal]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/F10Demand'}
+            example: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}
+      responses:
+        '201':
+          description: First committed receipt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/F10Proposal'}
+              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: PENDING, version: 1, request: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}
+        '200':
+          description: Original receipt on identical replay
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/F10Proposal'}
+              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: PENDING, version: 1, request: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: Conflicting proposal ID or demand window, route and vehicle type binding
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: Origin and destination must differ
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    get:
+      operationId: getRelocationProposal
+      summary: Read the current proposal snapshot as ADMIN
+      x-scopes: [fleet.relocate]
+      x-subject-type: user
+      responses:
+        '200':
+          description: Current snapshot
+          headers:
+            ETag:
+              description: Strong proposal version validator
+              schema: {type: string, example: '"proposal-c15b9e96-9751-5dd1-a4bd-880a5c53ffdc-1"'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/F10Proposal'}
+              example: {proposalId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, state: PENDING, version: 1, request: {demandWindowId: 24f38e05-9b93-5c27-a1c3-2eccfc61b729, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, vehicleType: BICYCLE}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: Unknown proposal
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '503': {$ref: '#/components/responses/Unavailable'}
 components:
   securitySchemes:
     bearer:
@@ -916,6 +1005,42 @@ components:
         type: string
         pattern: ^"assignment-[0-9a-f-]{36}-[0-9]+"$
   schemas:
+    F10Demand:
+      type: object
+      additionalProperties: false
+      required: [demandWindowId, originStationId, destinationStationId, vehicleType]
+      properties:
+        demandWindowId: {type: string, format: uuid}
+        originStationId: {type: string, format: uuid}
+        destinationStationId: {type: string, format: uuid}
+        vehicleType: {type: string, enum: [BICYCLE, SCOOTER]}
+    F10Proposal:
+      type: object
+      additionalProperties: false
+      required: [proposalId, state, version, request]
+      properties:
+        proposalId: {type: string, format: uuid}
+        state: {type: string, enum: [PENDING, ACCEPTED, REJECTED]}
+        version: {type: integer, minimum: 1, maximum: 2}
+        request: {$ref: '#/components/schemas/F10Demand'}
+        reason: {type: string, minLength: 1, maxLength: 240}
+      oneOf:
+        - properties: {state: {enum: [PENDING]}, version: {enum: [1]}}
+          not: {required: [reason]}
+        - properties: {state: {enum: [ACCEPTED]}, version: {enum: [2]}}
+          not: {required: [reason]}
+        - properties: {state: {enum: [REJECTED]}, version: {enum: [2]}}
+          required: [reason]
+    F10Page:
+      type: object
+      additionalProperties: false
+      required: [items, nextAfter]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/F10Proposal'}
+        nextAfter: {type: string, format: uuid, nullable: true}
     PrepareHandoff:
       type: object
       additionalProperties: false

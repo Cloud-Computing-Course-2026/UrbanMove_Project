@@ -1,4 +1,4 @@
-"""Validate the proposed F10 contracts without publishing them."""
+"""Validate published F10 proposals and the remaining decision and order draft."""
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -19,6 +19,7 @@ def read(path):
 validate_url((HERE / "openapi.yaml").as_uri())
 draft = yaml.safe_load(read("openapi.yaml").replace(BASE + "#", "#"))
 base = yaml.safe_load(read(BASE))
+validate(base)
 candidate = deepcopy(base)
 for current, additions in [(candidate["paths"], draft["paths"]), *[
     (candidate["components"].setdefault(key, {}), values)
@@ -27,7 +28,7 @@ for current, additions in [(candidate["paths"], draft["paths"]), *[
     for name, value in additions.items():
         assert name not in current or current[name] == value, name
         current[name] = value
-candidate["info"]["version"] = "3.2.0"
+candidate["info"]["version"] = draft["info"]["version"].split("-")[0]
 validate(candidate)
 
 
@@ -45,11 +46,18 @@ def validator(schema):
     return OAS30Validator(expand(schema), format_checker=OAS30Validator.FORMAT_CHECKER)
 
 
-count = 0
-for path in draft["paths"].values():
+published = {"submitRelocation", "getRelocationProposal", "listPendingRelocations"}
+pending = {"decideRelocation", "getRelocationOrder", "applyRelocationCommand"}
+seen = set()
+for route, path in candidate["paths"].items():
+    if not route.startswith("/api/v3/fleet/relocation-"):
+        continue
     for method, operation in path.items():
         if method == "parameters":
             continue
+        name = operation["operationId"]
+        assert name in (published if route in base["paths"] else pending), name
+        seen.add(name)
         submit = operation["operationId"] == "submitRelocation"
         assert operation["x-scopes"] == (["fleet.relocation.propose"] if submit else ["fleet.relocate"])
         if submit:
@@ -64,8 +72,14 @@ for path in draft["paths"].values():
         for item in examples:
             media = item["content"]["application/json"]
             validator(media["schema"]).validate(media["example"])
-        count += 1
-assert count == 6
+assert seen == published | pending
+proposal = validator(base["components"]["schemas"]["F10Proposal"])
+receipt = base["paths"]["/api/v3/fleet/relocation-proposals/{proposalId}"]["put"]["responses"]
+example = receipt["201"]["content"]["application/json"]["example"]
+assert example["state"] == "PENDING" and example["version"] == 1
+assert not proposal.is_valid(dict(example, reason="Invalid pending reason"))
+assert not proposal.is_valid(dict(example, version=2, state="REJECTED"))
+assert not proposal.is_valid(dict(example, request=dict(example["request"], vehicleId=example["proposalId"])))
 schemas = draft["components"]["schemas"]
 command = validator(schemas["F10Command"])
 decision = validator(schemas["F10Decision"])
@@ -92,4 +106,4 @@ for example in message["examples"]:
     invalid["data"]["state"] = "AVAILABLE"
     assert not events.is_valid(invalid)
 assert types == set(channel["parameters"]["eventType"]["schema"]["enum"])
-print(f"Validated {count} additive HTTP operations and {len(types)} event types.")
+print(f"Validated {len(published)} published operations, {len(pending)} draft operations and {len(types)} event types.")

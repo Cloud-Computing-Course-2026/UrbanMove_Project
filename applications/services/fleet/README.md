@@ -1,6 +1,7 @@
 # Flota
 
-[F10 relocation contract](docs/f10/README.md) is proposed and pending implementation.
+[F10 relocation proposals](docs/f10/README.md) support submission, replay and
+ADMIN review in Fleet 3.2.0. Decisions and orders remain pending.
 
 Servicio Java 17/Spring Boot, puerto 8103, con PostgreSQL privado y Flyway. La API registra vehículos y garantiza asignación exclusiva y liberación idempotente. El reactor se ejecuta con JDK 21.
 
@@ -8,7 +9,7 @@ Servicio Java 17/Spring Boot, puerto 8103, con PostgreSQL privado y Flyway. La A
 
 ## Acceso protegido de F07
 
-Fleet exposes only `/api/v3/fleet`. The [OpenAPI source](src/main/resources/static/openapi.yaml) is also served at `/openapi-v3.json`. Configure JWT_ISSUER and JWT_SECRET consistently with Identity. Remove any old FLEET_API_VERSION override. All 18 operations require a Bearer access token with audience fleet. Set $auth to a PowerShell header dictionary containing Authorization for the appropriate user role in the examples below.
+Fleet exposes only `/api/v3/fleet`. The [OpenAPI source](src/main/resources/static/openapi.yaml) is also served at `/openapi-v3.json`. Configure JWT_ISSUER and JWT_SECRET consistently with Identity. Remove any old FLEET_API_VERSION override. All 21 operations require a Bearer access token with audience fleet. Set $auth to a PowerShell header dictionary containing Authorization for the appropriate user role in the examples below.
 
 - Las personas necesitan `fleet.read` para el catálogo y la ficha, además de `fleet.inventory` para ver bajas. Inventario permite altas, edición y baja. `fleet.maintenance` permite retirar y reincorporar. `fleet.audit` permite consultar el historial sin motivos ni actores.
 - Reservations uses fleet.assign, fleet.handoff and fleet.release. Rentals uses fleet.start and fleet.release. Refresh service credentials after updating Identity.

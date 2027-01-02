@@ -1,9 +1,25 @@
 # F10 · Demand-driven relocation
 
-**Proposed contract for US-17 (#41), F10 (#91). Implementation pending.**
-[OpenAPI addition](openapi.yaml) · [AsyncAPI](asyncapi.yaml) ·
+**US-17 (#41), F10 (#91). Fleet 3.2.0 implements submission and review of pending proposals.**
+[Published proposals](../../src/main/resources/static/openapi.yaml) ·
+[Draft decisions and orders](openapi.yaml) · [Draft AsyncAPI](asyncapi.yaml) ·
 [Event schema](relocation.v1.schema.json) · [Acceptance scenarios](acceptance.md) ·
 [Architecture decisions](../../../../../docs/adr/README.md)
+
+## Implemented scope
+
+PUT `/api/v3/fleet/relocation-proposals/{proposalId}` stores an immutable
+PENDING v1 receipt with the authenticated service actor and submission time.
+Migration [V11](../../src/main/resources/db/migration/V11__relocation_proposals.sql)
+enforces both identity and business keys across replicas. An identical
+retry returns the original receipt. Changing the ID for the same demand
+key or reusing the ID for another request returns 409. GET by ID returns
+the proposal and its ETag. GET on the collection lists pending submissions.
+This increment has no decision writer, so every submission is still pending.
+It never contacts Stations, reserves a vehicle or emits an order event.
+
+The remaining transitions, external effects and delivery rules below
+describe the next increment. The scheduler and Analytics are separate work.
 
 ## Ownership and permissions
 
@@ -122,9 +138,8 @@ Review the [Stations protocol](../../../stations/docs/f10/README.md),
 [Identity grants](../../../users/docs/f10/README.md) together.
 Stations implements its HTTP boundary. Physical observations, Analytics,
 scheduler integration and Fleet consumer bindings remain pending.
-No live endpoint, migration, permission or broker change ships here.
-Integrate additively into Fleet v3.2.0 after agreement, preserving v3.1.0
-operations and vehicle events (ADR-13). Run from the repository root with
+Future operations are drafted as a compatible minor addition to Fleet
+v3.2.0, preserving vehicle events (ADR-13). Run from the repository root with
 the dependencies in `automations/integration/requirements.txt` installed.
 
 ```sh

@@ -2,6 +2,7 @@ package com.urbanmove.fleet;
 
 import com.urbanmove.fleet.application.PurchaseStore;
 import com.urbanmove.fleet.application.Purchases;
+import com.urbanmove.fleet.application.RelocationProposals;
 import com.urbanmove.fleet.application.FleetOperations;
 import com.urbanmove.fleet.application.FleetService;
 import com.urbanmove.fleet.application.FleetStore;
@@ -17,6 +18,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 public class FleetApplication {
+    @Bean
+    RelocationProposals relocationProposals(RelocationProposals.Store store) {
+        return new RelocationProposals(store);
+    }
+
     @Bean
     ZoneSearch zoneSearch(FleetOperations fleet,
             ZoneMembership membership,
