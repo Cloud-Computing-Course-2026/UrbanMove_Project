@@ -20,7 +20,8 @@ public enum Scope {
     STATIONS_RELOCATION_MANAGE("stations.relocation.manage"),
     GEOLOCATION_ZONES_READ("geolocation.zones.read"),
     GEOLOCATION_ZONES_MANAGE("geolocation.zones.manage"),
-    GEOLOCATION_MEMBERSHIP_READ("geolocation.membership.read");
+    GEOLOCATION_MEMBERSHIP_READ("geolocation.membership.read"),
+    GEOLOCATION_PARKING_CHECK("geolocation.parking.check");
 
     private final String value;
 

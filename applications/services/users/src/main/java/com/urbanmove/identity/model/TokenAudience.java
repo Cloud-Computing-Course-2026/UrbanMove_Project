@@ -11,6 +11,8 @@ public final class TokenAudience {
     public static final String USERS = "users";
     public static final List<String> FOR_PEOPLE = List.of(USERS, "history", "fleet", "reservations", "geolocation");
     public static final List<String> FOR_FLEET = List.of("fleet");
+    /** Viajes llama a dos servicios con el mismo token: Flota y Geolocalización. */
+    public static final List<String> FOR_RENTALS = List.of("fleet", "geolocation");
     public static final List<String> FOR_GEOLOCATION = List.of("geolocation");
 
     public static final List<String> FOR_ANALYTICS = List.of("analytics");
