@@ -65,17 +65,24 @@ def stop(service):
             service.wait()
 
 
-def start(stack, database, port, db_port, common, **settings):
+def start(stack, database, port, db_port, common, *, test_main=None, **settings):
     jar, = (SERVICES / database / "target").glob("*.jar")
     cwd = stack.enter_context(tempfile.TemporaryDirectory())
     env = {key: val for key, val in os.environ.items()
            if key.upper() in {"PATH", "JAVA_HOME", "SYSTEMROOT", "TEMP", "TMP", "HOME", "USERPROFILE"}}
     env.update(common, **settings, PORT=str(port), DB_USER=database,
                DB_URL=f"jdbc:postgresql://127.0.0.1:{db_port}/{database}")
+    launch = ["-jar", str(jar)]
+    if test_main:
+        launch = [f"-Dloader.path={jar.parent / 'test-classes'}", f"-Dloader.main={test_main}",
+                  "-cp", str(jar), "org.springframework.boot.loader.launch.PropertiesLauncher"]
     process = subprocess.Popen(
-        ["java", "-Xmx384m", "-jar", str(jar), "--server.address=127.0.0.1", f"--server.port={port}"],
+        ["java", "-Xmx384m", *launch, "--server.address=127.0.0.1", f"--server.port={port}"],
+        stdin=subprocess.PIPE if test_main else None,
         cwd=cwd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if process.stdin:
+        stack.callback(process.stdin.close)
     stack.callback(stop, process)
     return process
 

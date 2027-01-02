@@ -64,6 +64,12 @@ python services/fleet/e2e/relocation_decisions.py
 This runs packaged services against separate temporary PostgreSQL databases.
 The test supplies synthetic docking and demand fixtures, exercises real grants,
 replays acceptance and rejects a second proposal after the last slot is held.
+After cancellation and reconciliation at origin, a new order reuses that slot.
+The test-only Stations launcher DockFixture passes synthetic departure and
+arrival observations to Relocations.observe via standard input. No sensor
+endpoint is exposed. Before arrival, COMPLETE returns 503 and Fleet retains
+the assignment. After arrival, the same request completes the order. The
+test verifies replay, vehicle availability and the Stations settlement receipt.
 
 ## Ownership and permissions
 

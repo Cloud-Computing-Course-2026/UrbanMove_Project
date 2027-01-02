@@ -5,7 +5,9 @@ and [F10 #91](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/i
 The criteria column identifies the checklist positions in #91.
 The [decision integration test](../../e2e/relocation_decisions.py) exercises
 decisions, START, cancellation without evidence, reconciliation at origin and replay
-with real service credentials and synthetic station inputs.
+with real service credentials and synthetic station inputs. It also checks
+that a premature COMPLETE retains the assignment until Stations processes
+arrival, then verifies settlement at destination and idempotent replay.
 [Proposal tests](../../src/test/java/com/urbanmove/fleet/RelocationProposalTest.java)
 exercise concurrent submissions, decision retries and a reservation winning
 during station preparation using PostgreSQL and a test double for Stations.

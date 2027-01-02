@@ -3,12 +3,14 @@ import json
 import os
 import secrets
 import uuid
+import tempfile
+from pathlib import Path
 from contextlib import ExitStack
 
 from zone_search import HTTP, docker, free_port, request, sql, start, wait_for
 
 
-def exercise(container, urls, admin, producer_secret, station_secret):
+def exercise(container, urls, admin, producer_secret, station_secret, stations, acknowledgments):
     identity = urls["users"]
     fleet = urls["fleet"] + "/api/v3/fleet"
     login = request("POST", identity + "/auth/login", body=admin)["accessToken"]
@@ -66,7 +68,50 @@ def exercise(container, urls, admin, producer_secret, station_secret):
         assert request("PUT", path, 200, login, payload, if_match=tag) == receipt
         vehicle = request("GET", f"{fleet}/vehicles/{vehicles[0]}", token=login)
         assert vehicle["status"] == ("AVAILABLE" if expected == "CANCELLED" else "ASSIGNED")
-    print("OK: Identity grants, Fleet decisions, last-slot conflict, departure, cancellation, reconciliation and replay")
+    # The cancelled order freed the last slot. Move the other bicycle into it.
+    vehicle = vehicles[1]
+    order, preparation = str(uuid.uuid4()), str(uuid.uuid4())
+    proposal = f"{fleet}/relocation-proposals/{order}"
+    request("PUT", proposal, 201, producer, dict(demandWindowId=str(uuid.uuid4()), originStationId=origin,
+                                               destinationStationId=destination, vehicleType="BICYCLE"))
+    request("PUT", proposal + "/decision", 201, login,
+            dict(decision="ACCEPT", vehicleId=vehicle, vehicleVersion=0, responsibleId=actor, evidenceId=preparation),
+            if_match=f'"proposal-{order}-1"')
+    path = f"{fleet}/relocation-orders/{order}"
+    started = request("PUT", f"{path}/commands/{uuid.uuid4()}", 201, login, dict(action="START"),
+                      if_match=f'"order-{order}-1"')
+    assert started["state"] == "IN_TRANSIT"
+
+    def observe(kind, station, version):
+        movement = str(uuid.uuid4())
+        stations.stdin.write(f"{movement} {vehicle} {station} {preparation} {kind} {version}\n".encode())
+        stations.stdin.flush()
+
+        def committed():
+            if stations.poll() is not None:
+                raise RuntimeError(f"Stations exited while processing {kind}")
+            return (acknowledgments / movement).exists()
+
+        wait_for(kind, committed)
+
+    observe("DEPARTURE", origin, 2)
+    command = f"{path}/commands/{uuid.uuid4()}"
+    tag = f'"order-{order}-2"'
+    complete = dict(action="COMPLETE", evidenceId=str(uuid.uuid4()))
+    request("PUT", command, 503, login, complete, if_match=tag)
+    assert request("GET", path, token=login) == started
+    assert request("GET", f"{fleet}/vehicles/{vehicle}", token=login)["status"] == "ASSIGNED"
+    observe("ARRIVAL", destination, 3)
+    closed = request("PUT", command, 201, login, complete, if_match=tag)
+    assert closed["state"] == "COMPLETED" and closed["version"] == 3
+    assert request("PUT", command, 200, login, complete, if_match=tag) == closed
+    assert request("GET", path, token=login) == closed
+    assert request("GET", f"{fleet}/vehicles/{vehicle}", token=login)["status"] == "AVAILABLE"
+    proof = request("GET", urls["stations"] + f"/api/v1/stations/relocations/{order}/evidence/{complete['evidenceId']}",
+                    token=verifier)["receipt"]
+    assert proof["stationId"] == destination and proof["action"] == "SETTLE_DESTINATION"
+    assert proof["vehicleId"] == vehicle and proof["preparationId"] == preparation and not proof["destinationHeld"]
+    print("OK: decisions, cancellation, reconciliation, missing arrival, destination settlement and replay")
 
 
 def main():
@@ -90,6 +135,9 @@ def main():
                 settings.update(IDENTITY_ADMIN_EMAIL=admin["email"], IDENTITY_ADMIN_PASSWORD=admin["password"],
                                 RELOCATION_PROPOSAL_CLIENT_SECRET=producer_secret,
                                 FLEET_RELOCATION_CLIENT_SECRET=station_secret)
+            if name == "stations":
+                acknowledgments = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+                settings.update(test_main="com.urbanmove.stations.DockFixture", DOCK_ACK_DIR=str(acknowledgments))
             if name == "fleet":
                 settings.update(FLEET_RELOCATION_CLIENT_SECRET=station_secret, FLEET_IDENTITY_URL=urls["users"],
                                 FLEET_STATIONS_URL=urls["stations"])
@@ -101,7 +149,7 @@ def main():
                 with HTTP.open(urls[name] + "/actuator/health/readiness", timeout=3) as response:
                     return json.load(response)["status"] == "UP"
             wait_for(name, ready)
-        exercise(container, urls, admin, producer_secret, station_secret)
+        exercise(container, urls, admin, producer_secret, station_secret, processes["stations"], acknowledgments)
 
 
 if __name__ == "__main__":
