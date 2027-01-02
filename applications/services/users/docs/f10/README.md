@@ -1,8 +1,9 @@
 # Identity 1.3.0 · F10 grants
 
 Identity implements issuance. The [published OpenAPI](../../src/main/resources/static/openapi.yaml)
-incorporates the grant overlay from PR #97. Enforcement by F10 consumers
-is pending. The published paths,
+incorporates the grant overlay from PR #97. Stations and Fleet proposal
+endpoints enforce their grants. Fleet enforces operator ownership for order commands. Analytics remains pending.
+The published paths,
 token format and existing accounts in the [token contract](../contrato-token.md)
 remain unchanged. Identity owns issuance. Resource services authorize every
 request, including retries, before reading business state.
@@ -47,7 +48,7 @@ for USER, MAINTENANCE, Reservations or Rentals.
 Apply existing issuer, HS256, lifetime and audience checks. Missing, invalid,
 expired or wrong-audience tokens yield 401. Valid tokens with a disallowed
 actor, role or missing scope yield 403. For example, the demand token at
-Fleet yields 401 and the proposal token on a Fleet decision yields 403.
+Fleet yields 401 and the proposal token on the ADMIN proposal queue yields 403.
 After expiry reacquire once and retry the same business request, preserving
 IDs, body and preconditions. Never retry a 403 with broader credentials.
 

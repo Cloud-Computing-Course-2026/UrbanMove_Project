@@ -115,7 +115,7 @@ class FleetSecurityTest {
     @Test
     void contractDocumentsProtectedEndpoints() throws Exception {
         var response = mvc.perform(get("/openapi-v3.json")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.info.version").value("3.1.0"))
+                .andExpect(jsonPath("$.info.version").value("3.4.0"))
                 .andExpect(jsonPath("$['x-status']").value("implemented"))
                 .andExpect(jsonPath("$.paths['/api/v3/fleet/purchases/{batchId}'].put['x-scopes'][0]").value("fleet.purchase"))
                 .andExpect(jsonPath("$.components.schemas.PurchaseReceipt.properties.vehicles.maxItems").value(500))
@@ -125,7 +125,7 @@ class FleetSecurityTest {
                         .value("fleet.read"))
                 .andReturn().getResponse();
         var paths = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getContentAsByteArray()).get("paths");
-        assertThat(paths.findValuesAsText("operationId")).hasSize(18).doesNotHaveDuplicates();
+        assertThat(paths.findValuesAsText("operationId")).hasSize(24).doesNotHaveDuplicates();
         for (var entry : paths.properties()) {
             assertThat(entry.getKey()).startsWith(ROOT);
             for (var operation : entry.getValue()) {

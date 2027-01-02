@@ -10,7 +10,7 @@ schedulers (ADR-06, ADR-19). Authenticate with the two distinct
 [Identity grants](../../services/users/docs/f10/README.md).
 
 For a null candidate finish without submitting. Otherwise PUT the candidate
-proposalId in the [Fleet path](../../services/fleet/docs/f10/openapi.yaml)
+proposalId in the [Fleet path](../../services/fleet/src/main/resources/static/openapi.yaml)
 and send only demandWindowId, originStationId, destinationStationId and
 vehicleType in the body. Treat 201 and identical 200 as success. Retry
 timeouts and 503 with bounded backoff, retaining unresolved windows for

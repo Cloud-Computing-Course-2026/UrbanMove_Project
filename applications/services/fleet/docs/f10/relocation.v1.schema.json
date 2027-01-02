@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "urn:urbanmove:fleet:relocation:1.0.0",
-  "title": "Proposed Fleet relocation order snapshot v1",
+  "title": "Fleet relocation order snapshot v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["specversion", "source", "id", "type", "time", "subject", "correlationid", "datacontenttype", "dataschema", "data"],

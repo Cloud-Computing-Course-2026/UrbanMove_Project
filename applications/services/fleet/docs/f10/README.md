@@ -1,9 +1,75 @@
 # F10 · Demand-driven relocation
 
-**Proposed contract for US-17 (#41), F10 (#91). Implementation pending.**
-[OpenAPI addition](openapi.yaml) · [AsyncAPI](asyncapi.yaml) ·
+**US-17 (#41), F10 (#91). Fleet 3.4.0 implements proposals, decisions and order commands.**
+[Published operations](../../src/main/resources/static/openapi.yaml) ·
+[AsyncAPI](asyncapi.yaml) |
 [Event schema](relocation.v1.schema.json) · [Acceptance scenarios](acceptance.md) ·
 [Architecture decisions](../../../../../docs/adr/README.md)
+
+## Implemented scope
+
+PUT `/api/v3/fleet/relocation-proposals/{proposalId}` stores an immutable
+PENDING v1 receipt with the authenticated service actor and submission time.
+Migration [V11](../../src/main/resources/db/migration/V11__relocation_proposals.sql)
+enforces both identity and business keys across replicas. An identical
+retry returns the original receipt. Changing the ID for the same demand
+key or reusing the ID for another request returns 409. GET by ID returns
+the proposal and its ETag. GET on the collection lists pending submissions.
+PUT `/api/v3/fleet/relocation-proposals/{proposalId}/decision` requires the
+pending ETag and an ADMIN operator. A rejection records the reason locally.
+Acceptance creates a RESERVED order with the same ID. Query it through
+GET `/api/v3/fleet/relocation-orders/{orderId}`. Both decisions remove the
+submission from the pending queue. Repeating submission still yields its
+original PENDING receipt. Physical dock integration, demand
+calculation and automatic submission remain pending.
+
+Use PUT /relocation-orders/{orderId}/commands/{commandId} with the current
+If-Match order tag and the responsible operator token. Reuse the same ID,
+body and tag on retry. START commits IN_TRANSIT before requesting departure.
+A 503 can therefore mean authorization is still pending. Fleet persists the
+Stations request ID and retries unfinished work after the worker lease expires.
+COMPLETE requires destination evidence. CANCEL requires a reason and either
+settles at origin with evidence or stops departure and enters RECONCILING.
+RECONCILE requires evidence from Stations confirming origin or destination.
+Only terminal transitions release the matching assignment. The order,
+vehicle changes, command receipt and outbox entries commit together.
+
+### Decision recovery
+
+[V12](../../src/main/resources/db/migration/V12__relocation_decisions.sql)
+persists the intent before PREPARE. The Stations client uses FLEET_IDENTITY_URL,
+FLEET_STATIONS_URL and FLEET_RELOCATION_CLIENT_SECRET. It verifies the current
+receipt before the second Fleet transaction. Fleet rechecks the asset under
+the F04 lock and commits assignment, transfer, history, order, receipt and
+two Outbox entries together. History and Analytics need explicit bindings
+for the relocation key before broker rollout.
+
+If the asset changed, persist ABORTING and retry ABORT_PREPARATION with the
+same compensation ID until confirmed. A definitive refusal or completed
+compensation ends that attempt. Use fresh evidence for a new attempt.
+An uncertain result keeps the original intent. Retry with identical body
+and If-Match. Recovery polls every 30 seconds for up to ten intents older
+than a minute. A one-minute worker lease limits concurrent calls. No Fleet
+row lock spans an HTTP request.
+
+### Integration check
+
+From `applications` with JDK 21, Python 3.10+ and Docker:
+
+```sh
+./mvnw -B -ntp -pl services/users,services/stations,services/fleet -am package -DskipTests
+python services/fleet/e2e/relocation_decisions.py
+```
+
+This runs packaged services against separate temporary PostgreSQL databases.
+The test supplies synthetic docking and demand fixtures, exercises real grants,
+replays acceptance and rejects a second proposal after the last slot is held.
+After cancellation and reconciliation at origin, a new order reuses that slot.
+The test-only Stations launcher DockFixture passes synthetic departure and
+arrival observations to Relocations.observe via standard input. No sensor
+endpoint is exposed. Before arrival, COMPLETE returns 503 and Fleet retains
+the assignment. After arrival, the same request completes the order. The
+test verifies replay, vehicle availability and the Stations settlement receipt.
 
 ## Ownership and permissions
 
@@ -72,7 +138,7 @@ The [action table](../../../stations/docs/f10/README.md#exchange) defines
 the exact sequence. Report internal credential errors as 503 to the caller.
 
 Stations owns occupancy. Zone membership from Geolocation cannot prove docking.
-The proposed Stations port must return an authenticated, durable receipt by
+The Stations port must return an authenticated, durable receipt by
 evidenceId bound to order, vehicle, station, action, station version and time.
 Fleet verifies it server to server outside row locks. Acceptance needs an
 exclusive, fenced origin confirmation and destination hold valid through
@@ -122,9 +188,7 @@ Review the [Stations protocol](../../../stations/docs/f10/README.md),
 [Identity grants](../../../users/docs/f10/README.md) together.
 Stations implements its HTTP boundary. Physical observations, Analytics,
 scheduler integration and Fleet consumer bindings remain pending.
-No live endpoint, migration, permission or broker change ships here.
-Integrate additively into Fleet v3.2.0 after agreement, preserving v3.1.0
-operations and vehicle events (ADR-13). Run from the repository root with
+Fleet v3.4.0 preserves vehicle events (ADR-13). Run from the repository root with
 the dependencies in `automations/integration/requirements.txt` installed.
 
 ```sh

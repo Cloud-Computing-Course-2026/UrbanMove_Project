@@ -54,7 +54,7 @@ class FleetHandoffContractTest {
         var api = document("openapi.yaml");
         assertThat(api.path("x-status").asText()).isEqualTo("implemented");
         assertThat(api.path("security").isEmpty()).isFalse();
-        assertThat(api.path("paths").findValuesAsText("operationId")).hasSize(18).doesNotHaveDuplicates();
+        assertThat(api.path("paths").findValuesAsText("operationId")).hasSize(24).doesNotHaveDuplicates();
         for (String route : api.path("paths").properties().stream().map(java.util.Map.Entry::getKey).toList()) {
             assertThat(route).startsWith("/api/v3/fleet/");
         }

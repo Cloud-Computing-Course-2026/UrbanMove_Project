@@ -32,14 +32,18 @@ class FleetContracts(unittest.TestCase):
     def verify(self):
         return verify(self.source, "base")
 
+    def bump_minor(self):
+        major, minor, _ = self.api["info"]["version"].split(".")
+        self.api["info"]["version"] = f"{major}.{int(minor) + 1}.0"
+
     def test_existing_contracts_and_new_optional_output(self):
         self.assertEqual(self.verify(), FILES)
-        self.api["info"]["version"] = "3.1.0"
+        self.bump_minor()
         self.vehicle["properties"]["color"] = {"type": "string"}
         self.assertEqual(self.verify(), FILES)
 
     def test_new_operation_and_optional_query(self):
-        self.api["info"]["version"] = "3.1.0"
+        self.bump_minor()
         self.paths["/api/v3/fleet/types"] = {"get": {
             "operationId": "types", "responses": {"200": {"description": "Types"}}}}
         self.catalog["parameters"].append({"in": "query", "name": "color", "schema": {"type": "string"}})
@@ -60,7 +64,7 @@ class FleetContracts(unittest.TestCase):
         patch = self.paths["/api/v3/fleet/vehicles/{id}"]["patch"]
         body = patch["requestBody"]["content"]["application/json"]["schema"]
         body["properties"]["color"] = {"type": "string"}
-        self.api["info"]["version"] = "3.1.0"
+        self.bump_minor()
         self.assertEqual(self.verify(), FILES)
 
     def test_removed_endpoint(self):
@@ -105,6 +109,12 @@ class FleetContracts(unittest.TestCase):
         route = "/api/v3/fleet/assignments/{operationId}/handoffs/{handoffId}"
         self.paths[route]["put"]["x-scopes"] = ["fleet.release"]
         with self.assertRaisesRegex(ValueError, "x-scopes"):
+            self.verify()
+
+    def test_changed_relocation_client_is_breaking(self):
+        route = "/api/v3/fleet/relocation-proposals/{proposalId}"
+        self.paths[route]["put"]["x-service-subjects"] = ["relocation_demand"]
+        with self.assertRaisesRegex(ValueError, "x-service-subjects"):
             self.verify()
 
     def test_event_routes_must_match_schema(self):
