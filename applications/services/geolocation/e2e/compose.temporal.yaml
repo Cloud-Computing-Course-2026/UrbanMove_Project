@@ -1,0 +1,24 @@
+# Entorno desechable para probar Geolocalización con Identidad y PostgreSQL reales. Se añade a docker-compose.yml:
+# cambia el nombre de todos los volúmenes para no tocar los de desarrollo, y limita la memoria.
+name: urbanmove-geolocalizacion-prueba
+services:
+  identity-service:
+    environment:
+      IDENTITY_EVENTS_ENABLED: 'false'
+      PROFILES_EVENTS_ENABLED: 'false'
+      JAVA_TOOL_OPTIONS: &java -Xmx192m -XX:+UseSerialGC
+  geolocation-service:
+    environment:
+      JAVA_TOOL_OPTIONS: *java
+volumes:
+  postgres_data:
+    name: urbanmove_geolocalizacion_prueba_postgres
+  rabbitmq_data:
+    name: urbanmove_geolocalizacion_prueba_rabbitmq
+  localstack_data:
+    name: urbanmove_geolocalizacion_prueba_localstack
+  mongo_data:
+    name: urbanmove_geolocalizacion_prueba_mongo
+networks:
+  default:
+    name: urbanmove-geolocalizacion-prueba

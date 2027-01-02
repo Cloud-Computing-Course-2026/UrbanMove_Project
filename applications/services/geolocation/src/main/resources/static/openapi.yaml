@@ -1,0 +1,290 @@
+openapi: 3.1.0
+info:
+  title: UrbanMove Geolocation
+  version: 1.0.0
+  description: |
+    Catálogo de zonas: límites, estado y si se puede aparcar. La capacidad de los aparcamientos es de Estaciones.
+    La consulta de vehículos por zona que usa Flota tiene su propio contrato, zone-membership.yaml.
+
+    Los permisos salen del token de Identidad. Los errores son application/problem+json, con un `code` estable.
+    Todas las respuestas llevan X-Correlation-ID. Si la petición trae uno con formato UUID, se conserva.
+servers:
+- url: http://localhost:8102
+security:
+- bearerAuth: []
+paths:
+  /api/v1/geolocation/zones:
+    get:
+      operationId: listZones
+      summary: Consultar las zonas
+      description: Devuelve las activas, ordenadas por nombre. Con includeInactive=true hace falta geolocation.zones.manage.
+      x-scopes: [geolocation.zones.read]
+      parameters:
+      - name: includeInactive
+        in: query
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: Zonas, posiblemente ninguna
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zones'
+              example:
+                items:
+                - id: 5d0c7c0e-6f0b-4a53-9c1e-3b1f0a7f2d11
+                  name: Triana
+                  active: true
+                  parkingAllowed: true
+                  geofence:
+                    type: Polygon
+                    coordinates: [[[-15.42, 28.1], [-15.41, 28.1], [-15.41, 28.11], [-15.42, 28.11], [-15.42, 28.1]]]
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: createZone
+      summary: Crear una zona
+      description: |
+        La zona nace inactiva. Si se pierde la respuesta y se repite la petición, el nombre ya está ocupado y
+        devuelve 409: no se crean dos zonas iguales.
+      x-scopes: [geolocation.zones.manage]
+      requestBody:
+        $ref: '#/components/requestBodies/ZoneDetails'
+      responses:
+        '201':
+          description: Zona creada
+          headers:
+            Location:
+              description: Ruta de la zona
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zone'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/NameTaken'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/geolocation/zones/{zoneId}:
+    parameters:
+    - $ref: '#/components/parameters/ZoneId'
+    get:
+      operationId: getZone
+      summary: Consultar una zona
+      description: Una zona inactiva devuelve 404, salvo con geolocation.zones.manage.
+      x-scopes: [geolocation.zones.read]
+      responses:
+        '200':
+          $ref: '#/components/responses/Zone'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    put:
+      operationId: editZone
+      summary: Editar una zona
+      description: |
+        Sustituye el nombre, el aparcamiento y la geocerca. No cambia el estado. Repetir la petición da el mismo
+        resultado. Si dos administradores editan a la vez, queda la última edición.
+      x-scopes: [geolocation.zones.manage]
+      requestBody:
+        $ref: '#/components/requestBodies/ZoneDetails'
+      responses:
+        '200':
+          $ref: '#/components/responses/Zone'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/NameTaken'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/geolocation/zones/{zoneId}/status:
+    parameters:
+    - $ref: '#/components/parameters/ZoneId'
+    put:
+      operationId: changeZoneStatus
+      summary: Activar o desactivar una zona
+      description: Repetir la petición no cambia nada. Una zona no se borra, se desactiva.
+      x-scopes: [geolocation.zones.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [active]
+              properties:
+                active:
+                  type: boolean
+            example:
+              active: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Zone'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: La geocerca guardada no es válida y hay que corregirla antes de activar (UNUSABLE_GEOFENCE)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token de persona de Identidad, con geolocation en aud
+  parameters:
+    ZoneId:
+      name: zoneId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  requestBodies:
+    ZoneDetails:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ZoneDetails'
+          example:
+            name: Triana
+            parkingAllowed: true
+            geofence:
+              type: Polygon
+              coordinates: [[[-15.42, 28.1], [-15.41, 28.1], [-15.41, 28.11], [-15.42, 28.11], [-15.42, 28.1]]]
+  responses:
+    Zone:
+      description: Zona tal como ha quedado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Zone'
+    BadRequest:
+      description: Identificador, campos, nombre o geocerca inválidos (BAD_REQUEST)
+      content: &problem
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Falta el token o no es válido (UNAUTHORIZED)
+      content: *problem
+    Forbidden:
+      description: El token no tiene el permiso de la operación (FORBIDDEN)
+      content: *problem
+    NotFound:
+      description: La zona no existe o no está activa (ZONE_NOT_FOUND)
+      content: *problem
+    NameTaken:
+      description: Otra zona tiene ese nombre, sin distinguir mayúsculas (ZONE_NAME_TAKEN)
+      content: *problem
+    Unavailable:
+      description: Base de datos no disponible. Se puede repetir la petición (UNAVAILABLE)
+      content: *problem
+  schemas:
+    Geofence:
+      type: object
+      description: |
+        Polygon o MultiPolygon de GeoJSON, con posiciones [longitud, latitud] y anillos cerrados que no se crucen.
+        Un punto en el borde está dentro. Una zona que cruce el antimeridiano se divide antes.
+      additionalProperties: false
+      required: [type, coordinates]
+      properties:
+        type:
+          type: string
+          enum: [Polygon, MultiPolygon]
+        coordinates:
+          type: array
+          minItems: 1
+    ZoneDetails:
+      type: object
+      additionalProperties: false
+      required: [name, parkingAllowed, geofence]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        parkingAllowed:
+          type: boolean
+        geofence:
+          $ref: '#/components/schemas/Geofence'
+    Zone:
+      type: object
+      required: [id, name, active, parkingAllowed, geofence]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        active:
+          type: boolean
+        parkingAllowed:
+          type: boolean
+        geofence:
+          $ref: '#/components/schemas/Geofence'
+    Zones:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Zone'
+    Problem:
+      type: object
+      required: [title, status, detail, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string

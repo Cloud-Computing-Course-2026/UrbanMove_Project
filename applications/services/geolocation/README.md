@@ -6,6 +6,29 @@ Se activa en Compose mediante el perfil domains. La aplicación aplica su esquem
 
 Consultar [propiedad de datos](../../../docs/propiedad-datos.md), [despliegue](../../../docs/despliegue.md) y el [registro ADR](../../../docs/adr/README.md).
 
+## Catálogo de zonas (US-03)
+
+Una zona tiene nombre, geocerca, estado y si permite aparcar. [Contrato OpenAPI](src/main/resources/static/openapi.yaml), publicado en `/openapi.yaml`.
+
+| Operación en `/api/v1/geolocation` | Permiso del token | Quién |
+| --- | --- | --- |
+| `GET /zones`, `GET /zones/{zoneId}` | `geolocation.zones.read` | Cualquier persona; solo ve las activas |
+| `GET /zones?includeInactive=true` | `geolocation.zones.manage` | ADMIN |
+| `POST /zones`, `PUT /zones/{zoneId}`, `PUT /zones/{zoneId}/status` | `geolocation.zones.manage` | ADMIN |
+
+- Una zona nace inactiva y no se borra, se desactiva. Editarla no cambia su estado.
+- La geocerca se valida al guardarla con la misma lectura que usa la búsqueda de Flota (`GeoFence`).
+- El nombre es único sin distinguir mayúsculas. Repetir un alta devuelve 409 y no crea otra zona.
+- Dos ediciones a la vez: queda la última. No hay control de versión porque las zonas cambian poco y solo las toca ADMIN.
+- La capacidad de los aparcamientos es de Estaciones (ADR-01).
+- Un token sin el permiso recibe 403 antes de leer el cuerpo. Los permisos los define el [contrato del token](../users/docs/contrato-token.md).
+
+La migración V3 añade `parking_allowed`, a `false` en las zonas que ya existan, y el nombre único. Si encuentra nombres repetidos se para, indica cuáles son y no modifica nada: hay que corregirlos a mano y volver a arrancar.
+
+El código sigue el ADR-16: `domain` y `application` no conocen Spring ni JDBC, y `GeolocationArchitectureTest` lo comprueba.
+
+Pendiente: [comprobar el aparcamiento](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/112) y [recibir posiciones](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/113).
+
 ## F12 vehicle membership
 
 The [OpenAPI document](docs/zone-membership.yaml) is served at
@@ -30,7 +53,7 @@ The latest `resource_positions.observed_at` must be within the inclusive
 window ending at the evaluation instant. `GEOLOCATION_POSITION_MAX_AGE_SECONDS`
 defaults to 120. Missing, old or future positions are omitted. An invalid
 positive-integer setting, unusable active geometry or database failure returns
-503. Position ingestion and zone administration are outside this endpoint.
+503. Position ingestion is pending.
 
 ## Verification
 
@@ -38,3 +61,12 @@ Run `./mvnw -B -ntp -pl services/geolocation -am verify` from `applications/`
 with JDK 21. For integration tests set `GEOLOCATION_TEST_DB_URL` to a disposable
 PostgreSQL JDBC URL and set `DB_USER` and `DB_PASSWORD`. Flyway applies migrations
 and test fixtures roll back. Without the URL the database tests are skipped.
+
+Recorrido con los tokens reales de Identidad, en un entorno aparte con sus propios volúmenes. Usa los mismos puertos que el entorno habitual, que debe estar parado. Desde la raíz:
+
+```sh
+docker compose -f docker-compose.yml -f applications/services/geolocation/e2e/compose.temporal.yaml --profile domains up -d --build identity-service geolocation-service
+python applications/services/geolocation/e2e/zonas.py
+```
+
+Geolocation CI lo ejecuta con la imagen Docker y repite además el [recorrido F12 de Flota](../fleet/e2e/zone_search.py).

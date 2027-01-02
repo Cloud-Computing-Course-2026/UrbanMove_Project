@@ -1,18 +1,31 @@
 name: Geolocation CI
 on:
   pull_request:
-    paths: ['applications/services/geolocation/**', 'applications/pom.xml', '.github/workflows/geolocation.yml']
+    paths: &paths
+      - 'applications/pom.xml'
+      - 'applications/services/geolocation/**'
+      # Los recorridos usan Identidad y Flota reales.
+      - 'applications/services/users/src/main/**'
+      - 'applications/services/fleet/src/main/**'
+      - 'applications/services/fleet/e2e/**'
+      - 'applications/infrastructure/**'
+      - 'docker-compose.yml'
+      - '.env.example'
+      - '.github/workflows/geolocation.yml'
   push:
     branches: [develop, main]
-    paths: ['applications/services/geolocation/**', 'applications/pom.xml', '.github/workflows/geolocation.yml']
+    paths: *paths
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:16-alpine # la misma versión que Compose
         env:
           POSTGRES_DB: geo_test
           POSTGRES_USER: geo_test
@@ -39,4 +52,53 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r automations/integration/requirements.txt
-      - run: openapi-spec-validator applications/services/geolocation/docs/zone-membership.yaml
+      - run: |
+          openapi-spec-validator applications/services/geolocation/docs/zone-membership.yaml
+          openapi-spec-validator applications/services/geolocation/src/main/resources/static/openapi.yaml
+      - name: Tabla de cobertura
+        run: |
+          echo "### Cobertura con PostgreSQL" >> "$GITHUB_STEP_SUMMARY"
+          python -m automations.integration.coverage geolocation >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: geolocation-coverage
+          path: applications/services/geolocation/target/site/jacoco
+
+  # La búsqueda de Flota depende de Geolocalización: se repite aquí porque Fleet CI no se lanza con nuestros cambios.
+  fleet-search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: ./mvnw -B -ntp -pl services/users,services/geolocation,services/fleet -am package -DskipTests
+        working-directory: applications
+      - run: python -u services/fleet/e2e/zone_search.py
+        working-directory: applications
+
+  # La imagen Docker y el catálogo con los tokens reales de Identidad.
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Preparar .env con contraseñas aleatorias
+        run: sed "s/cambia-esto.*/$(openssl rand -hex 32)/" .env.example > .env
+      - run: docker compose --profile domains up -d --build identity-service geolocation-service
+      - run: python3 -u applications/services/geolocation/e2e/zonas.py
+      - name: Los registros no contienen tokens ni secretos
+        run: |
+          docker compose logs --no-log-prefix geolocation-service > geolocation.log
+          grep -q http_request geolocation.log
+          if grep -cE "eyJ|$(grep '^JWT_SECRET=' .env | cut -d= -f2)" geolocation.log; then exit 1; fi
+      - name: Registros si algo falla
+        if: failure()
+        run: docker compose --profile domains logs --tail 100 postgres identity-service geolocation-service
