@@ -40,6 +40,7 @@ def exercise(container, urls, admin, producer_secret, station_secret):
         tag = f'"proposal-{order}-1"'
         endpoint = proposal + "/decision"
         if vehicle == vehicles[0]:
+            first_order = order
             first = request("PUT", endpoint, 201, login, decision, if_match=tag)
             assert first == request("PUT", endpoint, 200, login, decision, if_match=tag)
             assert first["order"] == request("GET", f"{fleet}/relocation-orders/{order}", token=login)
@@ -53,7 +54,19 @@ def exercise(container, urls, admin, producer_secret, station_secret):
             reject = dict(decision="REJECT", reason="No capacity")
             assert request("PUT", endpoint, 201, login, reject, if_match=tag)["state"] == "REJECTED"
     assert request("GET", fleet + "/relocation-proposals", token=login)["items"] == []
-    print("OK: Identity grants, Fleet decisions, station evidence, replay and last-slot conflict")
+    for version, payload, expected in (
+        (1, dict(action="START"), "IN_TRANSIT"),
+        (2, dict(action="CANCEL", reason="Route closed"), "RECONCILING"),
+        (3, dict(action="RECONCILE", evidenceId=str(uuid.uuid4())), "CANCELLED"),
+    ):
+        path = f"{fleet}/relocation-orders/{first_order}/commands/{uuid.uuid4()}"
+        tag = f'"order-{first_order}-{version}"'
+        receipt = request("PUT", path, 201, login, payload, if_match=tag)
+        assert receipt["state"] == expected
+        assert request("PUT", path, 200, login, payload, if_match=tag) == receipt
+        vehicle = request("GET", f"{fleet}/vehicles/{vehicles[0]}", token=login)
+        assert vehicle["status"] == ("AVAILABLE" if expected == "CANCELLED" else "ASSIGNED")
+    print("OK: Identity grants, Fleet decisions, last-slot conflict, departure, cancellation, reconciliation and replay")
 
 
 def main():

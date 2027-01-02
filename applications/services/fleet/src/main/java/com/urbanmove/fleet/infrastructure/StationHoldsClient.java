@@ -46,8 +46,21 @@ class StationHoldsClient implements StationHolds {
 
     public void abort(Hold hold, UUID abortId) { exchange(hold, abortId, "ABORT_PREPARATION"); }
 
-    private void exchange(Hold h, UUID intent, String action) {
+    public void verify(Hold hold) {
+        validate(hold, hold.evidenceId(), "PREPARE", current(hold, hold.evidenceId()));
+    }
+
+    public UUID move(Hold hold, UUID intentId, String action) {
+        return switch (action) {
+            case "AUTHORIZE_DEPARTURE", "STOP_DEPARTURE", "SETTLE_ORIGIN",
+                    "SETTLE_DESTINATION", "SETTLE_OBSERVED" -> exchange(hold, intentId, action);
+            default -> throw new Failure("INVALID_CONTENT", "Unsupported station movement");
+        };
+    }
+
+    private UUID exchange(Hold h, UUID intent, String action) {
         boolean prepare = action.equals("PREPARE");
+        boolean abort = action.equals("ABORT_PREPARATION");
         var body = json.createObjectNode().put("action", action).put("vehicleId", h.vehicleId().toString())
                 .put("originStationId", h.originStationId().toString())
                 .put("destinationStationId", h.destinationStationId().toString());
@@ -56,21 +69,33 @@ class StationHoldsClient implements StationHolds {
         var result = request(path + "/intents/" + intent, body.toString());
         int status = result.statusCode();
         if (status != 200 && status != 201) {
-            if (prepare && (status == 409 || status == 422 || status == 404)
-                    && read(result, "application/problem+json").path("status").asInt() == status) {
+            if (!abort && (status == 409 || status == 422 || (prepare && status == 404))) {
+                var problemStatus = read(result, "application/problem+json").path("status");
+                if (!problemStatus.isInt() || problemStatus.intValue() != status) throw unavailable();
                 String code = status == 409 ? "CONFLICT" : status == 404 ? "NOT_FOUND" : "INVALID_CONTENT";
-                throw new Failure(code, "Station preparation refused");
+                throw new Failure(code, "Station action refused");
             }
             throw unavailable();
         }
         JsonNode receipt = read(result, "application/json");
-        UUID station = h.originStationId();
+        if (!abort && !receipt.equals(current(h, intent))) throw unavailable();
+        return validate(h, intent, action, receipt);
+    }
+
+    private JsonNode current(Hold h, UUID intent) {
+        var proof = request("/api/v1/stations/relocations/" + h.orderId() + "/evidence/" + intent, null);
+        if (proof.statusCode() != 200) throw unavailable();
+        var snapshot = read(proof, "application/json");
+        if (!snapshot.path("current").isBoolean() || !snapshot.path("current").booleanValue()) throw unavailable();
+        return snapshot.path("receipt");
+    }
+
+    private UUID validate(Hold h, UUID intent, String action, JsonNode receipt) {
         if (!matches(receipt, "orderId", h.orderId()) || !matches(receipt, "vehicleId", h.vehicleId())
-                || !matches(receipt, "originStationId", station) || !matches(receipt, "stationId", station)
+                || !matches(receipt, "originStationId", h.originStationId())
                 || !matches(receipt, "destinationStationId", h.destinationStationId())
                 || !matches(receipt, "preparationId", h.evidenceId()) || !matches(receipt, "evidenceId", intent)
                 || !action.equals(receipt.path("action").textValue())
-                || receipt.path("destinationHeld").booleanValue() != prepare
                 || !receipt.path("destinationHeld").isBoolean()) throw unavailable();
         for (String field : new String[]{"stationVersion", "destinationVersion"}) {
             var version = receipt.path(field);
@@ -82,13 +107,21 @@ class StationHoldsClient implements StationHolds {
         } catch (java.time.DateTimeException invalid) {
             throw unavailable();
         }
-        if (prepare) {
-            var proof = request(path + "/evidence/" + intent, null);
-            if (proof.statusCode() != 200) throw unavailable();
-            var snapshot = read(proof, "application/json");
-            if (!snapshot.path("current").isBoolean() || !snapshot.path("current").booleanValue()
-                    || !receipt.equals(snapshot.path("receipt"))) throw unavailable();
+        boolean origin = matches(receipt, "stationId", h.originStationId());
+        boolean destination = matches(receipt, "stationId", h.destinationStationId());
+        if (!origin && !destination) throw unavailable();
+        if ((action.equals("SETTLE_DESTINATION") && !destination)
+                || (action.equals("SETTLE_ORIGIN") && !origin)) {
+            throw new Failure("INVALID_CONTENT", "Station evidence contradicts requested endpoint");
         }
+        boolean held = switch (action) {
+            case "PREPARE", "AUTHORIZE_DEPARTURE" -> true;
+            case "STOP_DEPARTURE" -> origin;
+            default -> false;
+        };
+        if (receipt.path("destinationHeld").booleanValue() != held
+                || (destination && (held || action.equals("ABORT_PREPARATION")))) throw unavailable();
+        return origin ? h.originStationId() : h.destinationStationId();
     }
 
     private static boolean matches(JsonNode receipt, String field, UUID expected) {

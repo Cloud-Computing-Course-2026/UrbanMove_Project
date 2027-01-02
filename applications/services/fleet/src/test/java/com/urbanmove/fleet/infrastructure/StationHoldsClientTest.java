@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import static java.util.UUID.randomUUID;
 import static org.assertj.core.api.Assertions.*;
@@ -54,12 +55,83 @@ class StationHoldsClientTest {
     void stop() { server.stop(0); }
 
     private String receipt(UUID id, boolean held) {
+        return receipt(id, held ? "PREPARE" : "ABORT_PREPARATION", hold.originStationId(), held);
+    }
+
+    private String receipt(UUID id, String action, UUID station, boolean held) {
         return """
                 {"action":"%s","orderId":"%s","vehicleId":"%s","originStationId":"%s","destinationStationId":"%s",
                  "stationId":"%s","evidenceId":"%s","preparationId":"%s","stationVersion":1,"destinationVersion":2,
                  "destinationHeld":%s,"observedAt":"2026-01-01T10:00:00Z","issuedAt":"2026-01-01T10:01:00Z"}
-                """.formatted(held ? "PREPARE" : "ABORT_PREPARATION", hold.orderId(), hold.vehicleId(),
-                hold.originStationId(), hold.destinationStationId(), hold.originStationId(), id, hold.evidenceId(), held);
+                """.formatted(action, hold.orderId(), hold.vehicleId(), hold.originStationId(),
+                hold.destinationStationId(), station, id, hold.evidenceId(), held);
+    }
+
+    private Reply current(String receipt) {
+        return new Reply(200, "{\"current\":true,\"receipt\":" + receipt + "}");
+    }
+
+    @Test
+    void startRechecksTheCurrentPreparationWithoutWriting() {
+        String proof = receipt(hold.evidenceId(), true);
+        replies.add(current(proof));
+        client.verify(hold);
+        calls.remove();
+        var call = calls.remove();
+        assertThat(call.path()).endsWith("/evidence/" + hold.evidenceId());
+        assertThat(call.body()).isEmpty();
+        replies.add(current(proof.replace(hold.vehicleId().toString(), randomUUID().toString())));
+        assertThatThrownBy(() -> client.verify(hold)).isInstanceOfSatisfying(Failure.class,
+                failure -> assertThat(failure.code()).isEqualTo("STATIONS_UNAVAILABLE"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"AUTHORIZE_DEPARTURE,true,true", "STOP_DEPARTURE,true,true", "STOP_DEPARTURE,false,false",
+            "SETTLE_ORIGIN,true,false", "SETTLE_DESTINATION,false,false",
+            "SETTLE_OBSERVED,true,false", "SETTLE_OBSERVED,false,false"})
+    void verifiesMovementAndItsReplay(String action, boolean origin, boolean held) {
+        UUID intent = randomUUID();
+        UUID endpoint = origin ? hold.originStationId() : hold.destinationStationId();
+        String proof = receipt(intent, action, endpoint, held);
+        for (int status : new int[]{201, 200}) {
+            replies.add(new Reply(status, proof));
+            replies.add(current(proof));
+            assertThat(client.move(hold, intent, action)).isEqualTo(endpoint);
+        }
+        calls.remove();
+        var put = calls.remove();
+        assertThat(put.path()).endsWith("/intents/" + intent);
+        assertThat(put.body()).contains(action, "\"preparationId\":\"" + hold.evidenceId() + "\"");
+        var get = calls.remove();
+        assertThat(get.path()).endsWith("/evidence/" + intent);
+        assertThat(calls).containsExactly(put, get);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"409,CONFLICT", "422,INVALID_CONTENT", "503,STATIONS_UNAVAILABLE", "404,STATIONS_UNAVAILABLE"})
+    void classifiesStationRefusals(int status, String code) {
+        replies.add(new Reply(status, "{\"status\":" + status + "}"));
+        assertThatThrownBy(() -> client.move(hold, randomUUID(), "SETTLE_ORIGIN"))
+                .isInstanceOfSatisfying(Failure.class, failure -> assertThat(failure.code()).isEqualTo(code));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"endpoint,INVALID_CONTENT", "stale,STATIONS_UNAVAILABLE", "wrongHold,STATIONS_UNAVAILABLE",
+            "held,STATIONS_UNAVAILABLE", "superseded,STATIONS_UNAVAILABLE"})
+    void rejectsUnverifiedClosure(String scenario, String code) {
+        UUID id = randomUUID();
+        String proof = receipt(id, "SETTLE_DESTINATION",
+                scenario.equals("endpoint") ? hold.originStationId() : hold.destinationStationId(),
+                scenario.equals("held"));
+        if (scenario.equals("wrongHold")) proof = proof.replace(hold.evidenceId().toString(), randomUUID().toString());
+        replies.add(new Reply(201, proof));
+        replies.add(switch (scenario) {
+            case "stale" -> new Reply(200, "{\"current\":false,\"receipt\":" + proof + "}");
+            case "superseded" -> current(proof.replace(id.toString(), randomUUID().toString()));
+            default -> current(proof);
+        });
+        assertThatThrownBy(() -> client.move(hold, id, "SETTLE_DESTINATION"))
+                .isInstanceOfSatisfying(Failure.class, failure -> assertThat(failure.code()).isEqualTo(code));
     }
 
     @Test

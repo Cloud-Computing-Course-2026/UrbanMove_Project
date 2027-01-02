@@ -1,6 +1,6 @@
 # Contratos HTTP
 
-[Fleet F10](../../../applications/services/fleet/docs/f10/README.md) implements submission, decisions and order reads in v3.3.0. Order commands remain proposed.
+[Fleet F10](../../../applications/services/fleet/docs/f10/README.md) implements submission, decisions, order reads and movement commands in v3.4.0.
 F10 depends on the proposed [Analytics demand API](../../../applications/services/analytics/docs/f10/openapi.yaml),
 the [Stations evidence API v1](../../../applications/services/stations/docs/f10/openapi.yaml) and
 [Identity grants](../../../applications/services/users/docs/f10/README.md). Identity implements issuance in 1.3.0.
@@ -10,7 +10,7 @@ Los contratos actuales se mantienen junto al servicio propietario.
 | Servicio | Fuente |
 | --- | --- |
 | Identidad | [OpenAPI](../../../applications/services/users/src/main/resources/static/openapi.yaml) |
-| Flota | [Fleet v3](../../../applications/services/fleet/src/main/resources/static/openapi.yaml) and [handoff protocol](../../../applications/services/fleet/docs/f11/README.md). All 23 operations require authentication. |
+| Flota | [Fleet v3](../../../applications/services/fleet/src/main/resources/static/openapi.yaml) and [handoff protocol](../../../applications/services/fleet/docs/f11/README.md). All 24 operations require authentication. |
 | Viajes | [OpenAPI](../../../applications/services/rentals/src/main/resources/static/openapi.yaml) |
 | Historial | [OpenAPI](../../../applications/services/history/src/main/resources/static/openapi.yaml) |
 | Reservas | [OpenAPI](../../../applications/services/reservations/src/main/resources/static/openapi.yaml). Implementado |

@@ -2,7 +2,7 @@
 
 Identity implements issuance. The [published OpenAPI](../../src/main/resources/static/openapi.yaml)
 incorporates the grant overlay from PR #97. Stations and Fleet proposal
-endpoints enforce their grants. Analytics and order processing remain pending.
+endpoints enforce their grants. Fleet enforces operator ownership for order commands. Analytics remains pending.
 The published paths,
 token format and existing accounts in the [token contract](../contrato-token.md)
 remain unchanged. Identity owns issuance. Resource services authorize every

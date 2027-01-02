@@ -1,8 +1,8 @@
 # F10 · Demand-driven relocation
 
-**US-17 (#41), F10 (#91). Fleet 3.3.0 implements submission, decisions and order reads.**
+**US-17 (#41), F10 (#91). Fleet 3.4.0 implements proposals, decisions and order commands.**
 [Published operations](../../src/main/resources/static/openapi.yaml) ·
-[Draft order commands](openapi.yaml) · [Draft AsyncAPI](asyncapi.yaml) ·
+[AsyncAPI](asyncapi.yaml) |
 [Event schema](relocation.v1.schema.json) · [Acceptance scenarios](acceptance.md) ·
 [Architecture decisions](../../../../../docs/adr/README.md)
 
@@ -20,8 +20,19 @@ pending ETag and an ADMIN operator. A rejection records the reason locally.
 Acceptance creates a RESERVED order with the same ID. Query it through
 GET `/api/v3/fleet/relocation-orders/{orderId}`. Both decisions remove the
 submission from the pending queue. Repeating submission still yields its
-original PENDING receipt. Order commands, physical movements, demand
+original PENDING receipt. Physical dock integration, demand
 calculation and automatic submission remain pending.
+
+Use PUT /relocation-orders/{orderId}/commands/{commandId} with the current
+If-Match order tag and the responsible operator token. Reuse the same ID,
+body and tag on retry. START commits IN_TRANSIT before requesting departure.
+A 503 can therefore mean authorization is still pending. Fleet persists the
+Stations request ID and retries unfinished work after the worker lease expires.
+COMPLETE requires destination evidence. CANCEL requires a reason and either
+settles at origin with evidence or stops departure and enters RECONCILING.
+RECONCILE requires evidence from Stations confirming origin or destination.
+Only terminal transitions release the matching assignment. The order,
+vehicle changes, command receipt and outbox entries commit together.
 
 ### Decision recovery
 
@@ -121,7 +132,7 @@ The [action table](../../../stations/docs/f10/README.md#exchange) defines
 the exact sequence. Report internal credential errors as 503 to the caller.
 
 Stations owns occupancy. Zone membership from Geolocation cannot prove docking.
-The proposed Stations port must return an authenticated, durable receipt by
+The Stations port must return an authenticated, durable receipt by
 evidenceId bound to order, vehicle, station, action, station version and time.
 Fleet verifies it server to server outside row locks. Acceptance needs an
 exclusive, fenced origin confirmation and destination hold valid through
@@ -171,8 +182,7 @@ Review the [Stations protocol](../../../stations/docs/f10/README.md),
 [Identity grants](../../../users/docs/f10/README.md) together.
 Stations implements its HTTP boundary. Physical observations, Analytics,
 scheduler integration and Fleet consumer bindings remain pending.
-Future operations are drafted as a compatible minor addition to Fleet
-v3.3.0, preserving vehicle events (ADR-13). Run from the repository root with
+Fleet v3.4.0 preserves vehicle events (ADR-13). Run from the repository root with
 the dependencies in `automations/integration/requirements.txt` installed.
 
 ```sh

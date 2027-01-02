@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: UrbanMove Fleet API
-  version: 3.3.0
+  version: 3.4.0
   description: >-
     All operations require a Fleet access token and one of the listed scopes.
     Claim retries return current state. Handoff and release retries return original receipts.
@@ -1033,6 +1033,67 @@ paths:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v3/fleet/relocation-orders/{orderId}/commands/{commandId}:
+    parameters:
+      - {name: orderId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: commandId, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: applyRelocationCommand
+      summary: Record one transition with a stable command UUID
+      description: >-
+        Only the responsible ADMIN may command this order. Retry with the original
+        body, command ID and If-Match for the immutable receipt. START requires a
+        RESERVED order. COMPLETE requires IN_TRANSIT and destination proof.
+        CANCEL requires a reason and either confirms the origin or enters
+        RECONCILING without release. RECONCILE requires confirmed endpoint proof.
+      x-scopes: [fleet.relocate]
+      x-subject-type: user
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: One strong order ETag from GET
+          schema: {type: string, example: '"order-c15b9e96-9751-5dd1-a4bd-880a5c53ffdc-1"'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/F10Command'}
+            example: {action: START}
+      responses:
+        '201':
+          description: First committed receipt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/F10Order'}
+              example: {orderId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: IN_TRANSIT, version: 2, vehicleVersion: 4}
+        '200':
+          description: Original receipt on identical replay
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/F10Order'}
+              example: {orderId: c15b9e96-9751-5dd1-a4bd-880a5c53ffdc, vehicleId: 00000000-0000-4000-8000-000000000002, originStationId: 00000000-0000-4000-8000-000000000003, destinationStationId: 00000000-0000-4000-8000-000000000004, responsibleId: 00000000-0000-4000-8000-000000000006, state: IN_TRANSIT, version: 2, vehicleVersion: 4}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: Unknown order
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422':
+          description: Invalid route or station proof
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '412':
+          description: Stale order version
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '503': {$ref: '#/components/responses/Unavailable'}
 components:
   securitySchemes:
     bearer:
@@ -1085,6 +1146,26 @@ components:
         type: string
         pattern: ^"assignment-[0-9a-f-]{36}-[0-9]+"$
   schemas:
+    F10Command:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [action]
+          properties:
+            action: {type: string, enum: [START]}
+        - type: object
+          additionalProperties: false
+          required: [action, evidenceId]
+          properties:
+            action: {type: string, enum: [COMPLETE, RECONCILE]}
+            evidenceId: {type: string, format: uuid}
+        - type: object
+          additionalProperties: false
+          required: [action, reason]
+          properties:
+            action: {type: string, enum: [CANCEL]}
+            reason: {type: string, minLength: 1, maxLength: 240}
+            evidenceId: {type: string, format: uuid}
     F10Decision:
       oneOf:
         - type: object

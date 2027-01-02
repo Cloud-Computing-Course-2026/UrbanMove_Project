@@ -58,6 +58,33 @@ class RelocationProposalTest {
     @MockBean StationHolds stations;
     @Autowired FleetOperations fleet;
     @Autowired RelocationDecisions decisions;
+    @Autowired com.urbanmove.fleet.application.RelocationCommands commands;
+
+    @Test
+    void lostStationRepliesResumeTheSameDepartureAndSettlement() throws Exception {
+        reserved();
+        UUID start = randomUUID(), complete = randomUUID(), arrival = randomUUID();
+        when(stations.move(eq(hold), any(), eq("AUTHORIZE_DEPARTURE")))
+                .thenThrow(new Fleet.Failure("STATIONS_UNAVAILABLE", "timeout")).thenReturn(UUID.fromString(ORIGIN));
+        mvc.perform(command(start, 1, START)).andExpect(status().isServiceUnavailable());
+        expectEvents("Created", "Changed");
+        mvc.perform(command(start, 1, START)).andExpect(status().isOk());
+        var intents = org.mockito.ArgumentCaptor.forClass(UUID.class);
+        verify(stations, org.mockito.Mockito.times(2)).move(eq(hold), intents.capture(), eq("AUTHORIZE_DEPARTURE"));
+        assertThat(intents.getAllValues()).containsOnly(intents.getValue());
+
+        when(stations.move(hold, arrival, "SETTLE_DESTINATION"))
+                .thenThrow(new Fleet.Failure("STATIONS_UNAVAILABLE", "timeout")).thenReturn(UUID.fromString(DESTINATION));
+        String body = proof("COMPLETE", arrival);
+        mvc.perform(command(complete, 2, body)).andExpect(status().isServiceUnavailable());
+        assertThat(fleet.vehicle(vehicle).status()).isEqualTo("ASSIGNED");
+        db.update("UPDATE relocation_commands SET retry_at=now()-interval '2 minutes' WHERE order_id=?", id);
+        commands.due().forEach(commands::apply);
+        expectRelease();
+        mvc.perform(command(complete, 2, body)).andExpect(status().isOk());
+        expectEvents("Created", "Changed", "Completed");
+    }
+
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
 
@@ -306,6 +333,145 @@ class RelocationProposalTest {
             proceed.countDown();
             pool.shutdownNow();
         }
+    }
+
+    private static final String START = "{\"action\":\"START\"}";
+    private static final String CANCEL = "{\"action\":\"CANCEL\",\"reason\":\"Location uncertain\"}";
+    private final String orderPath = "/api/v3/fleet/relocation-orders/" + id;
+    private final StationHolds.Hold hold = new StationHolds.Hold(id, vehicle,
+            UUID.fromString(ORIGIN), UUID.fromString(DESTINATION), evidence);
+
+    private void reserved() throws Exception {
+        pending();
+        mvc.perform(decision(accept())).andExpect(status().isCreated());
+        verify(stations).prepare(hold);
+    }
+
+    private String tag(int version) {
+        return "\"order-" + id + "-" + version + "\"";
+    }
+
+    private MockHttpServletRequestBuilder command(UUID key, int version, String body) {
+        return put(orderPath + "/commands/" + key).header("Authorization", admin)
+                .header("If-Match", tag(version)).contentType("application/json").content(body);
+    }
+
+    private String proof(String action, UUID proofId) {
+        return "{\"action\":\"" + action + "\",\"evidenceId\":\"" + proofId + "\"}";
+    }
+
+    private void expectEvents(String... names) {
+        var routes = db.queryForList("""
+                SELECT routing_key FROM fleet_outbox WHERE relocation_order_id=? ORDER BY relocation_version
+                """, String.class, id);
+        assertThat(routes).containsExactlyElementsOf(java.util.Arrays.stream(names)
+                .map(name -> "urbanmove.fleet.relocation.RelocationOrder" + name + ".v1").toList());
+    }
+
+    private void expectRelease() {
+        assertThat(fleet.vehicle(vehicle).status()).isEqualTo("AVAILABLE");
+        assertThat(db.queryForObject("SELECT transfer_id FROM assets WHERE id=?", UUID.class, vehicle)).isNull();
+        assertThat(db.queryForObject("""
+                SELECT count(*) FROM fleet_outbox WHERE vehicle_id=? AND routing_key='urbanmove.fleet.VehicleReleased.v1'
+                """, Integer.class, vehicle)).isOne();
+    }
+
+    @Test
+    void completedOrderReplaysOriginalReceiptsWithoutReleasingALaterReservation() throws Exception {
+        reserved();
+        UUID start = randomUUID(), complete = randomUUID(), arrival = randomUUID();
+        String body = proof("COMPLETE", arrival);
+        when(stations.move(eq(hold), any(), eq("AUTHORIZE_DEPARTURE"))).thenReturn(UUID.fromString(ORIGIN));
+        when(stations.move(hold, arrival, "SETTLE_DESTINATION")).thenReturn(UUID.fromString(DESTINATION));
+        String started = mvc.perform(command(start, 1, START)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.state").value("IN_TRANSIT")).andExpect(jsonPath("$.version").value(2))
+                .andExpect(jsonPath("$.vehicleVersion").value(1)).andReturn().getResponse().getContentAsString();
+        assertThatThrownBy(() -> fleet.claim(randomUUID(), vehicle, "service:reservations"))
+                .isInstanceOf(Fleet.Failure.class);
+        String closed = mvc.perform(command(complete, 2, body)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.state").value("COMPLETED")).andExpect(jsonPath("$.version").value(3))
+                .andExpect(jsonPath("$.vehicleVersion").value(2)).andReturn().getResponse().getContentAsString();
+        expectRelease();
+        UUID claim = randomUUID();
+        fleet.claim(claim, vehicle, "service:reservations");
+        mvc.perform(command(complete, 2, body)).andExpect(status().isOk()).andExpect(content().json(closed, true));
+        mvc.perform(command(start, 1, START)).andExpect(status().isOk()).andExpect(content().json(started, true));
+        mvc.perform(command(complete, 2, proof("COMPLETE", randomUUID()))).andExpect(status().isConflict());
+        mvc.perform(command(randomUUID(), 3, CANCEL)).andExpect(status().isConflict());
+        mvc.perform(read(orderPath)).andExpect(header().string("ETag", tag(3))).andExpect(content().json(closed, true));
+        assertThat(fleet.assignment(claim, "service:reservations").released()).isFalse();
+        verify(stations).verify(hold);
+        verify(stations).move(eq(hold), any(), eq("AUTHORIZE_DEPARTURE"));
+        verify(stations).move(hold, arrival, "SETTLE_DESTINATION");
+        verifyNoMoreInteractions(stations);
+        expectEvents("Created", "Changed", "Completed");
+    }
+
+    @Test
+    void cancellationWithOriginProofReleasesOnlyOnceWithoutCompletionEvent() throws Exception {
+        reserved();
+        UUID cancel = randomUUID(), originProof = randomUUID();
+        String body = """
+                {"action":"CANCEL","reason":"Route closed","evidenceId":"%s"}
+                """.formatted(originProof);
+        when(stations.move(hold, originProof, "SETTLE_ORIGIN")).thenReturn(UUID.fromString(ORIGIN));
+        mvc.perform(command(cancel, 1, body)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.state").value("CANCELLED")).andExpect(jsonPath("$.version").value(2));
+        mvc.perform(command(cancel, 1, body)).andExpect(status().isOk());
+        mvc.perform(command(cancel, 1, body.replace("Route closed", "Other reason"))).andExpect(status().isConflict());
+        verify(stations).move(hold, originProof, "SETTLE_ORIGIN");
+        verifyNoMoreInteractions(stations);
+        expectRelease();
+        expectEvents("Created", "Changed");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {ORIGIN, DESTINATION})
+    void uncertainCancellationKeepsAssignmentUntilStationsConfirmsEndpoint(String endpoint) throws Exception {
+        reserved();
+        when(stations.move(eq(hold), any(), eq("AUTHORIZE_DEPARTURE"))).thenReturn(UUID.fromString(ORIGIN));
+        when(stations.move(eq(hold), any(), eq("STOP_DEPARTURE"))).thenReturn(UUID.fromString(ORIGIN));
+        mvc.perform(command(randomUUID(), 1, START)).andExpect(status().isCreated());
+        UUID cancel = randomUUID();
+        mvc.perform(command(cancel, 2, CANCEL)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.state").value("RECONCILING")).andExpect(jsonPath("$.vehicleVersion").value(1));
+        mvc.perform(command(cancel, 2, CANCEL)).andExpect(status().isOk());
+        verify(stations).move(eq(hold), any(), eq("STOP_DEPARTURE"));
+        assertThat(fleet.vehicle(vehicle).status()).isEqualTo("ASSIGNED");
+        assertThatThrownBy(() -> fleet.claim(randomUUID(), vehicle, "service:reservations"))
+                .isInstanceOf(Fleet.Failure.class);
+        UUID observed = randomUUID();
+        when(stations.move(hold, observed, "SETTLE_OBSERVED")).thenReturn(UUID.fromString(endpoint));
+        boolean arrived = DESTINATION.equals(endpoint);
+        mvc.perform(command(randomUUID(), 3, proof("RECONCILE", observed))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.state").value(arrived ? "COMPLETED" : "CANCELLED"))
+                .andExpect(jsonPath("$.version").value(4)).andExpect(jsonPath("$.vehicleVersion").value(2));
+        verify(stations).move(hold, observed, "SETTLE_OBSERVED");
+        expectRelease();
+        expectEvents("Created", "Changed", "Changed", arrived ? "Completed" : "Changed");
+    }
+
+    @Test
+    void commandRequiresResponsibleAdminExactVersionAndLegalTransitionBeforeContactingStations() throws Exception {
+        reserved();
+        String path = orderPath + "/commands/" + randomUUID();
+        for (String actor : List.of(producer, token(randomUUID().toString(), "user", READ, "ADMIN"),
+                token(operator.toString(), "user", READ, "USER"),
+                token(operator.toString(), "user", "fleet.read", "ADMIN"))) {
+            mvc.perform(put(path).header("Authorization", actor).header("If-Match", tag(1))
+                    .contentType("application/json").content(START)).andExpect(status().isForbidden());
+        }
+        mvc.perform(put(path).header("Authorization", admin).contentType("application/json").content(START))
+                .andExpect(status().isPreconditionRequired());
+        mvc.perform(command(randomUUID(), 2, START)).andExpect(status().isPreconditionFailed());
+        mvc.perform(command(randomUUID(), 1, "{\"action\":\"COMPLETE\"}")).andExpect(status().isBadRequest());
+        mvc.perform(command(randomUUID(), 1, "{\"action\":\"CANCEL\"}")).andExpect(status().isBadRequest());
+        mvc.perform(command(randomUUID(), 1, proof("COMPLETE", randomUUID()))).andExpect(status().isConflict());
+        mvc.perform(command(randomUUID(), 1, proof("RECONCILE", randomUUID()))).andExpect(status().isConflict());
+        mvc.perform(read(orderPath)).andExpect(header().string("ETag", tag(1)))
+                .andExpect(jsonPath("$.state").value("RESERVED"));
+        verifyNoMoreInteractions(stations);
+        expectEvents("Created");
     }
 
     private int count() {

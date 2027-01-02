@@ -94,9 +94,18 @@ class JdbcRelocationDecisions implements Store {
                 VALUES (?,?,?,?,?,?,?)
                 """, order.orderId(), operation, order.vehicleId(), order.responsibleId(), order.state(),
                 order.version(), order.vehicleVersion());
+        append(order);
+    }
+
+    void append(Order order) {
         UUID eventId = UUID.randomUUID();
         UUID trace = FleetTrace.currentOr(eventId);
-        String type = "urbanmove.fleet.relocation.RelocationOrderCreated.v1";
+        String suffix = switch (order.state()) {
+            case "RESERVED" -> "Created";
+            case "COMPLETED" -> "Completed";
+            default -> "Changed";
+        };
+        String type = "urbanmove.fleet.relocation.RelocationOrder" + suffix + ".v1";
         String id = order.orderId().toString();
         var event = json.createObjectNode().put("specversion", "1.0").put("source", "/urbanmove/fleet")
                 .put("id", eventId.toString()).put("type", type).put("time", Instant.now().toString())

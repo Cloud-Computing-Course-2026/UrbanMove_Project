@@ -1,9 +1,9 @@
 asyncapi: '2.6.0'
 info:
-  title: UrbanMove Fleet relocation order proposal
-  version: 1.0.0-draft.1
+  title: UrbanMove Fleet relocation order events
+  version: 1.0.0
   description: >-
-    Fleet 3.3.0 implements Created. Changed and Completed remain proposed.
+    Fleet 3.4.0 implements Created, Changed and Completed.
     Fleet writes one order snapshot to its transactional
     Outbox per effective order transition. Rejected proposals and idempotent
     replays produce no order events. Publish persistent CloudEvents to the
