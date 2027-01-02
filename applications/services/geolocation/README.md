@@ -27,8 +27,6 @@ La migración V3 añade `parking_allowed`, a `false` en las zonas que ya existan
 
 El código sigue el ADR-16: `domain` y `application` no conocen Spring ni JDBC, y `GeolocationArchitectureTest` lo comprueba.
 
-Pendiente: [recibir posiciones](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/113).
-
 ## Comprobar el aparcamiento
 
 `POST /api/v1/geolocation/parking-checks` responde a Viajes si se puede aparcar en un punto **o** en una zona. Solo lee, así que se puede repetir. Está en el mismo [contrato OpenAPI](src/main/resources/static/openapi.yaml).
@@ -60,6 +58,39 @@ docker compose cp applications/services/geolocation/demo/zones.sql postgres:/tmp
 docker compose exec postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d urbanmove_geolocation -f /tmp/zones.sql'
 ```
 
+## Posición de los vehículos
+
+Flota solo encuentra en una zona los vehículos con una posición reciente. Geolocalización recibe esas posiciones con el evento `urbanmove.telemetry.VehiclePositionReported.v1` y guarda la última de cada vehículo en `resource_positions`.
+
+El contrato es una **propuesta**: [AsyncAPI](docs/vehicle-position/asyncapi.yaml) y [JSON Schema](docs/vehicle-position/vehicle-position.v1.schema.json). Lo publicará Telemetría ([#11](https://github.com/Cloud-Computing-Course-2026/UrbanMove_Project/issues/11)), que será su dueña cuando lo acepte. Hasta entonces solo lo publica el simulador.
+
+```text
+urbanmove.events ──> urbanmove.geolocation.vehicle-positions ──> resource_positions
+                          └─ inválido o 3 reintentos fallidos ──> urbanmove.geolocation.vehicle-positions.dlq
+```
+
+| Llega | Qué ocurre |
+| --- | --- |
+| Una posición más reciente | Sustituye a la guardada |
+| Una repetida, o una antigua que llega tarde | Se descarta. No es un error |
+| Un evento que no cumple el contrato, o con más de 60 s en el futuro | Va a la DLQ sin reintentos y la cola sigue |
+| Cualquiera, con la base caída | 3 reintentos, tras 1, 2 y 4 s. Si sigue fallando, a la DLQ |
+
+- **Decide `observedAt`**, cuándo estaba el vehículo ahí, no el orden de llegada. Comparar y guardar es una sola sentencia SQL, así que no hace falta una tabla de eventos procesados y reprocesar la DLQ es seguro.
+- **Por qué no se acepta una fecha futura:** ninguna posición real posterior podría sustituirla hasta que llegara esa fecha.
+- **`GEOLOCATION_EVENTS_ENABLED`** es `false` por defecto y `true` en Compose. Sin él, el servicio no se conecta a RabbitMQ.
+- Las coordenadas no se escriben en los registros.
+
+### Simulador
+
+Solo para la demo y las pruebas. Se ejecuta a mano, desde la raíz, con vehículos ya registrados en Flota:
+
+```sh
+python applications/services/geolocation/e2e/simulate_positions.py --latitude 28.14 --longitude -15.43 274437c5-b252-4dcf-97d3-079ea0062439
+```
+
+Para solo: por defecto hace 5 envíos cada 30 segundos (`--sends` y `--every`). Admite 5 vehículos y 10 envíos como máximo, porque el data lake recibe todos los eventos y recalcula los marts con cada uno. Pasados 120 segundos sin señal, la búsqueda deja de mostrar el vehículo.
+
 ## F12 vehicle membership
 
 The [OpenAPI document](docs/zone-membership.yaml) is served at
@@ -84,13 +115,15 @@ The latest `resource_positions.observed_at` must be within the inclusive
 window ending at the evaluation instant. `GEOLOCATION_POSITION_MAX_AGE_SECONDS`
 defaults to 120. Missing, old or future positions are omitted. An invalid
 positive-integer setting, unusable active geometry or database failure returns
-503. Position ingestion is pending.
+503.
 
 ## Verification
 
 Run `./mvnw -B -ntp -pl services/geolocation -am verify` from `applications/`
 with JDK 21. For integration tests set `GEOLOCATION_TEST_DB_URL` to a disposable
-PostgreSQL JDBC URL and set `DB_USER` and `DB_PASSWORD`. Flyway applies migrations
+PostgreSQL JDBC URL and set `DB_USER` and `DB_PASSWORD`. For the consumer tests
+also set `RUN_RABBIT_TESTS=true` and `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER` and
+`RABBITMQ_PASSWORD` for a disposable broker. Flyway applies migrations
 and test fixtures roll back. Without the URL the database tests are skipped.
 
 Recorrido con los tokens reales de Identidad, en un entorno aparte con sus propios volúmenes. Usa los mismos puertos que el entorno habitual, que debe estar parado. Desde la raíz:
@@ -99,8 +132,9 @@ Recorrido con los tokens reales de Identidad, en un entorno aparte con sus propi
 docker compose -f docker-compose.yml -f applications/services/geolocation/e2e/compose.temporal.yaml --profile domains up -d --build identity-service geolocation-service fleet-service
 python applications/services/geolocation/e2e/zonas.py
 python applications/services/geolocation/e2e/aparcamiento.py
+python applications/services/geolocation/e2e/recorrido.py
 ```
 
-`aparcamiento.py` añade las zonas de la demo, comprueba los permisos de Viajes con Flota real y para PostgreSQL un momento para ver el 503. Solo actúa sobre ese entorno aparte. Necesita `FLEET_CLIENT_SECRET` en `.env`, que viene vacío en `.env.example`.
+`aparcamiento.py` añade las zonas de la demo, comprueba los permisos de Viajes con Flota real y para PostgreSQL un momento para ver el 503. Solo actúa sobre ese entorno aparte. Necesita `FLEET_CLIENT_SECRET` en `.env`, que viene vacío en `.env.example`. `recorrido.py` lleva una posición del simulador hasta la búsqueda de Flota y comprueba que, si RabbitMQ se para, el servicio responde y luego recibe las posiciones pendientes.
 
 Geolocation CI los ejecuta con las imágenes Docker y repite además el [recorrido F12 de Flota](../fleet/e2e/zone_search.py).

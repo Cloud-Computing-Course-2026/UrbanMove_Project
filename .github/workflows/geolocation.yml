@@ -34,6 +34,15 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U geo_test -d geo_test"
           --health-interval 5s --health-timeout 5s --health-retries 15
+      rabbitmq:
+        image: rabbitmq:3-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: geo_test
+          RABBITMQ_DEFAULT_PASS: ${{ secrets.CI_RABBIT_PASSWORD }}
+        ports: ['5672:5672']
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -48,6 +57,9 @@ jobs:
           GEOLOCATION_TEST_DB_URL: jdbc:postgresql://localhost:5432/geo_test
           DB_USER: geo_test
           DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+          RUN_RABBIT_TESTS: 'true'
+          RABBITMQ_USER: geo_test
+          RABBITMQ_PASSWORD: ${{ secrets.CI_RABBIT_PASSWORD }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -57,7 +69,7 @@ jobs:
           openapi-spec-validator applications/services/geolocation/src/main/resources/static/openapi.yaml
       - name: Tabla de cobertura
         run: |
-          echo "### Cobertura con PostgreSQL" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Cobertura con PostgreSQL y RabbitMQ" >> "$GITHUB_STEP_SUMMARY"
           python -m automations.integration.coverage geolocation >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v5
         with:
@@ -84,7 +96,7 @@ jobs:
       - run: python -u services/fleet/e2e/zone_search.py
         working-directory: applications
 
-  # Las imágenes Docker, el catálogo y el aparcamiento con los tokens reales de Identidad.
+  # Las imágenes Docker, el catálogo, el aparcamiento y las posiciones con los tokens reales de Identidad.
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -99,6 +111,7 @@ jobs:
       - run: docker compose --profile domains up -d --build identity-service geolocation-service fleet-service
       - run: python3 -u applications/services/geolocation/e2e/zonas.py
       - run: python3 -u applications/services/geolocation/e2e/aparcamiento.py
+      - run: python3 -u applications/services/geolocation/e2e/recorrido.py
       - name: Los registros no contienen tokens ni secretos
         run: |
           docker compose logs --no-log-prefix geolocation-service > geolocation.log
@@ -106,4 +119,4 @@ jobs:
           if grep -cE "eyJ|$(grep '^JWT_SECRET=' .env | cut -d= -f2)" geolocation.log; then exit 1; fi
       - name: Registros si algo falla
         if: failure()
-        run: docker compose --profile domains logs --tail 100 postgres identity-service geolocation-service fleet-service
+        run: docker compose --profile domains logs --tail 100 postgres rabbitmq identity-service geolocation-service fleet-service

@@ -273,12 +273,20 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       JWT_ISSUER: ${JWT_ISSUER:-urbanmove-local}
       GEOLOCATION_POSITION_MAX_AGE_SECONDS: ${GEOLOCATION_POSITION_MAX_AGE_SECONDS-120}
+      GEOLOCATION_EVENTS_ENABLED: ${GEOLOCATION_EVENTS_ENABLED:-true}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-urbanmove}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-}
       DB_PASSWORD: ${GEOLOCATION_DB_PASSWORD:-}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '3'
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: '1'
     depends_on:
       postgres:
         condition: service_healthy
+      # Sin RabbitMQ el servicio arranca igual: el consumidor se conecta cuando vuelve.
+      rabbitmq:
+        condition: service_started
     profiles:
     - domains
   notifications-service:
