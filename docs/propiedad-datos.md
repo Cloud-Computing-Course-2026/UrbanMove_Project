@@ -14,7 +14,7 @@ ADR-01, ADR-02, ADR-17 y ADR-22 fijan catálogo y aislamiento. Cada servicio es 
 | Tarifas / pricing | PostgreSQL urbanmove_pricing | Versiones de tarifas |
 | Mantenimiento / maintenance | PostgreSQL urbanmove_maintenance | Incidencias y órdenes |
 | Telemetría / telemetry | MongoDB urbanmove_telemetry | Mediciones por identificador |
-| Geolocalización / geolocation | PostgreSQL urbanmove_geolocation | Zonas, geocercas y posiciones |
+| Geolocalización / geolocation | PostgreSQL urbanmove_geolocation | Zonas, con su geocerca, estado y si se puede aparcar, y última posición de cada vehículo. Falta la entrada de posiciones |
 | Notificaciones / notifications | PostgreSQL urbanmove_notifications | Entregas y deduplicación |
 | Analítica / analytics | S3 y PostgreSQL urbanmove_analytics | Lago y snapshots de tres marts |
 | Administración / administration | PostgreSQL urbanmove_administration | Auditoría |

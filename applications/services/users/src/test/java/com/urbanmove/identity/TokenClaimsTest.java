@@ -30,8 +30,9 @@ class TokenClaimsTest {
         UserCredential user = UserCredential.newUser("tecnico@test.local", "hash", Role.MAINTENANCE);
 
         JsonNode expected = new ObjectMapper().readTree("""
-                {"iss": "urbanmove-test", "aud": ["users", "history", "fleet", "reservations"], "sub": "%s", "subject_type": "user",
-                 "email": "tecnico@test.local", "role": "MAINTENANCE", "scope": "fleet.read fleet.maintenance",
+                {"iss": "urbanmove-test", "aud": ["users", "history", "fleet", "reservations", "geolocation"],
+                 "sub": "%s", "subject_type": "user",
+                 "email": "tecnico@test.local", "role": "MAINTENANCE", "scope": "fleet.read fleet.maintenance geolocation.zones.read",
                  "iat": %d, "exp": %d}
                 """.formatted(user.getId(), NOW.getEpochSecond(), NOW.getEpochSecond() + 900));
 
@@ -40,9 +41,10 @@ class TokenClaimsTest {
 
     @ParameterizedTest
     @CsvSource({
-            "USER, fleet.read",
-            "MAINTENANCE, fleet.read fleet.maintenance",
-            "ADMIN, fleet.read fleet.inventory fleet.audit fleet.purchase fleet.relocate"})
+            "USER, fleet.read geolocation.zones.read",
+            "MAINTENANCE, fleet.read fleet.maintenance geolocation.zones.read",
+            "ADMIN, fleet.read fleet.inventory fleet.audit fleet.purchase fleet.relocate "
+                    + "geolocation.zones.read geolocation.zones.manage"})
     void eachRoleGetsExactlyItsScopes(Role role, String expectedScope) throws Exception {
         assertThat(scopeOf(role)).isEqualTo(expectedScope);
     }
@@ -51,6 +53,13 @@ class TokenClaimsTest {
     @EnumSource(Role.class)
     void noPersonCanAssignOrReleaseVehicles(Role role) throws Exception {
         assertThat(scopeOf(role).split(" ")).doesNotContain("fleet.assign", "fleet.release", "fleet.handoff", "fleet.start");
+    }
+
+    /** La consulta de vehículos por zona es solo de Flota, también para ADMIN. */
+    @ParameterizedTest
+    @EnumSource(Role.class)
+    void noPersonCanQueryVehicleMembership(Role role) throws Exception {
+        assertThat(scopeOf(role).split(" ")).doesNotContain("geolocation.membership.read");
     }
 
     @Test

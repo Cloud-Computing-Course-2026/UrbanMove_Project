@@ -14,6 +14,7 @@ Los contratos actuales se mantienen junto al servicio propietario.
 | Viajes | [OpenAPI](../../../applications/services/rentals/src/main/resources/static/openapi.yaml) |
 | Historial | [OpenAPI](../../../applications/services/history/src/main/resources/static/openapi.yaml) |
 | Reservas | [OpenAPI](../../../applications/services/reservations/src/main/resources/static/openapi.yaml). Implementado |
+| Geolocalización | [OpenAPI](../../../applications/services/geolocation/src/main/resources/static/openapi.yaml) del catálogo de zonas |
 
 El [contrato del token](../../../applications/services/users/docs/contrato-token.md) define los claims y permisos que emite Identidad y cómo los valida cada servicio.
 
